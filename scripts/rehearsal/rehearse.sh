@@ -115,9 +115,14 @@ if [ "$FAILS" = 0 ]; then
   else fail "Every row belongs to APEX TRADING CO."; echo "  not Apex: $NOT_APEX"; fi
 
   TEN=$(Q -c "select count(*) from public.tenants")
-  MEM=$(Q -c "select (select count(*) from public.profiles) = (select count(*) from public.tenant_members where tenant_id = '$APEX')")
-  if [ "$TEN" = 1 ] && [ "$MEM" = t ]; then pass "One business (Apex); every existing user is its member"
-  else fail "One business, every user a member (tenants=$TEN, members match=$MEM)"; fi
+  # Every membership is Apex's. A person removed from the business (Users ->
+  # Remove, 0036) keeps their profile without a membership, so profiles may
+  # outnumber members; that the upgrade changed no membership or profile is
+  # proved by "Every existing row unchanged" above.
+  MEM=$(Q -c "select not exists (select 1 from public.tenant_members where tenant_id <> '$APEX')
+                 and exists (select 1 from public.tenant_members where tenant_id = '$APEX')")
+  if [ "$TEN" = 1 ] && [ "$MEM" = t ]; then pass "One business (Apex); every membership is Apex's ($(Q -c "select count(*) from public.tenant_members") members, $(Q -c "select count(*) from public.profiles") profiles)"
+  else fail "One business, every membership Apex's (tenants=$TEN, memberships ok=$MEM)"; fi
 
   Q -f "$ROOT/tests/db/snapshot.sql" > "$WORK/biz1.json"
   DIFF=$(jq -rn --slurpfile a "$WORK/biz0.json" --slurpfile b "$WORK/biz1.json" '

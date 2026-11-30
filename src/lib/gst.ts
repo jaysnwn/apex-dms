@@ -98,3 +98,10 @@ export function addDays(isoDate: string, days: number) {
 export function todayIST() {
   return new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
 }
+
+// Indian financial year (1 April – 31 March) that a date falls in.
+export function financialYear(isoDate: string) {
+  const y = Number(isoDate.slice(0, 4));
+  const startYear = Number(isoDate.slice(5, 7)) >= 4 ? y : y - 1;
+  return { start: `${startYear}-04-01`, end: `${startYear + 1}-03-31`, label: `${String(startYear).slice(2)}-${String(startYear + 1).slice(2)}` };
+}

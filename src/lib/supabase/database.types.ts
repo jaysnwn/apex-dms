@@ -4888,8 +4888,29 @@ export type Database = {
         Args: { p_payment_id: string; p_reason: string };
         Returns: undefined;
       };
+      change_invoice_date: {
+        Args: { p_date: string; p_invoice_id: string; p_reason: string };
+        Returns: string;
+      };
       change_invoice_terms: {
         Args: { p_credit_days: number; p_invoice_id: string; p_reason: string };
+        Returns: string;
+      };
+      change_payment_date: {
+        Args: { p_date: string; p_payment_id: string; p_reason: string };
+        Returns: string;
+      };
+      change_purchase_dates: {
+        Args: {
+          p_bill_date: string;
+          p_purchase_id: string;
+          p_reason: string;
+          p_received_date: string;
+        };
+        Returns: string;
+      };
+      change_supplier_payment_date: {
+        Args: { p_date: string; p_reason: string; p_supplier_payment_id: string };
         Returns: string;
       };
       classify_retailers: { Args: Record<PropertyKey, never>; Returns: number };
@@ -4928,6 +4949,10 @@ export type Database = {
       distance_m: {
         Args: { lat1: number; lat2: number; lon1: number; lon2: number };
         Returns: number;
+      };
+      edit_invoice: {
+        Args: { p_invoice_id: string; p_lines: Json; p_override_stock?: boolean; p_reason: string };
+        Returns: Json;
       };
       expense_cancel: { Args: { p_id: string; p_reason: string }; Returns: undefined };
       expense_credit_account: { Args: { p_method: string }; Returns: string };

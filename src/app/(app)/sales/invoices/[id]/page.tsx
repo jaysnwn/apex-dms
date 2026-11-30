@@ -2,7 +2,7 @@ import Link from "next/link";
 import { OrderTimeline } from "@/components/order-timeline";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Truck, Wallet } from "lucide-react";
+import { History, Pencil, Truck, Wallet } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { date, dateTime, inr, qty } from "@/lib/format";
@@ -10,20 +10,24 @@ import { DUE_STATUS, PAYMENT_METHOD, PAYMENT_STATUS } from "@/lib/status";
 import { GST_STATES } from "@/lib/states";
 import { Alert, Badge, Card, cn } from "@/components/ui";
 import { DocButtons } from "@/components/doc-buttons";
+import { LinkButton } from "@/components/chip";
+import { ChangeDateButton } from "@/components/change-date-button";
+import { changeInvoiceDate } from "../../actions";
 import { TermsButton } from "./terms-button";
 import { InvoiceActions } from "./invoice-actions";
 
 export const metadata: Metadata = { title: "Invoice" };
 
-export default async function InvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ new?: string }> }) {
+export default async function InvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ new?: string; edited?: string }> }) {
   const { profile } = await requireRole("super_admin", "manager", "billing", "salesman", "warehouse");
   const { id } = await params;
-  const { new: isNew } = await searchParams;
+  const { new: isNew, edited: justEdited } = await searchParams;
   const supabase = await createClient();
   const { data: inv } = await supabase.from("invoices").select("*").eq("id", id).maybeSingle();
   if (!inv) notFound();
 
-  const [{ data: lines }, { data: bal }, { data: dispatch }, { data: allocs }, { data: cns }, { data: order }] = await Promise.all([
+  const isMgr = profile.role === "super_admin" || profile.role === "manager";
+  const [{ data: lines }, { data: bal }, { data: dispatch }, { data: allocs }, { data: cns }, { data: order }, { data: changes }] = await Promise.all([
     supabase.from("invoice_lines").select("id, line_no, product_name, sku, hsn_code, unit_code, qty, unit_price, price_mode, discount_pct, taxable_value, gst_rate, cgst, sgst, igst, line_total").eq("invoice_id", id).order("line_no"),
     supabase.from("invoice_balances").select("*").eq("invoice_id", id).maybeSingle(),
     supabase.from("dispatches").select("*").eq("invoice_id", id).maybeSingle(),
@@ -31,7 +35,17 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
     supabase.from("credit_notes").select("id, credit_note_no, note_date, reason, grand_total, status").eq("invoice_id", id).order("created_at"),
     // opening-balance invoices (carried over from Odoo) have no order
     inv.order_id ? supabase.from("orders").select("order_no, notes").eq("id", inv.order_id).maybeSingle() : Promise.resolve({ data: null }),
+    // changes made after issue (date, items, terms); the audit log is readable by Manager / Super Admin only
+    isMgr
+      ? supabase.from("audit_log").select("id, table_name, old_data, new_data, changed_by, changed_at").eq("record_id", id)
+          .in("table_name", ["invoice_date", "invoice_edit", "invoice_terms"]).order("changed_at", { ascending: false })
+      : Promise.resolve({ data: [] }),
   ]);
+  const { data: people } = (changes ?? []).length
+    ? await supabase.from("tenant_people").select("id, full_name").in("id", [...new Set((changes ?? []).map((c) => c.changed_by).filter(Boolean))] as string[])
+    : { data: [] };
+  const who = new Map((people ?? []).map((u) => [u.id as string, u.full_name as string]));
+  const edits = (changes ?? []).filter((c) => c.table_name === "invoice_edit");
   const { data: cnl } = (cns ?? []).length
     ? await supabase.from("credit_note_lines").select("invoice_line_id, qty").in("credit_note_id", (cns ?? []).map((c) => c.id))
     : { data: [] };
@@ -59,12 +73,19 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
     <div className="max-w-6xl space-y-6">
       {isNew && <Alert tone="green">Invoice {inv.invoice_no} created. It is now waiting for dispatch.</Alert>}
       {cancelled && <Alert>Cancelled on {dateTime(inv.cancelled_at)} — {inv.cancel_reason}</Alert>}
+      {justEdited && edits[0] && (
+        <Alert tone="green">
+          Invoice {inv.invoice_no} saved. Total {inr((edits[0].old_data as { grand_total: number }).grand_total)} → {inr((edits[0].new_data as { grand_total: number }).grand_total)}.
+          {dispatched ? " Stock was adjusted in the warehouse." : ""} Share the updated PDF with the shop.
+        </Alert>
+      )}
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-mono text-xl font-semibold">{inv.invoice_no}</h2>
             <Badge tone={ds.tone}>{ds.label}{bal?.due_status === "overdue" ? ` · ${bal.days_past_due} days` : ""}</Badge>
+            {edits.length > 0 && <Badge tone="violet">Edited</Badge>}
           </div>
           <p className="text-sm text-slate-500">
             {date(inv.invoice_date)} · due {date(inv.due_date)} ({Number(inv.credit_days) === 0 ? "immediate" : `${inv.credit_days} days`}) · order {order?.order_no}
@@ -82,7 +103,14 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
               <Wallet className="size-4" /> Record payment
             </Link>
           )}
-          {(profile.role === "super_admin" || profile.role === "manager") && !cancelled && (
+          {isMgr && !cancelled && !inv.is_opening && (
+            <LinkButton href={`/sales/invoices/${id}/edit`}><Pencil className="size-4" /> Edit invoice</LinkButton>
+          )}
+          {isMgr && !cancelled && (
+            <ChangeDateButton id={id} current={inv.invoice_date} title="Change invoice date" action={changeInvoiceDate} dueDays={Number(inv.credit_days)}
+              note="The due date moves with it. The number, items and payments stay as they are." />
+          )}
+          {isMgr && !cancelled && (
             <TermsButton invoiceId={id} invoiceDate={inv.invoice_date} creditDays={Number(inv.credit_days)} />
           )}
           {isOffice && !cancelled && (
@@ -195,6 +223,29 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
                     <div className="mt-1"><DocButtons kind="credit-note" id={c.id} size="sm" /></div>
                   </li>
                 ))}
+              </ul>
+            </Card>
+          )}
+
+          {(changes ?? []).length > 0 && (
+            <Card className="p-5">
+              <h3 className="mb-2 flex items-center gap-1.5 font-semibold"><History className="size-4 text-slate-500" /> Changes</h3>
+              <ul className="space-y-3 text-sm">
+                {(changes ?? []).map((c) => {
+                  const o = (c.old_data ?? {}) as Record<string, unknown>;
+                  const n = (c.new_data ?? {}) as Record<string, unknown>;
+                  const what = c.table_name === "invoice_date"
+                    ? `Date ${date(o.invoice_date as string)} → ${date(n.invoice_date as string)}`
+                    : c.table_name === "invoice_terms"
+                      ? `Credit ${o.credit_days} → ${n.credit_days} days`
+                      : `Items edited · ${inr(o.grand_total as number)} → ${inr(n.grand_total as number)}`;
+                  return (
+                    <li key={c.id}>
+                      <div className="font-medium">{what}</div>
+                      <div className="text-xs text-slate-500">{dateTime(c.changed_at)}{c.changed_by && who.get(c.changed_by) ? ` · ${who.get(c.changed_by)}` : ""}{n.reason ? ` · ${n.reason as string}` : ""}</div>
+                    </li>
+                  );
+                })}
               </ul>
             </Card>
           )}

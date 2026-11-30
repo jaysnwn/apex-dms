@@ -7,6 +7,8 @@ import { date, dateTime, inr } from "@/lib/format";
 import { PAYMENT_METHOD, SUPPLIER_PAYMENT_STATUS } from "@/lib/status";
 import { Alert, Badge, Card } from "@/components/ui";
 import { CancelSupplierPaymentButton } from "./cancel-button";
+import { ChangeDateButton } from "@/components/change-date-button";
+import { changeSupplierPaymentDate } from "../../actions";
 
 export const metadata: Metadata = { title: "Supplier payment" };
 
@@ -37,7 +39,13 @@ export default async function SupplierPaymentPage({ params, searchParams }: { pa
           {p.notes && <p className="mt-1 text-sm text-slate-600">{p.notes}</p>}
           {p.status === "cancelled" && <p className="mt-1 text-sm text-red-700">Cancelled: {p.cancel_reason}</p>}
         </div>
-        {isMgr && p.status === "paid" && <CancelSupplierPaymentButton id={p.id} />}
+        {isMgr && p.status === "paid" && (
+          <div className="flex flex-wrap gap-2">
+            <ChangeDateButton id={p.id} current={p.payment_date} title="Change payment date" action={changeSupplierPaymentDate}
+              note="The payment stays applied to the same bills; only its date in the supplier's statement moves." />
+            <CancelSupplierPaymentButton id={p.id} />
+          </div>
+        )}
       </div>
       <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
         <Card className="overflow-x-auto">

@@ -13,6 +13,7 @@ import { LinkButton } from "@/components/chip";
 import { DocButtons } from "@/components/doc-buttons";
 import { CancelPurchaseButton, ReceiveButton } from "../purchase-actions";
 import { ReturnButton } from "./return-button";
+import { PurchaseDatesButton } from "./dates-button";
 import { billStatus } from "../data";
 
 export const metadata: Metadata = { title: "Purchase" };
@@ -86,6 +87,9 @@ export default async function PurchasePage({ params, searchParams }: { params: P
               const pr = l.products as unknown as { name: string; sku: string; unit_code: string };
               return { id: l.id, name: pr.name, sku: pr.sku, unit: pr.unit_code, bought: Number(l.qty), returned: returnedQty.get(l.id) ?? 0, lineTotal: Number(l.line_total) };
             })} />
+          )}
+          {received && isMgr && p.supplier_bill_date && p.received_date && (
+            <PurchaseDatesButton purchaseId={p.id} billDate={p.supplier_bill_date} receivedDate={p.received_date} creditDays={Number(p.credit_days)} />
           )}
           {(p.status === "ordered" || (received && isMgr && !(returns ?? []).length)) && <CancelPurchaseButton purchaseId={p.id} received={received} />}
         </div>
