@@ -118,6 +118,7 @@ async function payAtCounter(
   invoiceIds: string[],
   payment: { amount: number; method: "cash" | "upi"; reference?: string },
   clientUuid?: string,
+  paymentDate?: string | null,
 ): Promise<{ paid?: number; error?: string }> {
   if (payment.method !== "cash" && payment.method !== "upi") return { error: "Invoice created, but the payment was not saved: shops pay by cash or UPI only." };
   const supabase = await createClient();
@@ -133,7 +134,7 @@ async function payAtCounter(
   const amount = allocations.reduce((t, a) => t + a.amount, 0);
   if (!(amount > 0)) return {};
   const { error: payErr } = await supabase.rpc("record_payment", {
-    p_retailer_id: retailerId, p_amount: Math.round(amount * 100) / 100, p_method: payment.method, p_payment_date: null,
+    p_retailer_id: retailerId, p_amount: Math.round(amount * 100) / 100, p_method: payment.method, p_payment_date: paymentDate ?? null,
     p_reference: payment.reference || null, p_cheque_date: null, p_bank: null, p_notes: "Paid at billing",
     p_allocations: allocations, p_visit_id: null, p_client_uuid: clientUuid ?? null,
   });
@@ -144,26 +145,32 @@ async function payAtCounter(
 
 // Step 3 of billing: the invoice draft is confirmed. The quotation becomes an
 // invoice (confirm_order runs the stock, credit and GST-details checks), then any
-// money taken at the counter is recorded against it.
+// money taken at the counter is recorded against it. A late bill may carry an
+// earlier invoice date (with a reason); money taken with it is dated the same day.
 export async function confirmInvoiceDraft(input: {
   orderId: string;
   overrideCredit?: boolean;
   overrideStock?: boolean;
   payment?: { amount: number; method: "cash" | "upi"; reference?: string } | null;
   clientUuid?: string;
+  invoiceDate?: string | null;
+  dateReason?: string | null;
 }): Promise<SaveResult> {
-  const res = await confirmOrder(input.orderId, input.overrideCredit ?? false, input.overrideStock ?? false);
+  const res = await confirmOrder(input.orderId, input.overrideCredit ?? false, input.overrideStock ?? false, input.invoiceDate, input.dateReason);
   if (!res.invoiceId || !input.payment || !(input.payment.amount > 0)) return res;
   const supabase = await createClient();
   const { data: o } = await supabase.from("orders").select("retailer_id").eq("id", input.orderId).single();
-  const pay = await payAtCounter(o!.retailer_id as string, [res.invoiceId], input.payment, input.clientUuid);
+  const pay = await payAtCounter(o!.retailer_id as string, [res.invoiceId], input.payment, input.clientUuid, input.invoiceDate);
   return pay.error ? { ...res, error: pay.error } : { ...res, paid: pay.paid };
 }
 
-export async function confirmOrder(orderId: string, overrideCredit = false, overrideStock = false): Promise<SaveResult> {
+export async function confirmOrder(orderId: string, overrideCredit = false, overrideStock = false, invoiceDate?: string | null, dateReason?: string | null): Promise<SaveResult> {
   await requireRole("super_admin", "manager", "billing");
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("confirm_order", { p_order_id: orderId, p_override_credit: overrideCredit, p_override_stock: overrideStock });
+  const { data, error } = await supabase.rpc("confirm_order", {
+    p_order_id: orderId, p_override_credit: overrideCredit, p_override_stock: overrideStock,
+    p_invoice_date: invoiceDate || undefined, p_date_reason: dateReason || undefined,
+  });
   if (error) return { error: error.message, hint: error.hint ?? undefined, orderId };
   const { data: inv } = await supabase.from("invoices").select("invoice_no").eq("id", data as string).single();
   revalidatePath("/sales");

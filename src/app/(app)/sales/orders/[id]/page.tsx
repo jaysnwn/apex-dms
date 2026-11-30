@@ -6,6 +6,8 @@ import { date, dateTime, inr, qty } from "@/lib/format";
 import { ORDER_STATUS } from "@/lib/status";
 import { Alert, Badge, cn } from "@/components/ui";
 import { builderOptions, loadOrder } from "../../data";
+import { createClient } from "@/lib/supabase/server";
+import { financialYear, todayIST } from "@/lib/gst";
 import { OrderActions } from "./order-actions";
 import { InvoiceDraft } from "./invoice-draft";
 import { DocSteps } from "../../doc-steps";
@@ -38,11 +40,18 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   if (step === "invoice") {
     if (!isQuote || !isOffice || !retailer) redirect(`/sales/orders/${id}`);
     const { companyState } = await builderOptions();
+    // An earlier invoice date may not go before this brand's last invoice of the year.
+    const fy = financialYear(todayIST());
+    const supabase = await createClient();
+    const { data: last } = await supabase.from("invoices").select("invoice_date")
+      .eq("brand_id", order.brand_id as string).eq("is_opening", false).eq("fy", fy.label)
+      .order("invoice_date", { ascending: false }).limit(1).maybeSingle();
+    const earliest = last?.invoice_date && last.invoice_date > fy.start ? last.invoice_date : fy.start;
     return (
       <InvoiceDraft
         orderId={id} orderNo={order.order_no} brandName={brandName} retailer={retailer}
         igst={retailer.billing_state_code !== companyState} creditDays={order.credit_days} notes={order.notes}
-        isManager={isManager}
+        isManager={isManager} earliestDate={earliest} lastInvoiceDate={last?.invoice_date ?? null}
         taxable={Number(order.taxable_total)} tax={Number(order.tax_total)} roundOff={Number(order.round_off)} grand={Number(order.grand_total)}
         lines={data.lines.map((l, i) => ({
           id: l.id, productId: l.product_id, name: builderLines[i]?.product.name ?? "Product", sku: builderLines[i]?.product.sku ?? "",

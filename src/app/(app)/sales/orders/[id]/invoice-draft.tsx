@@ -29,9 +29,11 @@ export type DraftLine = {
 // issued until Confirm invoice; leaving this page keeps the quotation as it was.
 export function InvoiceDraft({
   orderId, orderNo, brandName, retailer: initialRetailer, igst, creditDays, notes, lines, taxable, tax, roundOff, grand, isManager,
+  earliestDate, lastInvoiceDate,
 }: {
   orderId: string; orderNo: string; brandName: string | null; retailer: PickerRetailer; igst: boolean; creditDays: number; notes: string | null;
   lines: DraftLine[]; taxable: number; tax: number; roundOff: number; grand: number; isManager: boolean;
+  earliestDate: string; lastInvoiceDate: string | null;
 }) {
   const router = useRouter();
   const [retailer, setRetailer] = useState(initialRetailer);
@@ -46,13 +48,18 @@ export function InvoiceDraft({
   const [pending, start] = useTransition();
 
   const today = todayIST();
-  const due = addDays(today, creditDays);
+  const [invoiceDate, setInvoiceDate] = useState(today);
+  const [dateReason, setDateReason] = useState("");
+  const backdated = invoiceDate !== today;
+  const dateBad = !invoiceDate || invoiceDate > today || invoiceDate < earliestDate;
+  const due = addDays(dateBad ? today : invoiceDate, creditDays);
   const paidNum = Math.min(Math.max(0, Number(paid) || 0), grand);
   const short = lines.filter((l) => l.qty > l.available).map((l) => ({ id: l.id, name: l.name, need: l.qty, have: l.available }));
   const overLimit = retailer.credit_limit > 0 && retailer.outstanding - (retailer.credit ?? 0) + grand - paidNum > retailer.credit_limit;
   const missing = missingTaxDetails(retailer, grand);
   const showCreditOverride = isManager && (overLimit || error?.hint === "CREDIT_LIMIT");
-  const blocked = missing.length > 0 || (short.length > 0 && !overrideStock) || (showCreditOverride && !overrideCredit);
+  const blocked = missing.length > 0 || (short.length > 0 && !overrideStock) || (showCreditOverride && !overrideCredit)
+    || dateBad || (backdated && !dateReason.trim());
   const totalQty = lines.reduce((t, l) => t + l.qty, 0);
 
   function confirm() {
@@ -62,6 +69,7 @@ export function InvoiceDraft({
       const res = await confirmInvoiceDraft({
         orderId, overrideCredit, overrideStock, clientUuid: clientKey,
         payment: paidNum > 0 ? { amount: paidNum, method, reference: payRef } : null,
+        invoiceDate: backdated ? invoiceDate : null, dateReason: backdated ? dateReason : null,
       });
       if (res.invoiceId) {
         rememberRetailer(retailer);
@@ -122,8 +130,20 @@ export function InvoiceDraft({
               )}
             </div>
             <dl className="grid content-start grid-cols-[auto_1fr] items-center gap-x-6 gap-y-3 text-sm">
-              <dt className="text-[13px] font-medium text-text">Invoice date</dt>
-              <dd className="tabular text-text">{fmtDate(today)} <span className="text-text-3">· today</span></dd>
+              <dt><label htmlFor="draft-invoice-date" className="text-[13px] font-medium text-text">Invoice date</label></dt>
+              <dd className="flex flex-wrap items-center gap-2">
+                <Input id="draft-invoice-date" type="date" min={earliestDate} max={today} value={invoiceDate}
+                  onChange={(e) => setInvoiceDate(e.target.value || today)} className="tabular h-9 w-40" />
+                {backdated
+                  ? <button type="button" onClick={() => { setInvoiceDate(today); setDateReason(""); }} className="text-[13px] font-medium text-primary-text hover:underline">Use today</button>
+                  : <span className="text-text-3">today</span>}
+              </dd>
+              {backdated && (
+                <>
+                  <dt><label htmlFor="draft-date-reason" className="text-[13px] font-medium text-text">Why earlier</label></dt>
+                  <dd><Input id="draft-date-reason" value={dateReason} onChange={(e) => setDateReason(e.target.value)} placeholder="e.g. goods went yesterday" className="h-9" /></dd>
+                </>
+              )}
               <dt className="text-[13px] font-medium text-text">Payment terms</dt>
               <dd className="text-text">{creditDays === 0 ? "Immediate payment" : `${creditDays} days`}</dd>
               <dt className="text-[13px] font-medium text-text">Due date</dt>
@@ -131,6 +151,15 @@ export function InvoiceDraft({
             </dl>
           </div>
         </div>
+
+        {backdated && dateBad && (
+          <div className="border-t border-line px-3 py-4 sm:px-5">
+            <Alert tone="amber">
+              Choose a date from {fmtDate(earliestDate)} to today.
+              {lastInvoiceDate && invoiceDate < lastInvoiceDate ? ` The last ${brandName ?? ""} invoice is dated ${fmtDate(lastInvoiceDate)}, and invoice numbers must stay in date order. To date it earlier, confirm it and then use Change date on the invoice (Manager).` : ""}
+            </Alert>
+          </div>
+        )}
 
         {(short.length > 0 || showCreditOverride || (overLimit && !isManager)) && (
           <div className="space-y-3 border-t border-line px-3 py-4 sm:px-5">
@@ -214,7 +243,7 @@ export function InvoiceDraft({
             <div className="flex justify-between gap-3"><dt className="text-text-2">{igst ? "IGST" : "CGST + SGST"}</dt><dd className="font-medium">{inr(tax)}</dd></div>
             {roundOff !== 0 && <div className="flex justify-between gap-3"><dt className="text-text-2">Round off</dt><dd className="font-medium">{roundOff < 0 ? `− ${inr(-roundOff)}` : `+ ${inr(roundOff)}`}</dd></div>}
             <div className="flex items-baseline justify-between border-t border-line pt-2.5"><dt className="font-semibold text-text">Total</dt><dd className="text-2xl font-semibold tracking-[-0.02em] text-text">{inr(grand)}</dd></div>
-            {paidNum > 0 && <div className="flex justify-between gap-3"><dt className="text-text-2">Received now</dt><dd className="font-medium text-green-700">− {inr(paidNum)}</dd></div>}
+            {paidNum > 0 && <div className="flex justify-between gap-3"><dt className="text-text-2">Received {backdated && !dateBad ? `on ${fmtDate(invoiceDate)}` : "now"}</dt><dd className="font-medium text-green-700">− {inr(paidNum)}</dd></div>}
             <div className="flex justify-between gap-3"><dt className="text-text-2">Balance due {fmtDate(due)}</dt><dd className="font-semibold text-text">{inr(grand - paidNum)}</dd></div>
           </dl>
         </div>

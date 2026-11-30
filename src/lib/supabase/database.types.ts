@@ -4919,7 +4919,13 @@ export type Database = {
         Returns: undefined;
       };
       confirm_order: {
-        Args: { p_order_id: string; p_override_credit?: boolean; p_override_stock?: boolean };
+        Args: {
+          p_date_reason?: string;
+          p_invoice_date?: string;
+          p_order_id: string;
+          p_override_credit?: boolean;
+          p_override_stock?: boolean;
+        };
         Returns: string;
       };
       create_credit_note: {

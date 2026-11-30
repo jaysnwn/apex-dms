@@ -235,7 +235,9 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
                   const o = (c.old_data ?? {}) as Record<string, unknown>;
                   const n = (c.new_data ?? {}) as Record<string, unknown>;
                   const what = c.table_name === "invoice_date"
-                    ? `Date ${date(o.invoice_date as string)} → ${date(n.invoice_date as string)}`
+                    ? n.at_billing
+                      ? `Dated ${date(n.invoice_date as string)} at billing (billed on ${date(o.invoice_date as string)})`
+                      : `Date ${date(o.invoice_date as string)} → ${date(n.invoice_date as string)}`
                     : c.table_name === "invoice_terms"
                       ? `Credit ${o.credit_days} → ${n.credit_days} days`
                       : `Items edited · ${inr(o.grand_total as number)} → ${inr(n.grand_total as number)}`;
