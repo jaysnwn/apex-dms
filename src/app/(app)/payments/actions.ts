@@ -180,3 +180,14 @@ export async function cancelRefund(id: string, retailerId: string, reason: strin
   revalidatePath("/payments/outstanding");
   return { ok: true };
 }
+
+// Move a payment's date (Manager / Super Admin). It stays applied to the same bills.
+export async function changePaymentDate(paymentId: string, date: string, reason: string): Promise<{ ok?: boolean; error?: string }> {
+  await requireRole("super_admin", "manager");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("change_payment_date", { p_payment_id: paymentId, p_date: date, p_reason: reason });
+  if (error) return { error: error.message };
+  revalidatePath("/payments");
+  revalidatePath(`/payments/${paymentId}`);
+  return { ok: true };
+}

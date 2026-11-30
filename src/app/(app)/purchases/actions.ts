@@ -306,3 +306,25 @@ export async function createReorderPurchases(input: { brandId: string; items: { 
   revalidatePath("/purchases");
   return { ids };
 }
+
+// Correct a received bill's dates (Manager / Super Admin); the due date follows the bill date.
+export async function changePurchaseDates(purchaseId: string, billDate: string, receivedDate: string, reason: string): Promise<Result> {
+  await requireRole("super_admin", "manager");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("change_purchase_dates", { p_purchase_id: purchaseId, p_bill_date: billDate, p_received_date: receivedDate, p_reason: reason });
+  if (error) return { error: dbError(error) };
+  revalidatePath("/purchases");
+  revalidatePath(`/purchases/${purchaseId}`);
+  return { ok: true };
+}
+
+// Move a supplier payment's date (Manager / Super Admin).
+export async function changeSupplierPaymentDate(paymentId: string, date: string, reason: string): Promise<Result> {
+  await requireRole("super_admin", "manager");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("change_supplier_payment_date", { p_supplier_payment_id: paymentId, p_date: date, p_reason: reason });
+  if (error) return { error: dbError(error) };
+  revalidatePath("/purchases");
+  revalidatePath(`/purchases/payments/${paymentId}`);
+  return { ok: true };
+}

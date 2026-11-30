@@ -9,6 +9,8 @@ import { PAYMENT_METHOD, PAYMENT_STATUS } from "@/lib/status";
 import { Alert, Badge, Card, cn } from "@/components/ui";
 import { DocButtons } from "@/components/doc-buttons";
 import { PaymentStatusActions } from "./payment-status";
+import { ChangeDateButton } from "@/components/change-date-button";
+import { changePaymentDate } from "../actions";
 
 export const metadata: Metadata = { title: "Payment" };
 
@@ -51,7 +53,13 @@ export default async function PaymentPage({ params, searchParams }: { params: Pr
           <div className="flex items-center gap-2"><h2 className="font-mono text-xl font-semibold">{p.receipt_no}</h2><Badge tone={st.tone}>{st.label}</Badge>{p.verified_at && <Badge tone="green">Verified</Badge>}</div>
           <p className="text-sm text-slate-500">{date(p.payment_date)} · {PAYMENT_METHOD[p.method]}{p.reference_no ? ` · ${p.reference_no}` : ""} · entered {dateTime(p.created_at)}{who?.full_name ? ` by ${who.full_name}` : ""}</p>
         </div>
-        <DocButtons kind="receipt" id={id} label="Receipt" />
+        <div className="flex flex-wrap gap-2">
+          <DocButtons kind="receipt" id={id} label="Receipt" />
+          {(profile.role === "super_admin" || profile.role === "manager") && p.status !== "cancelled" && (
+            <ChangeDateButton id={id} current={p.payment_date} title="Change payment date" action={changePaymentDate}
+              note="The payment stays applied to the same bills. The shop's statement, shop credit and salesman incentives follow the new date." />
+          )}
+        </div>
       </div>
 
       <div className="grid gap-6 md:grid-cols-[1fr_280px]">

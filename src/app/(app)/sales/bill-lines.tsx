@@ -184,7 +184,7 @@ export const AddProductRow = forwardRef<HTMLInputElement, {
   inCart: Map<string, number>;
   onAdd: (p: PickerProduct) => void;
   onEnterExact: () => boolean;
-  onCatalog: () => void;
+  onCatalog?: () => void;
   onScan: (code: string) => void;
   repeatLabel?: string;
   onRepeat?: () => void;
@@ -282,9 +282,11 @@ export const AddProductRow = forwardRef<HTMLInputElement, {
           </AnimatePresence>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button onClick={onCatalog} className="flex h-11 items-center gap-2 rounded-[var(--radius-control)] border border-line bg-surface px-3.5 text-sm font-medium text-text hover:border-field/60 hover:bg-sunken">
-            <LayoutGrid className="size-4" /> Catalogue <Kbd>F2</Kbd>
-          </button>
+          {onCatalog && (
+            <button onClick={onCatalog} className="flex h-11 items-center gap-2 rounded-[var(--radius-control)] border border-line bg-surface px-3.5 text-sm font-medium text-text hover:border-field/60 hover:bg-sunken">
+              <LayoutGrid className="size-4" /> Catalogue <Kbd>F2</Kbd>
+            </button>
+          )}
           <BarcodeScanButton label="Scan" onDetected={onScan} />
           {onRepeat && (
             <button onClick={onRepeat} title={repeatLabel} className="flex h-11 items-center gap-2 rounded-[var(--radius-control)] px-3 text-sm font-medium text-primary-text hover:bg-primary-soft">

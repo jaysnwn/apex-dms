@@ -510,3 +510,51 @@ export async function changeInvoiceTerms(invoiceId: string, creditDays: number, 
   revalidatePath("/payments/outstanding");
   return { ok: true, dueDate: data as string };
 }
+
+// Move an issued invoice's date (Manager / Super Admin); the due date follows.
+export async function changeInvoiceDate(invoiceId: string, date: string, reason: string): Promise<{ ok?: boolean; error?: string }> {
+  await requireRole("super_admin", "manager");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("change_invoice_date", { p_invoice_id: invoiceId, p_date: date, p_reason: reason });
+  if (error) return { error: dbError(error) };
+  revalidatePath(`/sales/invoices/${invoiceId}`);
+  revalidatePath("/sales/invoices");
+  revalidatePath("/payments/outstanding");
+  return { ok: true };
+}
+
+export type InvoiceEditLine = { invoice_line_id?: string; product_id?: string; qty: number; unit_price: number | null; discount_pct: number };
+export type InvoiceEditResult = {
+  invoiceNo: string;
+  oldTotal: number;
+  newTotal: number;
+  unpaidBefore: number;
+  unpaid: number;
+  creditBefore: number;
+  credit: number;
+  stock: { product_name: string; qty: number }[];
+};
+
+// Edit an issued invoice's items (Manager / Super Admin). The database recalculates
+// the totals, moves stock if the goods have left, and re-applies payments.
+export async function editInvoice(invoiceId: string, lines: InvoiceEditLine[], reason: string, overrideStock = false): Promise<{ ok?: boolean; error?: string; hint?: string; result?: InvoiceEditResult }> {
+  await requireRole("super_admin", "manager");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("edit_invoice", { p_invoice_id: invoiceId, p_lines: lines, p_reason: reason, p_override_stock: overrideStock });
+  if (error) return { error: dbError(error), hint: error.hint ?? undefined };
+  const r = data as Record<string, unknown>;
+  revalidatePath(`/sales/invoices/${invoiceId}`);
+  revalidatePath("/sales/invoices");
+  revalidatePath("/payments/outstanding");
+  revalidatePath("/stock");
+  return {
+    ok: true,
+    result: {
+      invoiceNo: String(r.invoice_no),
+      oldTotal: Number(r.old_total), newTotal: Number(r.new_total),
+      unpaidBefore: Number(r.unpaid_before), unpaid: Number(r.unpaid),
+      creditBefore: Number(r.credit_before), credit: Number(r.credit),
+      stock: ((r.stock as { product_name: string; qty: number }[]) ?? []).map((s) => ({ product_name: s.product_name, qty: Number(s.qty) })),
+    },
+  };
+}
