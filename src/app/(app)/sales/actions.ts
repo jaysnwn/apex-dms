@@ -558,3 +558,28 @@ export async function editInvoice(invoiceId: string, lines: InvoiceEditLine[], r
     },
   };
 }
+
+export type DeleteInvoiceResult = { invoiceNo: string; shopName: string; grandTotal: number; released: number; credit: number; stock: { product_name: string; qty: number }[] };
+
+// Delete an invoice permanently (Super Admin). The database puts back stock that
+// left and did not return, re-applies its payments to the shop's other bills
+// (the rest is shop credit), and removes its returns, dispatch and order.
+export async function deleteInvoice(invoiceId: string, typedNumber: string, reason: string): Promise<{ ok?: boolean; error?: string; result?: DeleteInvoiceResult }> {
+  await requireRole("super_admin");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("delete_invoice", { p_invoice_id: invoiceId, p_invoice_no: typedNumber, p_reason: reason });
+  if (error) return { error: dbError(error) };
+  const r = data as Record<string, unknown>;
+  revalidatePath("/sales");
+  revalidatePath("/payments/outstanding");
+  revalidatePath("/stock");
+  revalidatePath(`/retailers/${r.retailer_id}`);
+  return {
+    ok: true,
+    result: {
+      invoiceNo: String(r.invoice_no), shopName: String(r.shop_name ?? ""), grandTotal: Number(r.grand_total),
+      released: Number(r.released), credit: Number(r.credit),
+      stock: ((r.stock as { product_name: string; qty: number }[]) ?? []).map((x) => ({ product_name: x.product_name, qty: Number(x.qty) })),
+    },
+  };
+}

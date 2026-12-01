@@ -15,6 +15,7 @@ import { ChangeDateButton } from "@/components/change-date-button";
 import { changeInvoiceDate } from "../../actions";
 import { TermsButton } from "./terms-button";
 import { InvoiceActions } from "./invoice-actions";
+import { DeleteInvoiceButton } from "./delete-button";
 
 export const metadata: Metadata = { title: "Invoice" };
 
@@ -121,6 +122,10 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
               dispatched={dispatched}
               lines={(lines ?? []).map((l) => ({ id: l.id, product_name: l.product_name, sku: l.sku, qty: Number(l.qty), credited: credited.get(l.id) ?? 0 }))}
             />
+          )}
+          {profile.role === "super_admin" && (
+            <DeleteInvoiceButton invoiceId={id} invoiceNo={inv.invoice_no} dispatched={dispatched} paid={Number(bal?.paid ?? 0)}
+              returns={(cns ?? []).length} gstBrand={Number(inv.cgst_total) + Number(inv.sgst_total) + Number(inv.igst_total) > 0} />
           )}
         </div>
       </div>

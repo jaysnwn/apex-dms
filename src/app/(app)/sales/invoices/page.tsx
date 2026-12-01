@@ -5,7 +5,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { date, inr } from "@/lib/format";
 import { DUE_STATUS, ORDER_STATUS } from "@/lib/status";
-import { Badge, Button, Card, Input, cn } from "@/components/ui";
+import { Alert, Badge, Button, Card, Input, cn } from "@/components/ui";
 import { Chip } from "@/components/chip";
 import { searchSource, searchWords } from "@/lib/search-words";
 import { getBrandContext, pageBrand } from "@/lib/brand";
@@ -22,8 +22,8 @@ const FILTERS = [
   { key: "cancelled", label: "Cancelled" },
 ];
 
-export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ q?: string; due?: string; from?: string; to?: string; brand?: string }> }) {
-  await requireRole("super_admin", "manager", "billing", "salesman", "warehouse");
+export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ q?: string; due?: string; from?: string; to?: string; brand?: string; deleted?: string }> }) {
+  const { profile } = await requireRole("super_admin", "manager", "billing", "salesman", "warehouse");
   const sp = await searchParams;
   const supabase = await createClient();
   const [ctx, picked] = await Promise.all([getBrandContext(), pageBrand(sp.brand)]);
@@ -65,6 +65,9 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
+      {sp.deleted && (
+        <div className="mb-4"><Alert tone="green">Invoice {sp.deleted} deleted. Stock and payments were adjusted; it is listed under <Link href="/sales/invoices/deleted" className="font-medium underline">Deleted invoices</Link>.</Alert></div>
+      )}
       <BrandFilter brands={ctx.brands} current={picked} path="/sales/invoices" params={sp} label="Invoices of" />
       <form className="mb-3 grid gap-2 sm:grid-cols-[1fr_auto_auto_auto]">
         {sp.due && <input type="hidden" name="due" value={sp.due} />}
@@ -80,6 +83,9 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       <div className="mb-3 text-sm text-slate-500">
         {rows.length} invoices · billed <span className="tabular font-medium text-slate-900">{inr(totals.amount, { decimals: false })}</span> · balance{" "}
         <span className="tabular font-medium text-slate-900">{inr(totals.balance, { decimals: false })}</span>
+        {(profile.role === "super_admin" || profile.role === "manager") && (
+          <> · <Link href="/sales/invoices/deleted" className="text-slate-600 underline-offset-2 hover:underline">Deleted invoices</Link></>
+        )}
       </div>
       <Card className="overflow-x-auto">
         <table className="w-full text-sm">

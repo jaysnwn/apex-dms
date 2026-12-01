@@ -4936,6 +4936,10 @@ export type Database = {
       };
       current_tenant_id: { Args: Record<PropertyKey, never>; Returns: string };
       dearmor: { Args: { "": string }; Returns: string };
+      delete_invoice: {
+        Args: { p_invoice_id: string; p_invoice_no: string; p_reason: string };
+        Returns: Json;
+      };
       delete_retailer: { Args: { p_id: string }; Returns: string };
       dispatch_invoice: {
         Args: {
