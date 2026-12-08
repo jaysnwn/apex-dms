@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { AlertTriangle, FileDown } from "lucide-react";
+import { FileDown } from "lucide-react";
+import { Alert } from "@/components/ui";
 import { requireRole } from "@/lib/auth";
 import { Tabs } from "@/components/tabs";
 import { build, loadGstMonth, monthLabel, parseMonth } from "@/lib/gst-returns";
@@ -43,14 +44,16 @@ export default async function GstMonthLayout({ children, params }: { children: R
           <a href={`/api/gst/${period.month}/json`} download className={fileLink}><FileDown className="size-4" aria-hidden /> GSTR-1 file</a>
         </div>
       </div>
+      <Tabs items={GST_TABS.map((t) => ({ href: `/gst/${period.month}/${t.key}`, label: t.label, count: counts[t.key] }))} />
       <MonthForm month={period.month} />
       {b.warnings.length > 0 && (
-        <div className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-          <div className="mb-1 flex items-center gap-2 font-medium"><AlertTriangle className="size-4 shrink-0" aria-hidden /> Check before filing</div>
-          <ul className="list-disc space-y-0.5 pl-6">{b.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+        <div className="mb-4">
+          <Alert tone="amber">
+            <div className="mb-1 font-medium">Check before filing</div>
+            <ul className="list-disc space-y-0.5 pl-5">{b.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+          </Alert>
         </div>
       )}
-      <Tabs items={GST_TABS.map((t) => ({ href: `/gst/${period.month}/${t.key}`, label: t.label, count: counts[t.key] }))} />
       {children}
     </>
   );

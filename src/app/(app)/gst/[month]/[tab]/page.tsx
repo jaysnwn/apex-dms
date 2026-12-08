@@ -74,7 +74,7 @@ function InvoiceTable({ rows, withGstin, empty }: { rows: GstInvoice[]; withGsti
   );
 }
 
-function CreditNoteTable({ rows }: { rows: GstCreditNote[] }) {
+function CreditNoteTable({ rows, empty }: { rows: GstCreditNote[]; empty: string }) {
   return (
     <Card className="overflow-x-auto">
       <table className="w-full text-sm">
@@ -82,7 +82,7 @@ function CreditNoteTable({ rows }: { rows: GstCreditNote[] }) {
           <tr><th className="px-4 py-2.5">Credit note</th><th className={th}>Against invoice</th><th className={th}>Shop</th><AmountHead /></tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {rows.length === 0 && <tr><td colSpan={8}><EmptyState art="receipt" title="No credit notes this month">Returns from shops show here.</EmptyState></td></tr>}
+          {rows.length === 0 && <tr><td colSpan={8}><EmptyState art="receipt" title={empty}>Pick another month above.</EmptyState></td></tr>}
           {rows.map((c) => (
             <tr key={c.id} className="hover:bg-slate-50">
               <td className="px-4 py-2.5">
@@ -134,8 +134,8 @@ export default async function GstTabPage({ params }: { params: Promise<{ month: 
       for (const k of ["taxable", "cgst", "sgst", "igst", "total"] as const) t[k] = Math.round((b.totals.cdnr[k] + b.totals.cnB2c[k]) * 100) / 100;
       return (
         <>
-          <Summary what="credit notes" t={t} />
-          <CreditNoteTable rows={data.credit_notes} />
+          <Summary what="credit notes issued" t={t} />
+          <CreditNoteTable rows={data.credit_notes} empty={`No credit notes in ${label}`} />
         </>
       );
     }
@@ -149,13 +149,13 @@ export default async function GstTabPage({ params }: { params: Promise<{ month: 
                 <tr><th className="px-4 py-2.5">Invoice</th><th className={th}>Shop</th><th className={th}>Reason</th><th className="px-4 py-2.5 text-right">Total</th></tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {b.cancelled.length === 0 && <tr><td colSpan={4}><EmptyState art="receipt" title={`No cancelled invoices in ${label}`}>Cancelled invoices show here.</EmptyState></td></tr>}
+                {b.cancelled.length === 0 && <tr><td colSpan={4}><EmptyState art="receipt" title={`No cancelled invoices in ${label}`}>Pick another month above.</EmptyState></td></tr>}
                 {b.cancelled.map((i) => (
                   <tr key={i.id} className="hover:bg-slate-50">
                     <td className="px-4 py-2.5">{pdfLink("invoice", i.id, i.no)}<div className="text-xs text-slate-500">{date(i.date)}</div></td>
                     <td className={td}>{i.shop}<div className="text-xs text-slate-500">{i.gstin ? <span className="font-mono">{i.gstin}</span> : "No GST number"}</div></td>
                     <td className={td}>{i.cancel_reason ?? "—"}</td>
-                    <td className="tabular px-4 py-2.5 text-right whitespace-nowrap text-slate-500 line-through">{inr(i.total)}</td>
+                    <td className="tabular px-4 py-2.5 text-right whitespace-nowrap text-slate-400 line-through">{inr(i.total)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -173,7 +173,7 @@ export default async function GstTabPage({ params }: { params: Promise<{ month: 
                 <tr><th className="px-4 py-2.5">Supplier bill</th><th className={th}>Supplier</th><th className={th}>Our ref.</th><AmountHead /></tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {data.purchases.length === 0 && <tr><td colSpan={8}><EmptyState art="receipt" title={`No purchase bills in ${label}`}>Supplier bills received this month show here.</EmptyState></td></tr>}
+                {data.purchases.length === 0 && <tr><td colSpan={8}><EmptyState art="receipt" title={`No purchase bills in ${label}`}>Pick another month above.</EmptyState></td></tr>}
                 {data.purchases.map((p) => (
                   <tr key={p.id} className="hover:bg-slate-50">
                     <td className="px-4 py-2.5"><span className="font-mono font-medium">{p.bill_no}</span><div className="text-xs text-slate-500">{date(p.bill_date)}</div></td>
@@ -187,7 +187,7 @@ export default async function GstTabPage({ params }: { params: Promise<{ month: 
           </Card>
           {data.purchase_returns.length > 0 && (
             <>
-              <h2 className="mt-8 mb-3 text-base font-semibold">Returns to suppliers</h2>
+              <h2 className="mt-8 mb-3 font-semibold">Returns to suppliers</h2>
               <Summary what="returns" t={b.totals.returns} />
               <Card className="overflow-x-auto">
                 <table className="w-full text-sm">

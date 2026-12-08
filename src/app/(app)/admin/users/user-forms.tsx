@@ -11,7 +11,7 @@ type BrandOpt = { id: string; name: string };
 function BrandBoxes({ brands, selected, idPrefix }: { brands: BrandOpt[]; selected: string[]; idPrefix: string }) {
   return (
     <div className="sm:col-span-2">
-      <div className="mb-1.5 text-sm font-medium text-slate-700">Brand access <span className="font-normal text-slate-500">(Super Admin always has every brand)</span></div>
+      <div className="mb-1.5 text-sm font-medium text-slate-700">Brand access <span className="font-normal text-slate-500">(Super Admin always has every brand; a CA needs none: he sees only GST filing)</span></div>
       <div className="flex flex-wrap gap-3">
         {brands.map((b) => (
           <label key={b.id} htmlFor={`${idPrefix}-${b.id}`} className="flex items-center gap-2 rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm font-medium has-[:checked]:border-primary has-[:checked]:bg-slate-50">
