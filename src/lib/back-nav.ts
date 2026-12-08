@@ -35,9 +35,21 @@ const STANDS_FOR: Record<string, string> = {
   "/sales/orders": "/sales/quotations",
 };
 
+// Pages that only send you on to one of their own screens (Purchases opens Orders,
+// GST filing opens the current month). Back never goes there: from the screen they
+// open it would land on the same screen again.
+const ONLY_REDIRECT = new Set(["/purchases", "/gst", "/retailers/routes"]);
+
+// The home screen, and for a home that only redirects (GST filing, for the CA)
+// every screen under it.
+export function isHome(path: string, home: string): boolean {
+  return path === home || (ONLY_REDIRECT.has(home) && path.startsWith(home + "/"));
+}
+
 const split = (p: string) => p.split("/").filter(Boolean);
 
 export function isScreen(path: string): boolean {
+  if (ONLY_REDIRECT.has(path)) return false;
   const segs = split(path);
   return SCREENS.some((s) => {
     const pat = split(s);
@@ -79,7 +91,7 @@ export function nameTitle(trail: TrailEntry[], path: string, title: string): Tra
 // Going up a level starts the trail afresh, so Back from there goes up again
 // instead of returning to the screen just left.
 export function backTarget(trail: TrailEntry[], path: string, home: string): { href: string; title?: string; keep: number } | null {
-  if (path === home) return null;
+  if (isHome(path, home)) return null;
   const end = trail[trail.length - 1]?.path === path ? trail.length - 1 : trail.length;
   for (let i = end - 1; i >= 0; i--) {
     const e = trail[i];

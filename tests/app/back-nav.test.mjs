@@ -28,7 +28,7 @@ ok("one level up when opened from a link", () => {
   assert.equal(parentOf("/sales/invoices/abc", D), "/sales/invoices");
   assert.equal(parentOf("/sales/invoices/abc/edit", D), "/sales/invoices/abc");
   assert.equal(parentOf("/sales/orders/abc", D), "/sales/quotations");
-  assert.equal(parentOf("/gst/2026-11/sales", "/gst"), "/gst");
+  assert.equal(parentOf("/gst/2026-11/sales", D), D);
   assert.equal(parentOf("/admin/users", D), D);
   assert.equal(parentOf("/sales", D), D);
   assert.equal(parentOf("/m/orders/abc", "/m"), "/m/orders");
@@ -61,6 +61,16 @@ ok("going up a level does not bounce back down", () => {
   assert.deepEqual(b, { href: "/sales/invoices", keep: 0 });
   const t = visit([].slice(0, b.keep), "/sales/invoices", "/sales/invoices");
   assert.equal(backTarget(t, "/sales/invoices", D).href, "/sales");
+});
+ok("never to a page that only redirects back (Purchases, GST filing)", () => {
+  assert.equal(parentOf("/purchases/orders", D), D);
+  assert.equal(parentOf("/purchases/receive", D), D);
+  assert.equal(parentOf("/purchases/suppliers/s1", D), "/purchases/suppliers");
+  assert.equal(backTarget([e("/purchases"), e("/purchases/orders")], "/purchases/orders", D).href, D);
+});
+ok("the CA's GST screens are all home", () => {
+  assert.equal(backTarget([], "/gst/2026-11/sales", "/gst"), null);
+  assert.equal(backTarget([e("/gst/2026-11/sales"), e("/account")], "/account", "/gst").href, "/gst/2026-11/sales");
 });
 ok("sign-in and other outside pages are never a target", () => {
   assert.equal(isScreen("/login"), false);

@@ -11,8 +11,8 @@ import { backTarget, nameTitle, visit, type TrailEntry } from "@/lib/back-nav";
 const KEY = "dms_back_trail";
 const read = (): TrailEntry[] => {
   try {
-    const v = JSON.parse(sessionStorage.getItem(KEY) ?? "[]");
-    return Array.isArray(v) ? v : [];
+    const v: unknown = JSON.parse(sessionStorage.getItem(KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((e): e is TrailEntry => typeof e?.path === "string" && typeof e?.href === "string") : [];
   } catch {
     return [];
   }
@@ -22,7 +22,9 @@ const write = (t: TrailEntry[]) => {
     sessionStorage.setItem(KEY, JSON.stringify(t));
   } catch {}
 };
-const pageTitle = () => document.title.replace(/\s·\s[^·]+$/, "").trim();
+// "Invoices · DMS" -> "Invoices". A title without the " · " is the app's default,
+// shown before a page has set its own, and names nothing.
+const pageTitle = () => (document.title.includes(" · ") ? document.title.replace(/\s·\s[^·]+$/, "").trim() : "");
 
 type Props = {
   home: string;
@@ -44,15 +46,22 @@ export function BackButton({ home, names = {}, look = "bar", className }: Props)
     const next = visit(read(), pathname, q ? `${pathname}?${q}` : pathname);
     write(next);
     setTrail(next);
-    // the page sets its title once its data is in
-    const t = setTimeout(() => {
+    // The page sets its title once its data is in, which can take a while on a slow
+    // line. Wait for the title to change from the last screen's, so a screen is
+    // never named after the one before it (two screens with one name: after 4 s).
+    const before = document.title;
+    const started = Date.now();
+    const t = setInterval(() => {
+      const waited = Date.now() - started;
+      if (document.title === before && waited < 4000) return;
+      clearInterval(t);
       const title = pageTitle();
       if (!title) return;
       const named = nameTitle(read(), pathname, title);
       write(named);
       setTrail(named);
-    }, 350);
-    return () => clearTimeout(t);
+    }, 250);
+    return () => clearInterval(t);
   }, [pathname, search]);
 
   const target = backTarget(trail, pathname, home);
