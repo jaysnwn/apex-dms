@@ -21,8 +21,9 @@
 -- columns), and even then refuses any change to the snapshot other than its
 -- gstin key. Every invoice update is logged by the existing audit_row trigger.
 --
--- Also fixes the invoices already affected: every non-cancelled invoice whose
--- shop now has a GST number gets it.
+-- This migration changes no existing rows. The invoices already affected are
+-- fixed once, after the release, by
+-- scripts/deploy/oneoff/20261208_invoice_gstin_backfill.sql.
 --
 -- Rollback: supabase/rollback/20261208000044_to_0041_down.sql
 -- =============================================================================
@@ -94,16 +95,3 @@ create trigger retailers_invoice_gstin after update of gstin on public.retailers
 grant create on schema public to app_definer;
 alter function public.sync_invoice_gstin() owner to app_definer;
 revoke create on schema public from app_definer;
-
--- -----------------------------------------------------------------------------
--- 3. Invoices already affected: shops whose GST number was added after billing
--- -----------------------------------------------------------------------------
-select set_config('apex.invoice_gstin_sync', 'on', true);
-update public.invoices i
-   set retailer_snapshot = jsonb_set(i.retailer_snapshot, '{gstin}', to_jsonb(r.gstin))
-  from public.retailers r
- where r.id = i.retailer_id
-   and r.gstin is not null
-   and i.status <> 'cancelled'
-   and (i.retailer_snapshot ->> 'gstin') is distinct from r.gstin;
-select set_config('apex.invoice_gstin_sync', 'off', true);
