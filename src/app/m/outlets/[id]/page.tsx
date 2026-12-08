@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowLeft, FileText, MapPin, MessageCircle, Navigation, Phone, ShoppingCart } from "lucide-react";
+import { FileText, MapPin, MessageCircle, Navigation, Phone, ShoppingCart } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { date, inr } from "@/lib/format";
@@ -38,7 +38,6 @@ export default async function OutletPage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="space-y-4">
-      <Link href="/m/outlets" className="flex items-center gap-1 px-1 text-sm font-medium text-slate-600"><ArrowLeft className="size-4" /> Outlets</Link>
 
       <section className="overflow-hidden rounded-3xl bg-surface shadow-sm ring-1 ring-slate-200/70">
         <div className="hero-blue p-5 text-white">

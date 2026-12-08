@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import { CloudOff, Home, LayoutGrid, Plus, RefreshCw, Route as RouteIcon, Store, Wifi } from "lucide-react";
 import { cn } from "@/components/ui";
 import * as m from "motion/react-m";
@@ -14,6 +14,13 @@ import { onOutboxChange, readOutbox, writeOutbox, type OutboxItem } from "./outb
 import { submitQuotation } from "./actions";
 import { setupServiceWorker } from "@/lib/sw";
 import { CompanyLogo } from "@/components/company-logo";
+import { BackButton } from "@/components/back-button";
+
+// Names for the Back button, for screens not yet opened in this tab.
+const SCREEN_NAMES: Record<string, string> = {
+  "/m": "Home", "/m/route": "Today's route", "/m/order": "New order", "/m/outlets": "Outlets", "/m/more": "More",
+  "/m/orders": "My orders", "/m/routes": "My routes",
+};
 
 const TABS = [
   { href: "/m", label: "Home", icon: Home },
@@ -74,6 +81,9 @@ export function MobileShell({ name, roleLabel, orgName, logoUrl, tenantId, child
       <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-bg shadow-[var(--shadow-raised)] sm:border-x sm:border-line">
         {/* Top bar */}
         <header className="glass sticky top-0 z-30 flex items-center gap-3 border-b border-line/70 px-4 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))]">
+          <Suspense fallback={null}>
+            <BackButton home="/m" names={SCREEN_NAMES} look="icon" />
+          </Suspense>
           {logoUrl ? (
             <>
               {/* The frosted bar isolates blending, so in dark mode the logo sits on a small white chip */}

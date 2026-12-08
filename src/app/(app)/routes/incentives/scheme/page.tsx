@@ -1,6 +1,4 @@
-import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowLeft } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { inr } from "@/lib/format";
@@ -23,7 +21,6 @@ export default async function SchemePage() {
     <>
       <PageHeader title="Routes" />
       <RouteTabs />
-      <Link href="/routes/incentives" className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:underline"><ArrowLeft className="size-4" /> Incentives</Link>
       <div className="grid gap-6 lg:grid-cols-[1fr_420px]">
         <Card className="overflow-x-auto">
           <div className="border-b border-slate-100 px-4 py-3 font-semibold">Scheme history</div>

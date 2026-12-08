@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowLeft, Banknote, Building2, CheckCircle2, Clock, CreditCard, HandCoins, Smartphone, XCircle } from "lucide-react";
+import { Banknote, Building2, CheckCircle2, Clock, CreditCard, HandCoins, Smartphone, XCircle } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { date, inr } from "@/lib/format";
@@ -38,7 +38,6 @@ export default async function MyCollectionsPage() {
 
   return (
     <div className="space-y-4">
-      <Link href="/m" className="flex items-center gap-1 px-1 text-sm font-medium text-slate-600"><ArrowLeft className="size-4" /> Home</Link>
 
       <section className="rounded-3xl hero-blue p-5 text-white shadow-md">
         <div className="flex items-center gap-2 text-sm font-medium text-white/90"><HandCoins className="size-4" /> Money with you</div>

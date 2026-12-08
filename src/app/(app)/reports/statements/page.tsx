@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowLeft, Banknote, Receipt, Scale, Wallet } from "lucide-react";
+import { Banknote, Receipt, Scale, Wallet } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { allRows } from "@/lib/all-rows";
@@ -81,7 +81,6 @@ export default async function StatementsPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <Link href="/reports" className="mb-2 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"><ArrowLeft className="size-4" /> All reports</Link>
       <PageHeader
         title="Account statements"
         description="Ledger and outstanding for a route, town, retailer or territory. Check it here, then download the PDF."
