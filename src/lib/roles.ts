@@ -1,9 +1,13 @@
 // Roles and the module map. The database (RLS) is the real gatekeeper;
 // this file only decides what each role sees in the menu.
 
-export type AppRole = "super_admin" | "manager" | "billing" | "warehouse" | "salesman";
+export type AppRole = "super_admin" | "manager" | "billing" | "warehouse" | "salesman" | "ca";
 
-export const ROLES: AppRole[] = ["super_admin", "manager", "billing", "warehouse", "salesman"];
+export const ROLES: AppRole[] = ["super_admin", "manager", "billing", "warehouse", "salesman", "ca"];
+
+// Everyone who works in the modules. The CA (chartered accountant) is not one of
+// them: he sees only GST filing (0046 keeps him out of everything else).
+export const STAFF: AppRole[] = ["super_admin", "manager", "billing", "warehouse", "salesman"];
 
 export const ROLE_LABELS: Record<AppRole, string> = {
   super_admin: "Super Administrator",
@@ -11,6 +15,7 @@ export const ROLE_LABELS: Record<AppRole, string> = {
   billing: "Office / Billing Staff",
   warehouse: "Warehouse Staff",
   salesman: "Salesman",
+  ca: "CA (GST filing)",
 };
 
 export type ModuleKey =
@@ -25,6 +30,7 @@ export type ModuleKey =
   | "routes"
   | "expenses"
   | "reports"
+  | "gst"
   | "import"
   | "users"
   | "audit"
@@ -42,7 +48,7 @@ export type ModuleDef = {
   description: string;
 };
 
-const ALL: AppRole[] = [...ROLES];
+const ALL: AppRole[] = [...STAFF];
 
 export const MODULES: ModuleDef[] = [
   { key: "dashboard", label: "Dashboard", href: "/dashboard", milestone: "M0", ready: true, roles: ALL, group: "main",
@@ -73,6 +79,8 @@ export const MODULES: ModuleDef[] = [
     description: "Expense claims with receipts and approvals." },
   { key: "reports", label: "Reports", href: "/reports", milestone: "M6", ready: true, roles: ALL, group: "main",
     description: "Sales, collections, stock, ageing and profit reports." },
+  { key: "gst", label: "GST filing", href: "/gst", milestone: "M6", ready: true, roles: ["ca", "super_admin", "manager"], group: "main",
+    description: "GST invoices and purchases by month, for the CA: PDFs, Excel and the GSTR-1 file." },
   { key: "import", label: "Import", href: "/import", milestone: "M1", ready: true, roles: ["super_admin", "manager"], group: "admin",
     description: "Bulk-load products, opening stock and retailers from Excel." },
   { key: "users", label: "Users", href: "/admin/users", milestone: "M0", ready: true, roles: ["super_admin"], group: "admin",

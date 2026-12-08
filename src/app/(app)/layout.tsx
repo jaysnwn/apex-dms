@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { ErrorListener } from "@/components/error-listener";
 import { Shell } from "@/components/shell";
 import { requireRole } from "@/lib/auth";
-import { modulesFor, ROLE_LABELS } from "@/lib/roles";
+import { modulesFor, ROLE_LABELS, ROLES } from "@/lib/roles";
 import { getTenantContext } from "@/lib/tenant";
 import { getCompanyLogoUrl } from "@/lib/branding";
 import { headers } from "next/headers";
@@ -11,7 +11,8 @@ import { REQUEST_START_HEADER, stopwatch } from "@/lib/timing";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const sw = stopwatch("layout.app", (await headers()).get(REQUEST_START_HEADER));
-  const { profile, tenant } = await requireRole();
+  // Every role has the shell; each page decides who may open it (the CA: GST filing only).
+  const { profile, tenant } = await requireRole(...ROLES);
   sw.mark("auth");
   const [{ open }, logoUrl] = await Promise.all([getTenantContext(), getCompanyLogoUrl()]);
   sw.mark("brands");

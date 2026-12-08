@@ -22,15 +22,11 @@ export type RenderedPdf = { buffer: Buffer; filename: string; phone?: string; sh
 
 const safe = (s: string) => s.replace(/[^A-Za-z0-9-]+/g, "_");
 
-async function company(): Promise<Company> {
-  const supabase = await createClient();
-  const [{ data }, logo] = await Promise.all([
-    supabase
-      .from("company_settings")
-      .select("legal_name, gstin, state_code, address, phone, email, bank_details, invoice_terms")
-      .single(),
-    getCompanyLogoFile(),
-  ]);
+async function company(db?: Db, tenantId?: string): Promise<Company> {
+  const supabase = db ?? (await createClient());
+  let q = supabase.from("company_settings").select("legal_name, gstin, state_code, address, phone, email, bank_details, invoice_terms");
+  if (tenantId) q = q.eq("tenant_id", tenantId);
+  const [{ data }, logo] = await Promise.all([q.single(), getCompanyLogoFile(db, tenantId)]);
   return { ...(data as Company), logo };
 }
 
@@ -59,11 +55,15 @@ async function brandInfo(supabase: Awaited<ReturnType<typeof createClient>>, bra
 const INV_LINE_COLS =
   "id, line_no, product_name, sku, hsn_code, unit_code, qty, unit_price, price_mode, discount_pct, taxable_value, gst_rate, cgst, sgst, igst, line_total";
 
+type Db = Awaited<ReturnType<typeof createClient>>;
+
 // Loads data with the caller's permissions (RLS), then renders. Returns null if not visible.
-export async function renderPdf(kind: PdfKind, id: string, params: URLSearchParams = new URLSearchParams()): Promise<RenderedPdf | null> {
+// The CA portal passes its own client and business: the database has already
+// said (ca_document_ok) that this one document may be shown to the CA.
+export async function renderPdf(kind: PdfKind, id: string, params: URLSearchParams = new URLSearchParams(), opts?: { db: Db; tenantId: string }): Promise<RenderedPdf | null> {
   registerFonts();
-  const supabase = await createClient();
-  const co = await company();
+  const supabase = opts?.db ?? (await createClient());
+  const co = await company(opts?.db, opts?.tenantId);
 
   if (kind === "invoice") {
     const { data: inv } = await supabase.from("invoices").select("*").eq("id", id).maybeSingle();

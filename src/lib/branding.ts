@@ -33,9 +33,11 @@ export const getCompanyName = cache(async (): Promise<string> => {
 });
 
 // The logo file itself, for PDFs (null = none set, or not readable).
-export async function getCompanyLogoFile(): Promise<{ data: Buffer; format: "png" | "jpg" } | null> {
-  const supabase = await createClient();
-  const { data } = await supabase.from("company_settings").select("logo_path").limit(1).maybeSingle();
+export async function getCompanyLogoFile(db?: Awaited<ReturnType<typeof createClient>>, tenantId?: string): Promise<{ data: Buffer; format: "png" | "jpg" } | null> {
+  const supabase = db ?? (await createClient());
+  let q = supabase.from("company_settings").select("logo_path");
+  if (tenantId) q = q.eq("tenant_id", tenantId);
+  const { data } = await q.limit(1).maybeSingle();
   const path = data?.logo_path as string | null | undefined;
   if (!path || !LOGO_PATH_RE.test(path)) return null;
   const file = await cachedFile(`${LOGO_BUCKET}/${path}`, async () => {

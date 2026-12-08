@@ -62,7 +62,7 @@ export default async function UsersPage() {
               </div>
               <div className="hidden gap-1 sm:flex">
                 <Badge tone="blue">{ROLE_LABELS[u.role]}</Badge>
-                <Badge>{u.role === "super_admin" ? "All brands" : accessOf(u.id).map((b) => brandName.get(b)).filter(Boolean).join(" + ") || "No brand"}</Badge>
+                <Badge>{u.role === "super_admin" ? "All brands" : u.role === "ca" ? "GST filing only" : accessOf(u.id).map((b) => brandName.get(b)).filter(Boolean).join(" + ") || "No brand"}</Badge>
                 {u.shared && <Badge tone="amber">Also another organization</Badge>}
               </div>
               {u.is_active ? <Badge tone="green">Active</Badge> : <Badge tone="red">Disabled</Badge>}
