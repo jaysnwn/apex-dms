@@ -64,6 +64,11 @@ begin
 end $$;
 reset role;
 
+-- An invoice billed before its product had an HSN code: the line has none.
+select set_config('apex.invoice_edit', 'on', false);
+update public.invoice_lines set hsn_code = null where invoice_id = (select v from cx where k = 'b');
+select set_config('apex.invoice_edit', 'off', false);
+
 -- ---------- 2. deny by default ----------
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000ca', false);
 set role authenticated;
@@ -135,7 +140,8 @@ begin
   select e into h from jsonb_array_elements(d -> 'hsn') e where e ->> 'hsn' = '85044030' and (e ->> 'b2b')::boolean;
   assert (h ->> 'qty')::numeric = 3 and (h ->> 'txval')::numeric = 300 and h ->> 'uqc' is not null, 'B2B HSN: 4 sold less 1 returned';
   select e into h from jsonb_array_elements(d -> 'hsn') e where e ->> 'hsn' = '85044030' and not (e ->> 'b2b')::boolean;
-  assert (h ->> 'qty')::numeric = 3 and (h ->> 'txval')::numeric = 300, 'B2C HSN: 3 sold, the cancelled bill left out';
+  assert (h ->> 'qty')::numeric = 3 and (h ->> 'txval')::numeric = 300, 'B2C HSN: 3 sold, the cancelled bill left out, the line without HSN takes the product''s code';
+  assert not exists (select 1 from jsonb_array_elements(d -> 'hsn') e where e ->> 'hsn' = '' and e ->> 'desc' = 'CA Charger'), 'no CA Charger row without HSN';
 
   assert jsonb_typeof(d -> 'purchases') = 'array' and jsonb_typeof(d -> 'purchase_returns') = 'array', 'purchase lists';
   assert not exists (select 1 from jsonb_array_elements(d -> 'purchases') e

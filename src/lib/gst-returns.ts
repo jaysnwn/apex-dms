@@ -160,7 +160,7 @@ export function build(d: GstPeriodData): GstBuild {
   const hsnB2b = d.hsn.filter((h) => h.b2b && (h.qty !== 0 || h.txval !== 0));
   const hsnB2c = d.hsn.filter((h) => !h.b2b && (h.qty !== 0 || h.txval !== 0));
   for (const h of [...hsnB2b, ...hsnB2c]) {
-    if (!h.hsn) warnings.push(`A product sold this month has no HSN code (${h.desc}): add it to the product before filing.`);
+    if (!h.hsn) warnings.push(`${h.desc} has no HSN code: add it to the product before filing.`);
     if (h.qty < 0) warnings.push(`HSN ${h.hsn} at ${h.rt}% has more returned than sold this month: the portal does not take a negative quantity.`);
   }
 
@@ -171,11 +171,11 @@ export function build(d: GstPeriodData): GstBuild {
   for (const x of docs) {
     const a = Number(/(\d+)$/.exec(x.from)?.[1] ?? 0), z = Number(/(\d+)$/.exec(x.to)?.[1] ?? 0);
     const missing = z - a + 1 - x.totnum;
-    if (missing > 0) warnings.push(`${x.from} to ${x.to}: ${missing} number${missing === 1 ? " is" : "s are"} not in this month (dated in another month). Check the documents issued table.`);
+    if (missing > 0) warnings.push(`${x.from} to ${x.to}: ${missing} number${missing === 1 ? " is" : "s are"} not in this list. They are dated in another month or belong to a non-GST brand's bills in the same series. Check the documents issued table.`);
   }
 
   return {
-    b2b, b2cl, b2c, cancelled, cdnr, cdnur, cnB2c, b2cs, hsnB2b, hsnB2c, docs, warnings,
+    b2b, b2cl, b2c, cancelled, cdnr, cdnur, cnB2c, b2cs, hsnB2b, hsnB2c, docs, warnings: [...new Set(warnings)],
     totals: {
       b2b: total(b2b), b2c: total([...b2c, ...b2cl]), cdnr: total(cdnr), cnB2c: total([...cnB2c, ...cdnur]),
       purchases: total(d.purchases), returns: total(d.purchase_returns),

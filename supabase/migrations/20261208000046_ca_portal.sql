@@ -122,19 +122,22 @@ begin
      group by 1
   ), hsn as (
     -- Items sold less items returned, per HSN, rate and unit; shops with and
-    -- without a GST number apart (Table 12 has a B2B and a B2C part).
+    -- without a GST number apart (Table 12 has a B2B and a B2C part). A line
+    -- billed before its product had an HSN code takes the product's code now.
     select b2b, hsn_sc, rt, uqc, min(descr) descr, sum(qty) qty, sum(txval) txval, sum(camt) camt, sum(samt) samt, sum(iamt) iamt
       from (
-        select coalesce(i.retailer_snapshot ->> 'gstin', '') <> '' b2b, coalesce(l.hsn_code, '') hsn_sc, l.gst_rate rt, l.unit_code uqc,
+        select coalesce(i.retailer_snapshot ->> 'gstin', '') <> '' b2b, coalesce(nullif(l.hsn_code, ''), pr.hsn_code, '') hsn_sc, l.gst_rate rt, l.unit_code uqc,
                l.product_name descr, l.qty, l.taxable_value txval, l.cgst camt, l.sgst samt, l.igst iamt
           from public.invoice_lines l join inv i on i.id = l.invoice_id
+          left join public.products pr on pr.id = l.product_id
          where i.status = 'issued'
         union all
-        select coalesce(c.inv_snap ->> 'gstin', '') <> '', coalesce(il.hsn_code, ''), il.gst_rate, il.unit_code,
+        select coalesce(c.inv_snap ->> 'gstin', '') <> '', coalesce(nullif(il.hsn_code, ''), pr.hsn_code, ''), il.gst_rate, il.unit_code,
                il.product_name, -cl.qty, -cl.taxable_value, -cl.cgst, -cl.sgst, -cl.igst
           from public.credit_note_lines cl
           join cn c on c.id = cl.credit_note_id
           join public.invoice_lines il on il.id = cl.invoice_line_id
+          left join public.products pr on pr.id = il.product_id
          where c.status = 'issued'
       ) x
      group by 1, 2, 3, 4
