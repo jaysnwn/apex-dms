@@ -1,6 +1,7 @@
 "use server";
 
 import { requireRole } from "@/lib/auth";
+import { ROLES } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { searchSource, searchWords } from "@/lib/search-words";
 
@@ -16,7 +17,8 @@ export type SearchHit = {
 // code or phone. Uses the same search functions as the list pages, so the database
 // rules (RLS) decide what each person can find. Read-only.
 export async function searchEverything(q: string): Promise<SearchHit[]> {
-  await requireRole();
+  const { profile } = await requireRole(...ROLES);
+  if (profile.role === "ca") return [];   // nothing outside GST filing to find
   const words = searchWords(q);
   if (words.length === 0) return [];
   const supabase = await createClient();

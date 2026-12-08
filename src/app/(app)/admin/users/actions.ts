@@ -48,7 +48,7 @@ export async function createUser(_prev: ActionState, formData: FormData): Promis
   const { full_name, email, phone, role, password } = parsed.data;
 
   const brandIds = formData.getAll("brand_ids").map(String).filter(Boolean);
-  if (role !== "super_admin" && brandIds.length === 0) return { error: "Tick at least one brand this user works with." };
+  if (role !== "super_admin" && role !== "ca" && brandIds.length === 0) return { error: "Tick at least one brand this user works with." };
   if (!(await allowAttempt(`admin:${me.id}`, 30, 600))) return { error: TOO_MANY };
 
   const supabase = await createClient();
@@ -77,7 +77,7 @@ export async function createUser(_prev: ActionState, formData: FormData): Promis
     joined = false;
   }
 
-  const { error: bErr } = await supabase.rpc("set_user_brands", { p_user: userId, p_brands: brandIds });
+  const { error: bErr } = await supabase.rpc("set_user_brands", { p_user: userId, p_brands: role === "ca" ? [] : brandIds });
   if (bErr) {
     // A login made a moment ago must not stay behind half set up (no brands):
     // remove it again, so the same form can simply be sent once more.
@@ -123,8 +123,8 @@ export async function updateUser(_prev: ActionState, formData: FormData): Promis
   if (error) return { error: error.message };
 
   const brandIds = formData.getAll("brand_ids").map(String).filter(Boolean);
-  if (role !== "super_admin" && brandIds.length === 0) return { error: "Tick at least one brand this user works with." };
-  const { error: bErr } = await supabase.rpc("set_user_brands", { p_user: id, p_brands: brandIds });
+  if (role !== "super_admin" && role !== "ca" && brandIds.length === 0) return { error: "Tick at least one brand this user works with." };
+  const { error: bErr } = await supabase.rpc("set_user_brands", { p_user: id, p_brands: role === "ca" ? [] : brandIds });
   if (bErr) return { error: `Saved, but brand access could not be changed: ${bErr.message}` };
 
   // The login itself is blocked only when the person is active in no business

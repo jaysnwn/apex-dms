@@ -1,5 +1,5 @@
 import {
-  Activity, BarChart3, Boxes, LayoutDashboard, Package, PackagePlus, Receipt, Route, ScrollText,
+  Activity, BarChart3, FileSpreadsheet, Boxes, LayoutDashboard, Package, PackagePlus, Receipt, Route, ScrollText,
   Settings, ShoppingCart, Store, Truck, Upload, Users, Wallet, type LucideIcon,
 } from "lucide-react";
 import type { AppRole, ModuleDef, ModuleKey } from "@/lib/roles";
@@ -24,6 +24,7 @@ const ITEMS: (Omit<NavItem, "match"> & { match?: NavItem["match"]; group: string
   { key: "payments", module: "payments", label: "Payments", href: "/payments", icon: Wallet, group: "Accounts" },
   { key: "expenses", module: "expenses", label: "Expenses", href: "/expenses", icon: Receipt, group: "Accounts" },
   { key: "reports", module: "reports", label: "Reports", href: "/reports", icon: BarChart3, group: "Reports" },
+  { key: "gst", module: "gst", label: "GST filing", short: "GST", href: "/gst", icon: FileSpreadsheet, group: "Reports" },
   { key: "import", module: "import", label: "Import", href: "/import", icon: Upload, group: "Settings" },
   { key: "users", module: "users", label: "Users", href: "/admin/users", icon: Users, group: "Settings" },
   { key: "settings", module: "settings", label: "Company", href: "/admin/settings", icon: Settings, group: "Settings" },
@@ -51,6 +52,7 @@ const TABS: Record<AppRole, string[]> = {
   billing: ["dashboard", "sales", "payments", "retailers"],
   warehouse: ["dashboard", "dispatch", "stock", "purchases"],
   salesman: ["dashboard", "sales", "payments", "routes"],
+  ca: ["gst"],
 };
 
 export function tabsFor(role: AppRole, groups: NavGroup[]): NavItem[] {

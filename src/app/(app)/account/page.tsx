@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { requireRole } from "@/lib/auth";
-import { ROLE_LABELS } from "@/lib/roles";
+import { ROLE_LABELS, ROLES } from "@/lib/roles";
 import { Card, PageHeader } from "@/components/ui";
 import { PasswordForm } from "./password-form";
 import { DisplaySettings } from "@/components/display-settings";
@@ -8,7 +8,7 @@ import { DisplaySettings } from "@/components/display-settings";
 export const metadata: Metadata = { title: "My account" };
 
 export default async function AccountPage() {
-  const { profile } = await requireRole();
+  const { profile } = await requireRole(...ROLES)  // the CA too: his own password;
 
   return (
     <>

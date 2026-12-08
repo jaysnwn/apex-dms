@@ -1,6 +1,7 @@
 "use server";
 
 import { requireRole } from "@/lib/auth";
+import { ROLES } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { allowAttempt, TOO_MANY } from "@/lib/rate-limit";
 import { passwordProblem } from "@/lib/password-policy";
@@ -8,7 +9,7 @@ import { passwordProblem } from "@/lib/password-policy";
 export type PasswordState = { ok?: string; error?: string };
 
 export async function changePassword(_prev: PasswordState, formData: FormData): Promise<PasswordState> {
-  const { user } = await requireRole();
+  const { user } = await requireRole(...ROLES)  // the CA too: his own password;
   const current = String(formData.get("current") ?? "");
   const next = String(formData.get("password") ?? "");
   const confirm = String(formData.get("confirm") ?? "");

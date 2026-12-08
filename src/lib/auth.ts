@@ -4,7 +4,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getTenantContext, type TenantSummary } from "@/lib/tenant";
-import type { AppRole } from "@/lib/roles";
+import { STAFF, type AppRole } from "@/lib/roles";
 
 // The signed-in person. role and is_active are their role and status in the
 // business (tenant) this request works in — a person can be a salesman for
@@ -45,7 +45,8 @@ export const getSession = cache(async () => {
 });
 
 // Use at the top of every protected page / server action.
-// Pass roles to restrict; omit for "any active user of this business".
+// Pass roles to restrict; omit for "anyone who works in the modules" (not the CA).
+// A CA who reaches any other page is sent to GST filing, the only page he has.
 export async function requireRole(...roles: AppRole[]) {
   const session = await getSession();
   if (!session) redirect("/login");
@@ -53,6 +54,7 @@ export async function requireRole(...roles: AppRole[]) {
   // No business to work in (none chosen, membership switched off, business
   // suspended): the organisation page explains and lets them pick or sign out.
   if (!profile || !tenant) redirect("/select-org");
-  if (roles.length > 0 && !roles.includes(profile.role)) redirect("/dashboard?denied=1");
+  const allowed = roles.length > 0 ? roles : STAFF;
+  if (!allowed.includes(profile.role)) redirect(profile.role === "ca" ? "/gst" : "/dashboard?denied=1");
   return { user: session.user, profile, tenant };
 }

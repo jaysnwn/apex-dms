@@ -4861,6 +4861,8 @@ export type Database = {
         Args: { p_brand: string; p_date?: string; p_kind: string };
         Returns: string;
       };
+      ca_document_ok: { Args: { p_id: string; p_kind: string }; Returns: boolean };
+      ca_gst_period: { Args: { p_from: string; p_to: string }; Returns: Json };
       calc_line: {
         Args: {
           p_discount_pct: number;
@@ -5046,6 +5048,7 @@ export type Database = {
       gen_random_uuid: { Args: Record<PropertyKey, never>; Returns: string };
       gen_salt: { Args: { "": string }; Returns: string };
       generate_route_visits: { Args: { p_date: string; p_route?: string }; Returns: number };
+      gst_brand_ids: { Args: Record<PropertyKey, never>; Returns: string[] };
       has_role: { Args: { p_roles: Database["public"]["Enums"]["app_role"][] }; Returns: boolean };
       incentive_collection_amount: { Args: { p_pct: number; p_slabs: Json }; Returns: number };
       incentive_scheme_for: {
@@ -5777,7 +5780,7 @@ export type Database = {
       };
     };
     Enums: {
-      app_role: "super_admin" | "manager" | "billing" | "warehouse" | "salesman";
+      app_role: "super_admin" | "manager" | "billing" | "warehouse" | "salesman" | "ca";
       credit_note_status: "issued" | "cancelled";
       dispatch_status: "picking" | "dispatched" | "delivered";
       invoice_status: "issued" | "cancelled";
@@ -5919,7 +5922,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["super_admin", "manager", "billing", "warehouse", "salesman"],
+      app_role: ["super_admin", "manager", "billing", "warehouse", "salesman", "ca"],
       credit_note_status: ["issued", "cancelled"],
       dispatch_status: ["picking", "dispatched", "delivered"],
       invoice_status: ["issued", "cancelled"],
