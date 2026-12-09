@@ -16,7 +16,7 @@ export default async function MyRoutePage({ params }: { params: Promise<{ id: st
   const sb = await createClient();
   const { data: route } = await sb.from("routes").select("id, name, code").eq("id", id).maybeSingle();
   if (!route) notFound();
-  const { towns, outlets } = await loadRouteOutlets(sb, id, todayIST());
+  const { towns, outlets } = await loadRouteOutlets(sb, id, todayIST(), { skipPersonal: true });
   if (outlets.length === 0 && towns.length === 0) {
     // the route exists for history but is no longer this salesman's
     const { count } = await sb.from("route_outlets").select("id", { count: "exact", head: true }).eq("route_id", id);

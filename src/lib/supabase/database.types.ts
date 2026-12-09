@@ -2820,6 +2820,7 @@ export type Database = {
           delivery_pincode: string | null;
           gstin: string | null;
           id: string;
+          is_personal: boolean;
           latitude: number | null;
           location_id: string | null;
           longitude: number | null;
@@ -2854,6 +2855,7 @@ export type Database = {
           delivery_pincode?: string | null;
           gstin?: string | null;
           id?: string;
+          is_personal?: boolean;
           latitude?: number | null;
           location_id?: string | null;
           longitude?: number | null;
@@ -2887,6 +2889,7 @@ export type Database = {
           delivery_pincode?: string | null;
           gstin?: string | null;
           id?: string;
+          is_personal?: boolean;
           latitude?: number | null;
           location_id?: string | null;
           longitude?: number | null;

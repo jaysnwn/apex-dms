@@ -171,6 +171,7 @@ export async function getOutlets(supabase: SupabaseServer, userId: string): Prom
     supabase.from("retailers")
       .select("id, code, shop_name, owner_name, mobile, billing_city, billing_address, route_id, route_sequence, credit_days, credit_limit, status, classification, latitude, longitude, routes(name)")
       .neq("status", "inactive")
+      .eq("is_personal", false) // personal customers are not on routes (0048)
       .order("shop_name")
       .limit(2000),
     allRows(() => supabase.from("retailer_balances").select("retailer_id, outstanding, overdue").order("retailer_id")),
