@@ -92,6 +92,7 @@ export function QuickViewRow({ id, invoiceNo, cols, className, children }: { id:
                         <td className="tabular px-3 py-2 text-right whitespace-nowrap">{qty(l.qty)} {l.unit_code}</td>
                         <td className="tabular px-3 py-2 text-right whitespace-nowrap">
                           {inr(l.unit_price)}
+                          {l.price_mode !== "inclusive" && l.gst_rate > 0 && <div className="text-xs text-slate-500">+ {qty(l.gst_rate)}% GST</div>}
                           {l.discount_pct > 0 && <div className="text-xs text-slate-500">{qty(l.discount_pct)}% off</div>}
                         </td>
                         <td className="tabular px-3 py-2 text-right font-medium whitespace-nowrap">{inr(l.line_total)}</td>
