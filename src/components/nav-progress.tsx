@@ -32,7 +32,9 @@ export function NavProgress() {
     };
     const onSubmit = (e: SubmitEvent) => {
       const f = e.target as HTMLFormElement;
-      if (!e.defaultPrevented && (f.method || "get").toLowerCase() === "get") start();
+      // getAttribute, not f.method: a field named "method" (the payment method
+      // filter on Payments) shadows the form's own method property.
+      if (!e.defaultPrevented && (f.getAttribute("method") || "get").toLowerCase() === "get") start();
     };
     document.addEventListener("click", onClick, true);
     document.addEventListener("submit", onSubmit);
