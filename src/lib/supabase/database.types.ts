@@ -1051,6 +1051,7 @@ export type Database = {
           write_off_date: string;
           write_off_no: string;
         };
+        ComputedFields: never;
         Insert: {
           amount: number;
           created_at?: string;
@@ -1061,7 +1062,7 @@ export type Database = {
           reason: string;
           retailer_id: string;
           status?: string;
-          tenant_id?: string;
+          tenant_id: string;
           undo_reason?: string | null;
           undone_at?: string | null;
           undone_by?: string | null;
@@ -1085,7 +1086,29 @@ export type Database = {
           write_off_date?: string;
           write_off_no?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "invoice_write_offs_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "invoice_write_offs_tenant_id_invoice_id_fkey";
+            columns: ["tenant_id", "invoice_id"];
+            isOneToOne: false;
+            referencedRelation: "invoices";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "invoice_write_offs_tenant_id_retailer_id_fkey";
+            columns: ["tenant_id", "retailer_id"];
+            isOneToOne: false;
+            referencedRelation: "retailers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
       };
       invoices: {
         Row: {
@@ -4860,7 +4883,6 @@ export type Database = {
           overdue: number;
           owner_name: string;
           refunded: number;
-          written_off: number;
           retailer_id: string;
           retailer_status: string;
           route_code: string;
@@ -4873,6 +4895,7 @@ export type Database = {
           town_id: string;
           town_name: string;
           unverified: number;
+          written_off: number;
         }[];
       };
       account_statement_entries: {
@@ -5655,6 +5678,7 @@ export type Database = {
           delivery_pincode: string | null;
           gstin: string | null;
           id: string;
+          is_personal: boolean;
           latitude: number | null;
           location_id: string | null;
           longitude: number | null;
