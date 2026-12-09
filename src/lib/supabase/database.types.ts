@@ -1033,6 +1033,60 @@ export type Database = {
           },
         ];
       };
+      invoice_write_offs: {
+        Row: {
+          amount: number;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          invoice_id: string;
+          note: string | null;
+          reason: string;
+          retailer_id: string;
+          status: string;
+          tenant_id: string;
+          undo_reason: string | null;
+          undone_at: string | null;
+          undone_by: string | null;
+          write_off_date: string;
+          write_off_no: string;
+        };
+        Insert: {
+          amount: number;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          invoice_id: string;
+          note?: string | null;
+          reason: string;
+          retailer_id: string;
+          status?: string;
+          tenant_id?: string;
+          undo_reason?: string | null;
+          undone_at?: string | null;
+          undone_by?: string | null;
+          write_off_date: string;
+          write_off_no: string;
+        };
+        Update: {
+          amount?: number;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          invoice_id?: string;
+          note?: string | null;
+          reason?: string;
+          retailer_id?: string;
+          status?: string;
+          tenant_id?: string;
+          undo_reason?: string | null;
+          undone_at?: string | null;
+          undone_by?: string | null;
+          write_off_date?: string;
+          write_off_no?: string;
+        };
+        Relationships: [];
+      };
       invoices: {
         Row: {
           brand_id: string | null;
@@ -4803,6 +4857,7 @@ export type Database = {
           overdue: number;
           owner_name: string;
           refunded: number;
+          written_off: number;
           retailer_id: string;
           retailer_status: string;
           route_code: string;
@@ -5690,6 +5745,7 @@ export type Database = {
         };
         Returns: string;
       };
+      undo_write_off: { Args: { p_reason: string; p_write_off_id: string }; Returns: undefined };
       verify_payments: { Args: { p_ids: string[] }; Returns: number };
       visit_check_in: {
         Args: {
@@ -5777,6 +5833,10 @@ export type Database = {
           p_visit: string;
         };
         Returns: Json;
+      };
+      write_off_invoice: {
+        Args: { p_amount: number; p_invoice_id: string; p_note?: string; p_reason: string };
+        Returns: string;
       };
     };
     Enums: {

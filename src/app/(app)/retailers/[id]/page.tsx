@@ -153,7 +153,7 @@ async function Statement({ id, from: f, to: t }: { id: string; from?: string; to
   ]);
   const opening = (before ?? []).reduce((s, e) => s + Number(e.debit) - Number(e.credit), 0);
   let running = opening;
-  const href = (k: string, docId: string) => (k === "invoice" ? `/sales/invoices/${docId}` : k === "payment" ? `/payments/${docId}` : k === "refund" ? `/retailers/${id}?tab=payments` : null);
+  const href = (k: string, docId: string) => (k === "invoice" || k === "write_off" ? `/sales/invoices/${docId}` : k === "payment" ? `/payments/${docId}` : k === "refund" ? `/retailers/${id}?tab=payments` : null);
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-col gap-3 border-b border-slate-100 p-4 lg:flex-row lg:items-end lg:justify-between">

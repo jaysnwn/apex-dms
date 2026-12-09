@@ -4,6 +4,7 @@
 // this file only groups and adds them up, in paise, so a town total is exactly
 // the sum of its shops, a route the sum of its towns, a territory of its routes.
 import type { Database } from "@/lib/supabase/database.types";
+import { writeOffReason } from "@/lib/write-off";
 
 export type StatementScope = "retailer" | "town" | "route" | "territory";
 export const STATEMENT_SCOPES: StatementScope[] = ["route", "town", "retailer", "territory"];
@@ -30,6 +31,7 @@ export type Totals = {
   creditNotes: number;
   collected: number;
   refunded: number; // shop credit given back in cash / UPI
+  writtenOff: number; // cleared without a payment (rounding, gift, bad debt)
   closing: number; // net: bills due − advance
   billsDue: number;
   advance: number;
@@ -42,11 +44,11 @@ export type Totals = {
 };
 
 export function totals(rows: ShopRow[]): Totals {
-  const t = { opening: 0, invoiced: 0, carriedOver: 0, creditNotes: 0, collected: 0, refunded: 0, closing: 0, billsDue: 0, advance: 0, overdue: 0, unverified: 0 };
+  const t = { opening: 0, invoiced: 0, carriedOver: 0, creditNotes: 0, collected: 0, refunded: 0, writtenOff: 0, closing: 0, billsDue: 0, advance: 0, overdue: 0, unverified: 0 };
   let withDues = 0, zero = 0, inCredit = 0, active = 0;
   for (const s of rows) {
     t.opening += p(s.opening); t.invoiced += p(s.invoiced); t.carriedOver += p(s.carried_over); t.creditNotes += p(s.credit_notes);
-    t.collected += p(s.collected); t.refunded += p(s.refunded); t.closing += p(s.closing); t.billsDue += p(s.bills_due); t.advance += p(s.advance);
+    t.collected += p(s.collected); t.refunded += p(s.refunded); t.writtenOff += p(s.written_off); t.closing += p(s.closing); t.billsDue += p(s.bills_due); t.advance += p(s.advance);
     t.overdue += p(s.overdue); t.unverified += p(s.unverified);
     const c = p(s.closing);
     if (c > 0) withDues++; else if (c < 0) inCredit++; else zero++;
@@ -55,7 +57,7 @@ export function totals(rows: ShopRow[]): Totals {
   return {
     shops: rows.length, withDues, zero, inCredit, active,
     opening: r(t.opening), invoiced: r(t.invoiced), sales: r(t.invoiced - t.carriedOver), carriedOver: r(t.carriedOver),
-    creditNotes: r(t.creditNotes), collected: r(t.collected), refunded: r(t.refunded), closing: r(t.closing), billsDue: r(t.billsDue),
+    creditNotes: r(t.creditNotes), collected: r(t.collected), refunded: r(t.refunded), writtenOff: r(t.writtenOff), closing: r(t.closing), billsDue: r(t.billsDue),
     advance: r(t.advance), overdue: r(t.overdue), unverified: r(t.unverified),
   };
 }
@@ -112,6 +114,10 @@ export function particulars(e: EntryRow, fmtDate: (d: string) => string, fmtMone
   }
   if (e.kind === "credit_note") {
     return `Return (credit note)${e.reason ? ` · ${e.reason}` : ""}${e.against ? ` · against ${e.against}` : ""}`;
+  }
+  if (e.kind === "write_off") {
+    // method carries the reason code, reason the note (migration 0047)
+    return `Written off · ${writeOffReason(e.method)}${e.reason ? ` · ${e.reason}` : ""}${e.against ? ` · on ${e.against}` : ""}`;
   }
   if (e.kind === "refund") {
     return `Money given back · ${methodLabel(e.method)}${e.reason ? ` · ${e.reason}` : ""}`;

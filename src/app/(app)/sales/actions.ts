@@ -9,6 +9,7 @@ import { normaliseMobile } from "@/lib/format";
 import { signProductImages } from "@/lib/images";
 import { searchSource, searchWords } from "@/lib/search-words";
 import { brandKey } from "@/lib/brand-key";
+import type { WriteOffReason } from "@/lib/write-off";
 
 export type SavedDoc = { orderId: string; orderNo?: string; invoiceId?: string; invoiceNo?: string; brandId: string; brandName: string; total: number };
 export type SaveResult = { ok?: boolean; error?: string; hint?: string; orderId?: string; invoiceId?: string; invoiceNo?: string; paid?: number; docs?: SavedDoc[] };
@@ -575,4 +576,29 @@ export async function invoiceQuickView(invoiceId: string): Promise<{ lines?: Qui
     .order("line_no");
   if (error) return { error: dbError(error) ?? "Could not load the items." };
   return { lines: (data ?? []).map((l) => ({ ...l, qty: Number(l.qty), unit_price: Number(l.unit_price), gst_rate: Number(l.gst_rate), discount_pct: Number(l.discount_pct), line_total: Number(l.line_total) })) };
+}
+
+// Write off what is left on an invoice (Super Admin): a rupee or two after
+// rounding, an item given as a gift, a shop that will not pay. The invoice and
+// its GST stay as issued; only what the shop owes goes down.
+export async function writeOffInvoice(invoiceId: string, amount: number, reason: WriteOffReason, note: string): Promise<SaveResult> {
+  await requireRole("super_admin");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("write_off_invoice", { p_invoice_id: invoiceId, p_amount: amount, p_reason: reason, p_note: note.trim() || undefined });
+  if (error) return { error: dbError(error) };
+  revalidatePath(`/sales/invoices/${invoiceId}`);
+  revalidatePath("/sales/invoices");
+  revalidatePath("/payments/outstanding");
+  return { ok: true };
+}
+
+export async function undoWriteOff(writeOffId: string, invoiceId: string, reason: string): Promise<SaveResult> {
+  await requireRole("super_admin");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("undo_write_off", { p_write_off_id: writeOffId, p_reason: reason });
+  if (error) return { error: dbError(error) };
+  revalidatePath(`/sales/invoices/${invoiceId}`);
+  revalidatePath("/sales/invoices");
+  revalidatePath("/payments/outstanding");
+  return { ok: true };
 }
