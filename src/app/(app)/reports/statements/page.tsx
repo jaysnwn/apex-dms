@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowLeft, Banknote, Receipt, Scale, Wallet } from "lucide-react";
+import { Banknote, Receipt, Scale, Wallet } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { allRows } from "@/lib/all-rows";
@@ -81,7 +81,6 @@ export default async function StatementsPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <Link href="/reports" className="mb-2 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"><ArrowLeft className="size-4" /> All reports</Link>
       <PageHeader
         title="Account statements"
         description="Ledger and outstanding for a route, town, retailer or territory. Check it here, then download the PDF."
@@ -163,7 +162,7 @@ export default async function StatementsPage({ searchParams }: { searchParams: P
           </div>
           <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
             <StatCard label="Opening balance" value={balText(all.opening)} icon={Scale} hint={from ? `before ${date(from)}` : "from the first transaction"} />
-            <StatCard label="Invoices" value={inr(all.invoiced, { decimals: false })} icon={Receipt} hint={all.creditNotes > 0 ? `returns ${inr(all.creditNotes, { decimals: false })}` : "in this period"} />
+            <StatCard label="Invoices" value={inr(all.invoiced, { decimals: false })} icon={Receipt} hint={[all.creditNotes > 0 ? `returns ${inr(all.creditNotes, { decimals: false })}` : null, all.writtenOff > 0 ? `written off ${inr(all.writtenOff, { decimals: false })}` : null].filter(Boolean).join(" · ") || "in this period"} />
             <StatCard label="Payments received" value={inr(all.collected, { decimals: false })} icon={Banknote} hint={all.refunded > 0 ? `cash and UPI · ${inr(all.refunded, { decimals: false })} given back` : "cash and UPI, in this period"} />
             <StatCard label="Closing outstanding" value={balText(all.closing)} icon={Wallet} alert={all.overdue > 0}
               hint={[all.overdue > 0 ? `${inr(all.overdue, { decimals: false })} overdue` : "nothing overdue", all.advance > 0 ? `advance ${inr(all.advance, { decimals: false })}` : null].filter(Boolean).join(" · ")} />
@@ -260,7 +259,7 @@ function Shops({ shops, type, showIdle, retailerHref }: { shops: ShopRow[]; type
                   <div className="text-xs text-slate-500">{[s.code, where(s)].filter(Boolean).join(" · ")}</div>
                 </td>
                 <td className={cn(TD, NUM)}><Bal v={Number(s.opening)} /></td><td className={cn(TD, NUM)}>{money(Number(s.invoiced))}</td>
-                <td className={cn(TD, NUM)}>{money(Number(s.credit_notes))}</td><td className={cn(TD, NUM, "text-emerald-700")}>{money(Number(s.collected))}</td>
+                <td className={cn(TD, NUM)}>{money(Number(s.credit_notes))}{Number(s.written_off) > 0 && <div className="text-xs font-normal text-amber-800">written off {money(Number(s.written_off))}</div>}</td><td className={cn(TD, NUM, "text-emerald-700")}>{money(Number(s.collected))}</td>
                 <td className={cn(TD, NUM, Number(s.overdue) > 0 && "text-red-700")}>{money(Number(s.overdue))}</td><td className={cn(TD, NUM)}><Bal v={Number(s.closing)} strong /></td>
               </tr>
             ))}

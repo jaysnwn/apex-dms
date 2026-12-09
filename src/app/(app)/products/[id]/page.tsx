@@ -9,6 +9,7 @@ import { dateTime, inr, qty, txnLabel } from "@/lib/format";
 import { Badge, Card, PageHeader, cn } from "@/components/ui";
 import { LinkButton } from "@/components/chip";
 import { PhotoManager } from "./photo-manager";
+import { movementParties, partyKey } from "@/lib/movement-party";
 
 export const metadata: Metadata = { title: "Product" };
 
@@ -37,7 +38,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
     seesMovements
       ? supabase
           .from("stock_movements")
-          .select("id, movement_type, reference_type, qty, reason, created_at, warehouse_id, created_by")
+          .select("id, movement_type, reference_type, reference_id, qty, reason, created_at, warehouse_id, created_by")
           .eq("product_id", id)
           .order("created_at", { ascending: false })
           .limit(15)
@@ -45,6 +46,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   ]);
 
   const { data: whNames } = await supabase.from("warehouses").select("id, name");
+  const parties = await movementParties(supabase, movements.data ?? []);
   const whMap = new Map((whNames ?? []).map((w) => [w.id as string, w.name as string]));
   const { data: people } = await supabase.from("tenant_people").select("id, full_name");
   const nameMap = new Map((people ?? []).map((u) => [u.id as string, u.full_name as string]));
@@ -149,7 +151,10 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
                       {(movements.data ?? []).map((m) => (
                         <tr key={m.id}>
                           <td className="py-2 pl-5 whitespace-nowrap text-slate-500">{dateTime(m.created_at)}</td>
-                          <td className="py-2 pl-4">{txnLabel(m.movement_type, m.reference_type)}</td>
+                          <td className="py-2 pl-4">
+                            {txnLabel(m.movement_type, m.reference_type)}
+                            <PartyLink party={parties.get(partyKey(m))} />
+                          </td>
                           <td className="py-2 pl-4 text-slate-500">{whMap.get(m.warehouse_id)}</td>
                           <td className="hidden py-2 pl-4 text-slate-500 sm:table-cell">{m.reason ?? ""}</td>
                           <td className="hidden py-2 pl-4 text-slate-500 md:table-cell">{m.created_by ? nameMap.get(m.created_by) : ""}</td>
@@ -168,6 +173,11 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
       </div>
     </>
   );
+}
+
+function PartyLink({ party }: { party?: { name: string; href: string } }) {
+  if (!party) return null;
+  return <Link href={party.href} className="block text-xs font-medium text-slate-600 hover:underline">{party.name}</Link>;
 }
 
 function Stat({ label, value, tone, hint }: { label: string; value: string; tone?: "red" | "green"; hint?: string }) {

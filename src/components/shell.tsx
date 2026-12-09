@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as m from "motion/react-m";
 import { AnimatePresence } from "motion/react";
 import * as Tooltip from "@radix-ui/react-tooltip";
@@ -15,6 +15,7 @@ import { PLATFORM_NAME } from "@/lib/tenant-shared";
 import { SignOutButton } from "@/components/sign-out-button";
 import { CompanyLogo } from "@/components/company-logo";
 import { CommandPalette } from "@/components/command-palette";
+import { BackButton } from "@/components/back-button";
 import { ShortcutsSheet } from "@/components/shortcuts-sheet";
 import { GO_KEYS, QUICK_ACTIONS, navFor, tabsFor, type NavGroup, type NavItem } from "@/components/nav-config";
 import { rememberPage, togglePin, useNavStore } from "@/lib/recent";
@@ -59,6 +60,12 @@ export function Shell({ modules, role, userName, roleLabel, orgName, logoUrl, ca
     return canSwitchOrg ? [...list, { key: "switch-org", label: "Switch business", href: "/select-org", module: "dashboard" as const, keywords: "company organisation tenant odoo copy" }] : list;
   }, [allowed, role, canSwitchOrg]);
   const { recent, pinned } = useNavStore();
+  // Home is the first screen of the menu: the Dashboard, or GST filing for the CA.
+  const home = groups[0]?.items[0]?.href ?? "/dashboard";
+  const screenNames = useMemo(
+    () => Object.fromEntries([...QUICK_ACTIONS.map((a) => [a.href, a.label]), ...groups.flatMap((g) => g.items.map((i) => [i.href, i.label]))]),
+    [groups]
+  );
 
   const [drawer, setDrawer] = useState(false);
   const [palette, setPalette] = useState(false);
@@ -239,6 +246,9 @@ export function Shell({ modules, role, userName, roleLabel, orgName, logoUrl, ca
             <button aria-label="Open menu" onClick={() => setDrawer(true)} className="grid size-11 place-items-center rounded-full text-text hover:bg-sunken lg:hidden">
               <Menu className="size-5" />
             </button>
+            <Suspense fallback={null}>
+              <BackButton home={home} names={screenNames} />
+            </Suspense>
             <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1 text-sm">
               {current?.group && current.group !== current.label && (
                 <>

@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, LocateFixed, Store } from "lucide-react";
+import { Check, LocateFixed, Store } from "lucide-react";
 import { cn } from "@/components/ui";
 import { addOutlet } from "../../actions";
 
@@ -42,7 +41,6 @@ export function OutletForm({ routes, defaultRoute, thenOrder }: { routes: { id: 
   const input = "h-12 w-full rounded-xl border border-slate-300 bg-surface px-3 text-base outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-500/15";
   return (
     <div className="space-y-4">
-      <Link href={thenOrder ? "/m/order" : "/m/outlets"} className="flex items-center gap-1 px-1 text-sm font-medium text-slate-600"><ArrowLeft className="size-4" /> Back</Link>
       <div className="flex items-center gap-3 px-1">
         <span className="grid size-12 place-items-center rounded-2xl bg-primary text-on-fill"><Store className="size-6" /></span>
         <div><h1 className="text-xl font-bold">New outlet</h1><p className="text-sm text-slate-500">Only 4 fields are needed</p></div>

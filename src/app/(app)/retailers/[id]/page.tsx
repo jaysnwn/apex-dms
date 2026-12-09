@@ -36,7 +36,10 @@ export default async function RetailerPage({ params, searchParams }: { params: P
   const supabase = await createClient();
   const { data: r } = await supabase.from("retailer_directory").select("*").eq("id", id).maybeSingle();
   if (!r) notFound();
-  const { data: bal } = await supabase.from("retailer_balances").select("*").eq("retailer_id", id).maybeSingle();
+  const [{ data: bal }, { data: kind }] = await Promise.all([
+    supabase.from("retailer_balances").select("*").eq("retailer_id", id).maybeSingle(),
+    supabase.from("retailers").select("is_personal").eq("id", id).maybeSingle(),
+  ]);
   const role = profile.role;
   const canEdit = ["super_admin", "manager", "billing"].includes(role);
   const canSell = role !== "warehouse";
@@ -70,6 +73,7 @@ export default async function RetailerPage({ params, searchParams }: { params: P
       />
 
       <div className="mb-5 flex flex-wrap items-center gap-2">
+        {kind?.is_personal && <Badge tone="violet">Personal customer</Badge>}
         <Badge tone={status.tone}>{status.label}</Badge>
         {cls && <Badge tone={cls.tone}>{cls.label}</Badge>}
         <Badge>{r.credit_days} days credit</Badge>
@@ -153,7 +157,7 @@ async function Statement({ id, from: f, to: t }: { id: string; from?: string; to
   ]);
   const opening = (before ?? []).reduce((s, e) => s + Number(e.debit) - Number(e.credit), 0);
   let running = opening;
-  const href = (k: string, docId: string) => (k === "invoice" ? `/sales/invoices/${docId}` : k === "payment" ? `/payments/${docId}` : k === "refund" ? `/retailers/${id}?tab=payments` : null);
+  const href = (k: string, docId: string) => (k === "invoice" || k === "write_off" ? `/sales/invoices/${docId}` : k === "payment" ? `/payments/${docId}` : k === "refund" ? `/retailers/${id}?tab=payments` : null);
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-col gap-3 border-b border-slate-100 p-4 lg:flex-row lg:items-end lg:justify-between">

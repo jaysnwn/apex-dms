@@ -2,7 +2,6 @@ import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getBrandContext } from "@/lib/brand";
@@ -72,7 +71,6 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <Link href="/reports" className="mb-2 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"><ArrowLeft className="size-4" /> All reports</Link>
       <PageHeader title={def.title} description={def.description} actions={<ExportButton title={`${f.brand ? `${ctx.brands.find((b) => b.id === f.brand)?.name} ` : ""}${def.title} ${f.from} to ${f.to}`} columns={result.columns} rows={result.rows} totals={result.totals} />} />
 
       <Card className="mb-4 p-4">

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
-import { Input, Label, Select, Textarea } from "@/components/ui";
+import { Input, Label, Select, Textarea, cn } from "@/components/ui";
 import { GST_STATES } from "@/lib/states";
 import { RETAILER_CLASS_LABELS, RETAILER_STATUS_LABELS } from "@/lib/format";
 import { checkDuplicates, saveRetailer, type Duplicate } from "./actions";
@@ -30,6 +30,7 @@ export type RetailerRow = {
   status: string;
   classification: string | null;
   notes: string | null;
+  is_personal?: boolean;
 };
 
 const CREDIT_OPTIONS = [10, 15, 20, 30];
@@ -45,8 +46,9 @@ export function RetailerForm({
   salesmen: Option[];
   routes: Option[];
   isSalesman: boolean;
-  defaults?: { route_id?: string; billing_city?: string };
+  defaults?: { route_id?: string; billing_city?: string; personal?: boolean };
 }) {
+  const [kind, setKind] = useState<"shop" | "personal">((retailer?.is_personal ?? defaults?.personal) ? "personal" : "shop");
   const [dups, setDups] = useState<Duplicate[]>([]);
   const [state, setState] = useState(retailer?.billing_state_code ?? "27");
   const sameDelivery =
@@ -99,9 +101,24 @@ export function RetailerForm({
         </div>
       )}
 
-      <Section title="Shop">
+      <Section title={kind === "personal" ? "Customer" : "Shop"}>
+        {!isSalesman && (
+          <fieldset className="sm:col-span-2">
+            <legend className="mb-1.5 text-sm font-medium">Customer type</legend>
+            <div className="grid grid-cols-2 gap-2 sm:max-w-md">
+              {([["shop", "Shop (retailer)"], ["personal", "Personal"]] as const).map(([k, label]) => (
+                <label key={k} className={cn("flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 text-sm",
+                  kind === k ? "border-primary bg-primary/5 font-medium" : "border-slate-300 hover:bg-slate-50")}>
+                  <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} className="size-4 accent-primary" />
+                  {label}
+                </label>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-slate-500">Personal: someone billed in their own name, like a friend. Shown on the Personal tab and never on a salesman&apos;s route.</p>
+          </fieldset>
+        )}
         <div className="sm:col-span-2">
-          <Label htmlFor="shop_name">Shop name</Label>
+          <Label htmlFor="shop_name">{kind === "personal" ? "Name" : "Shop name"}</Label>
           <Input id="shop_name" name="shop_name" defaultValue={retailer?.shop_name} required onBlur={onBlurCheck} />
         </div>
         <div>

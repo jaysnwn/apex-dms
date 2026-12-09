@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { inr } from "@/lib/format";
@@ -27,7 +27,6 @@ export default async function MyIncentivePage({ searchParams }: { searchParams: 
 
   return (
     <div className="space-y-4">
-      <Link href="/m" className="flex items-center gap-1 px-1 text-sm font-medium text-slate-600"><ArrowLeft className="size-4" /> Home</Link>
       <div className="flex items-center justify-between rounded-2xl bg-surface p-2 shadow-sm ring-1 ring-slate-200/70">
         <Link href={`/m/incentive?month=${prev}`} className="grid size-10 place-items-center rounded-xl active:bg-slate-100" aria-label="Previous month"><ChevronLeft className="size-5" /></Link>
         <span className="font-semibold">{monthLabel(month)}</span>

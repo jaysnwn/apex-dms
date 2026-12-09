@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowLeft, CheckCircle2, Circle } from "lucide-react";
+import { CheckCircle2, Circle } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { date, dateTime, inr, qty } from "@/lib/format";
@@ -40,7 +40,6 @@ export default async function MyOrderPage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="space-y-4">
-      <Link href="/m/orders" className="flex items-center gap-1 px-1 text-sm font-medium text-slate-600"><ArrowLeft className="size-4" /> My orders</Link>
       <section className="rounded-3xl bg-surface p-5 shadow-sm ring-1 ring-slate-200/70">
         <div className="font-mono text-xs text-slate-500">{o.order_no}</div>
         <Link href={`/m/outlets/${r.id}`} className="text-xl font-bold hover:underline">{r.shop_name}</Link>

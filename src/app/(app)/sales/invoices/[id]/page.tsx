@@ -15,6 +15,8 @@ import { ChangeDateButton } from "@/components/change-date-button";
 import { changeInvoiceDate } from "../../actions";
 import { TermsButton } from "./terms-button";
 import { InvoiceActions } from "./invoice-actions";
+import { UndoWriteOff, WriteOffButton } from "./write-off";
+import { writeOffReason } from "@/lib/write-off";
 
 export const metadata: Metadata = { title: "Invoice" };
 
@@ -27,7 +29,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   if (!inv) notFound();
 
   const isMgr = profile.role === "super_admin" || profile.role === "manager";
-  const [{ data: lines }, { data: bal }, { data: dispatch }, { data: allocs }, { data: cns }, { data: order }, { data: changes }] = await Promise.all([
+  const [{ data: lines }, { data: bal }, { data: dispatch }, { data: allocs }, { data: cns }, { data: order }, { data: changes }, { data: writeOffs }] = await Promise.all([
     supabase.from("invoice_lines").select("id, line_no, product_name, sku, hsn_code, unit_code, qty, unit_price, price_mode, discount_pct, taxable_value, gst_rate, cgst, sgst, igst, line_total").eq("invoice_id", id).order("line_no"),
     supabase.from("invoice_balances").select("*").eq("invoice_id", id).maybeSingle(),
     supabase.from("dispatches").select("*").eq("invoice_id", id).maybeSingle(),
@@ -40,9 +42,11 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
       ? supabase.from("audit_log").select("id, table_name, old_data, new_data, changed_by, changed_at").eq("record_id", id)
           .in("table_name", ["invoice_date", "invoice_edit", "invoice_terms"]).order("changed_at", { ascending: false })
       : Promise.resolve({ data: [] }),
+    supabase.from("invoice_write_offs").select("id, write_off_no, write_off_date, amount, reason, note, status, created_by, undone_by, undo_reason").eq("invoice_id", id).order("created_at"),
   ]);
-  const { data: people } = (changes ?? []).length
-    ? await supabase.from("tenant_people").select("id, full_name").in("id", [...new Set((changes ?? []).map((c) => c.changed_by).filter(Boolean))] as string[])
+  const peopleIds = [...new Set([...(changes ?? []).map((c) => c.changed_by), ...(writeOffs ?? []).flatMap((w) => [w.created_by, w.undone_by])].filter(Boolean))] as string[];
+  const { data: people } = peopleIds.length
+    ? await supabase.from("tenant_people").select("id, full_name").in("id", peopleIds)
     : { data: [] };
   const who = new Map((people ?? []).map((u) => [u.id as string, u.full_name as string]));
   const edits = (changes ?? []).filter((c) => c.table_name === "invoice_edit");
@@ -54,10 +58,15 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
 
   const snap = inv.retailer_snapshot as Record<string, string | null>;
   const cancelled = inv.status === "cancelled";
-  const ds = cancelled ? DUE_STATUS.cancelled : DUE_STATUS[bal?.due_status ?? "not_yet_due"];
   const isOffice = ["super_admin", "manager", "billing"].includes(profile.role);
   const dispatched = dispatch?.status === "dispatched" || dispatch?.status === "delivered";
   const hasPayments = (allocs ?? []).some((a) => ["received", "cheque_pending"].includes((a.payments as unknown as { status: string })?.status));
+  const activeWriteOffs = (writeOffs ?? []).filter((w) => w.status === "active");
+  const writtenOff = activeWriteOffs.reduce((t, w) => t + Number(w.amount), 0);
+  const isSuper = profile.role === "super_admin";
+  // nothing left to pay, but only because of a write-off: "Cleared", not "Paid"
+  const cleared = !cancelled && bal?.due_status === "paid" && writtenOff > 0;
+  const ds = cancelled ? DUE_STATUS.cancelled : cleared ? { ...DUE_STATUS.paid, label: "Cleared" } : DUE_STATUS[bal?.due_status ?? "not_yet_due"];
   const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
   const canCancel = !cancelled && !dispatched && !hasPayments && (cns ?? []).length === 0 &&
     (profile.role === "super_admin" || profile.role === "manager" || (profile.role === "billing" && inv.invoice_date === today));
@@ -66,7 +75,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
     { label: "Invoiced", done: true, when: dateTime(inv.created_at) },
     { label: "Dispatched", done: dispatched, when: dispatch?.dispatched_at ? dateTime(dispatch.dispatched_at) : undefined },
     { label: "Delivered", done: dispatch?.status === "delivered", when: dispatch?.delivered_at ? dateTime(dispatch.delivered_at) : undefined },
-    { label: "Paid", done: !cancelled && Number(bal?.balance ?? 1) <= 0 },
+    { label: cleared ? "Cleared" : "Paid", done: !cancelled && Number(bal?.balance ?? 1) <= 0 },
   ];
 
   return (
@@ -103,7 +112,10 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
               <Wallet className="size-4" /> Record payment
             </Link>
           )}
-          {isMgr && !cancelled && !inv.is_opening && (
+          {isSuper && !cancelled && Number(bal?.balance ?? 0) > 0 && (
+            <WriteOffButton invoiceId={id} invoiceNo={inv.invoice_no} balance={Number(bal?.balance ?? 0)} />
+          )}
+          {isMgr && !cancelled && !inv.is_opening && activeWriteOffs.length === 0 && (
             <LinkButton href={`/sales/invoices/${id}/edit`}><Pencil className="size-4" /> Edit invoice</LinkButton>
           )}
           {isMgr && !cancelled && (
@@ -117,7 +129,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             <InvoiceActions
               invoiceId={id}
               canCancel={canCancel}
-              canCredit
+              canCredit={activeWriteOffs.length === 0}
               dispatched={dispatched}
               lines={(lines ?? []).map((l) => ({ id: l.id, product_name: l.product_name, sku: l.sku, qty: Number(l.qty), credited: credited.get(l.id) ?? 0 }))}
             />
@@ -187,6 +199,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
               <R k="Invoice total" v={inr(inv.grand_total)} strong />
               {Number(bal?.credited ?? 0) > 0 && <R k="Returns" v={`− ${inr(bal?.credited)}`} />}
               {Number(bal?.paid ?? 0) > 0 && <R k="Paid" v={`− ${inr(bal?.paid)}`} />}
+              {writtenOff > 0 && <R k="Written off" v={`− ${inr(writtenOff)}`} />}
               {Number(bal?.cheque_pending ?? 0) > 0 && <R k="Cheques not cleared" v={inr(bal?.cheque_pending)} />}
             </dl>
           </Card>
@@ -211,6 +224,36 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
               </ul>
             )}
           </Card>
+
+          {(writeOffs ?? []).length > 0 && (
+            <Card className="p-5">
+              <h3 className="mb-2 font-semibold">Written off</h3>
+              <ul className="space-y-3 text-sm">
+                {(writeOffs ?? []).map((w) => {
+                  const undone = w.status !== "active";
+                  return (
+                    <li key={w.id} className={cn(undone && "opacity-60")}>
+                      <div className="flex justify-between gap-2">
+                        <span className="font-mono text-xs">{w.write_off_no}</span>
+                        <span className={cn("tabular font-medium", undone ? "text-slate-500 line-through" : "text-amber-800")}>− {inr(w.amount)}</span>
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        {date(w.write_off_date)} · {writeOffReason(w.reason)}{w.note ? ` · ${w.note}` : ""}{w.created_by && who.get(w.created_by) ? ` · ${who.get(w.created_by)}` : ""}
+                      </div>
+                      {undone ? (
+                        <div className="text-xs text-slate-500">Undone{w.undone_by && who.get(w.undone_by) ? ` by ${who.get(w.undone_by)}` : ""}: {w.undo_reason}</div>
+                      ) : isSuper && !cancelled ? (
+                        <div className="mt-1"><UndoWriteOff id={w.id} invoiceId={id} label={inr(w.amount)} /></div>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+              {activeWriteOffs.length > 0 && !cancelled && (
+                <p className="mt-3 text-xs text-slate-500">To return items or edit this invoice, undo the write-off first.</p>
+              )}
+            </Card>
+          )}
 
           {(cns ?? []).length > 0 && (
             <Card className="p-5">

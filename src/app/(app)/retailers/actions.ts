@@ -52,6 +52,7 @@ const retailerSchema = z.object({
   classification: z.enum(["star", "average", "needs_attention", "high_credit_risk"]).optional(),
   notes: z.string().max(1000).optional(),
   confirm_similar: z.string().optional(),
+  kind: z.enum(["shop", "personal"]).optional(),
 });
 
 export async function saveRetailer(_prev: FormResult, formData: FormData): Promise<FormResult> {
@@ -66,7 +67,7 @@ export async function saveRetailer(_prev: FormResult, formData: FormData): Promi
 
   const parsed = retailerSchema.safeParse(raw);
   if (!parsed.success) return { error: zodMessage(parsed.error) };
-  const { id, same_delivery, confirm_similar, ...v } = parsed.data;
+  const { id, same_delivery, confirm_similar, kind, ...v } = parsed.data;
   const isSalesman = profile.role === "salesman";
   if (isSalesman && id) return { error: "Ask the office to change retailer details." };
 
@@ -101,6 +102,8 @@ export async function saveRetailer(_prev: FormResult, formData: FormData): Promi
     ...(isSalesman
       ? { salesman_id: user.id, credit_days: 15, credit_limit: 0, status: "active" as const }
       : {
+          // a person billed in their own name: own tab on Retailers, never on a route
+          is_personal: kind === "personal",
           salesman_id: v.salesman_id ?? null,
           credit_days: v.credit_days,
           credit_limit: v.credit_limit,
@@ -114,6 +117,7 @@ export async function saveRetailer(_prev: FormResult, formData: FormData): Promi
     const { error } = await supabase.from("retailers").update(row).eq("id", id);
     if (error) return { error: dbError(error) };
     revalidatePath("/retailers");
+    revalidatePath("/retailers/personal");
     revalidatePath(`/retailers/${id}`);
     return { ok: "Retailer saved.", redirectTo: `/retailers/${id}` };
   }

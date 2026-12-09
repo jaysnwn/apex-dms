@@ -9,6 +9,7 @@ import { dateTime, MOVEMENT_LABELS, qty, txnLabel } from "@/lib/format";
 import { Button, Card, Input, Select, cn } from "@/components/ui";
 import { enumParam } from "@/lib/enum-param";
 import { warehouseOr } from "@/lib/warehouse-scope";
+import { movementParties, partyKey } from "@/lib/movement-party";
 
 export const metadata: Metadata = { title: "Stock movement history" };
 
@@ -52,6 +53,7 @@ export default async function MovementsPage({
     supabase.from("warehouses").select("id, name").or(warehouseOr(scope)).order("name"),
   ]);
   const rows = data ?? [];
+  const parties = await movementParties(supabase, rows);
   const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
   const multiWh = (warehouses ?? []).length > 1;
 
@@ -62,7 +64,8 @@ export default async function MovementsPage({
   };
   const refHref = (m: (typeof rows)[number]) =>
     m.reference_type === "purchase" && m.reference_id ? `/purchases/${m.reference_id}` :
-    m.reference_type === "stock_count" && m.reference_id ? `/stock/counts/${m.reference_id}` : null;
+    m.reference_type === "stock_count" && m.reference_id ? `/stock/counts/${m.reference_id}` :
+    parties.get(partyKey(m))?.docHref ?? null;
 
   return (
     <>
@@ -97,6 +100,7 @@ export default async function MovementsPage({
               <th className="px-4 py-2.5">Date &amp; time</th>
               <th className="px-3 py-2.5">Product</th>
               <th className="px-3 py-2.5">Transaction</th>
+              <th className="px-3 py-2.5">Shop / supplier</th>
               <th className="px-3 py-2.5 text-right">Added</th>
               <th className="px-3 py-2.5 text-right">Removed</th>
               <th className="px-3 py-2.5 text-right">Previous</th>
@@ -106,12 +110,13 @@ export default async function MovementsPage({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {rows.length === 0 && <tr><td colSpan={9}><EmptyState art="box" title="No stock movements match" /></td></tr>}
+            {rows.length === 0 && <tr><td colSpan={10}><EmptyState art="box" title="No stock movements match" /></td></tr>}
             {rows.map((m) => {
               const q = Number(m.qty);
               const label = txnLabel(m.movement_type, m.reference_type);
               const href = refHref(m);
               const ref = m.reference_no || m.reason;
+              const party = parties.get(partyKey(m));
               return (
                 <tr key={m.id} className="hover:bg-slate-50">
                   <td className="px-4 py-2.5 whitespace-nowrap text-slate-600">{dateTime(m.created_at)}</td>
@@ -120,6 +125,7 @@ export default async function MovementsPage({
                     <div className="text-xs text-slate-500"><span className="font-mono">{m.sku}</span>{multiWh ? ` · ${m.warehouse_name}` : ""}{!picked && ctx.isAll ? ` · ${m.brand_name}` : ""}</div>
                   </td>
                   <td className="px-3 py-2.5 whitespace-nowrap"><span className={cn("rounded-md px-2 py-0.5 text-xs font-semibold", TONE[label] ?? "bg-slate-100 text-slate-700")}>{label}</span></td>
+                  <td className="min-w-36 px-3 py-2.5">{party ? <Link href={party.href} className="font-medium hover:underline">{party.name}</Link> : <span className="text-slate-400">—</span>}</td>
                   <td className="tabular px-3 py-2.5 text-right font-semibold text-emerald-700">{q > 0 ? `+${qty(q)}` : ""}</td>
                   <td className="tabular px-3 py-2.5 text-right font-semibold text-red-700">{q < 0 ? `−${qty(-q)}` : ""}</td>
                   <td className="tabular px-3 py-2.5 text-right text-slate-500">{qty(m.balance_before)}</td>

@@ -9,6 +9,7 @@ import { normaliseMobile } from "@/lib/format";
 import { signProductImages } from "@/lib/images";
 import { searchSource, searchWords } from "@/lib/search-words";
 import { brandKey } from "@/lib/brand-key";
+import type { WriteOffReason } from "@/lib/write-off";
 
 export type SavedDoc = { orderId: string; orderNo?: string; invoiceId?: string; invoiceNo?: string; brandId: string; brandName: string; total: number };
 export type SaveResult = { ok?: boolean; error?: string; hint?: string; orderId?: string; invoiceId?: string; invoiceNo?: string; paid?: number; docs?: SavedDoc[] };
@@ -557,4 +558,47 @@ export async function editInvoice(invoiceId: string, lines: InvoiceEditLine[], r
       stock: ((r.stock as { product_name: string; qty: number }[]) ?? []).map((s) => ({ product_name: s.product_name, qty: Number(s.qty) })),
     },
   };
+}
+
+// The lines of one invoice, for the quick view in the invoice list. Read with the
+// user's own permissions (a salesman sees only his shops' invoices).
+export type QuickViewLine = { id: string; product_name: string; sku: string; qty: number; unit_code: string; unit_price: number; price_mode: string; gst_rate: number; discount_pct: number; line_total: number };
+
+export async function invoiceQuickView(invoiceId: string): Promise<{ lines?: QuickViewLine[]; error?: string }> {
+  await requireRole("super_admin", "manager", "billing", "salesman", "warehouse");
+  // Any 8-4-4-4-12 id: seeded and imported rows do not all carry a version digit.
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(invoiceId)) return { error: "Invoice not found." };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("invoice_lines")
+    .select("id, product_name, sku, qty, unit_code, unit_price, price_mode, gst_rate, discount_pct, line_total")
+    .eq("invoice_id", invoiceId)
+    .order("line_no");
+  if (error) return { error: dbError(error) ?? "Could not load the items." };
+  return { lines: (data ?? []).map((l) => ({ ...l, qty: Number(l.qty), unit_price: Number(l.unit_price), gst_rate: Number(l.gst_rate), discount_pct: Number(l.discount_pct), line_total: Number(l.line_total) })) };
+}
+
+// Write off what is left on an invoice (Super Admin): a rupee or two after
+// rounding, an item given as a gift, a shop that will not pay. The invoice and
+// its GST stay as issued; only what the shop owes goes down.
+export async function writeOffInvoice(invoiceId: string, amount: number, reason: WriteOffReason, note: string): Promise<SaveResult> {
+  await requireRole("super_admin");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("write_off_invoice", { p_invoice_id: invoiceId, p_amount: amount, p_reason: reason, p_note: note.trim() || undefined });
+  if (error) return { error: dbError(error) };
+  revalidatePath(`/sales/invoices/${invoiceId}`);
+  revalidatePath("/sales/invoices");
+  revalidatePath("/payments/outstanding");
+  return { ok: true };
+}
+
+export async function undoWriteOff(writeOffId: string, invoiceId: string, reason: string): Promise<SaveResult> {
+  await requireRole("super_admin");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("undo_write_off", { p_write_off_id: writeOffId, p_reason: reason });
+  if (error) return { error: dbError(error) };
+  revalidatePath(`/sales/invoices/${invoiceId}`);
+  revalidatePath("/sales/invoices");
+  revalidatePath("/payments/outstanding");
+  return { ok: true };
 }

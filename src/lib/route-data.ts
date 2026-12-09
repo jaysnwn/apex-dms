@@ -37,12 +37,14 @@ const firstBy = <T extends { retailer_id: string }>(rows: T[]) => {
 
 // Towns in order and outlets in visit order (town order, then outlet order), with the
 // money and activity a salesman or manager needs on the card. Read-only.
-export async function loadRouteOutlets(sb: SupabaseClient, routeId: string, today: string) {
-  const [{ data: towns }, { data: ros }] = await Promise.all([
+// skipPersonal: the salesman app leaves personal customers out (migration 0048).
+export async function loadRouteOutlets(sb: SupabaseClient, routeId: string, today: string, opts: { skipPersonal?: boolean } = {}) {
+  const [{ data: towns }, { data: rosAll }] = await Promise.all([
     sb.from("route_locations").select("location_id, sequence, locations(name, latitude, longitude)").eq("route_id", routeId).order("sequence"),
-    sb.from("route_outlets").select("retailer_id, location_id, sequence, visit_frequency, visit_days, retailers(code, shop_name, owner_name, mobile, billing_address, billing_city, latitude, longitude, status)")
+    sb.from("route_outlets").select("retailer_id, location_id, sequence, visit_frequency, visit_days, retailers(code, shop_name, owner_name, mobile, billing_address, billing_city, latitude, longitude, status, is_personal)")
       .eq("route_id", routeId).eq("is_active", true),
   ]);
+  const ros = opts.skipPersonal ? (rosAll ?? []).filter((r) => !(r.retailers as unknown as { is_personal?: boolean } | null)?.is_personal) : rosAll;
   const townList: Town[] = (towns ?? []).map((t) => {
     const l = t.locations as unknown as { name: string; latitude: number | null; longitude: number | null };
     return { id: t.location_id as string, name: l?.name ?? "", sequence: t.sequence as number, latitude: l?.latitude ?? null, longitude: l?.longitude ?? null };

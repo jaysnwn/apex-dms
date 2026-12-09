@@ -1,7 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowLeft } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/gst";
@@ -39,7 +37,6 @@ export default async function SalesmanIncentivePage({ params, searchParams }: { 
     <>
       <PageHeader title="Routes" />
       <RouteTabs />
-      <Link href={`/routes/incentives?month=${month.slice(0, 7)}`} className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:underline"><ArrowLeft className="size-4" /> All salesmen</Link>
       <h2 className="mb-3 text-lg font-semibold">{sm.full_name} · {monthLabel(month)}</h2>
       {payout && <div className="mb-4 max-w-2xl"><Alert tone="green">Approved{payout.status === "paid" ? " and paid" : ""}. Showing the figures saved at approval (shops that were not billed are not stored).</Alert></div>}
       <div className="max-w-2xl">
