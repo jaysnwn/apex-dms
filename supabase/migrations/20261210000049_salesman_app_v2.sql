@@ -714,6 +714,10 @@ end $$;
 create trigger zz_notify_on_visit after update of status on public.visits
   for each row execute function public.notify_on_visit();
 
+-- Trigger functions are never called through the API.
+revoke all on function public.notify_on_invoice(), public.notify_on_order(), public.notify_on_payment(),
+  public.notify_on_expense(), public.notify_on_visit() from public, anon, authenticated;
+
 -- Scheduled: the server's daily jobs call this once per business.
 --   morning  today's plan and targets
 --   evening  what is left to hit today's targets and visits
