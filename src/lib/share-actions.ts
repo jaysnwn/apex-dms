@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { headers } from "next/headers";
 import { requireRole } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 import { renderPdf, type PdfKind } from "@/pdf/render";
 
 const LINK_DAYS = 30;
@@ -38,13 +39,17 @@ export async function shareOnWhatsApp(kind: PdfKind, id: string, query = ""): Pr
 
   let link = "";
   let localLink = false;
+  // which step failed, so the error log says why (not just "check the key")
+  let step = "server key";
   try {
     const admin = createAdminClient();
+    step = "saving the PDF";
     // The service key bypasses every database rule, so the business is named
     // explicitly here: its own storage folder, and the link row carries it.
     const path = `${tenant.id}/${kind}/${id}/${pdf.filename}`;
     const { error: upErr } = await admin.storage.from("documents").upload(path, pdf.buffer, { contentType: "application/pdf", upsert: true });
     if (upErr) throw upErr;
+    step = "making the short link";
 
     const origin = await appOrigin();
     if (isLocal(origin)) {
@@ -58,18 +63,27 @@ export async function shareOnWhatsApp(kind: PdfKind, id: string, query = ""): Pr
       // Reuse an existing, still-valid short link for the same document.
       const { data: existing } = await admin.from("share_links").select("code").eq("tenant_id", tenant.id).eq("path", path).gt("expires_at", new Date(Date.now() + 864e5).toISOString()).limit(1).maybeSingle();
       let code = existing?.code as string | undefined;
+      let lastInsertError: string | undefined;
       if (!code) {
         for (let i = 0; i < 3 && !code; i++) {
           const c = shortCode();
           const { error } = await admin.from("share_links").insert({ tenant_id: tenant.id, code: c, path, filename: pdf.filename, expires_at: new Date(Date.now() + LINK_DAYS * 864e5).toISOString(), created_by: user.id });
           if (!error) code = c;
+          else lastInsertError = error.message;
         }
       }
-      if (!code) throw new Error("no code");
+      if (!code) throw new Error(lastInsertError ?? "no code");
       link = `${origin}/d/${code}`;
     }
-  } catch {
-    return { error: "Could not prepare the PDF link. Check SUPABASE_SERVICE_ROLE_KEY in .env.local." };
+  } catch (e) {
+    const reason = (e as { message?: string })?.message ?? String(e);
+    // One line for the hosting's logs and one row in the error log (System health).
+    console.error(JSON.stringify({ level: "error", at: new Date().toISOString(), what: "WhatsApp PDF link", step, kind, message: reason.slice(0, 300) }));
+    try {
+      const sb = await createClient();
+      await sb.rpc("report_app_error", { p_source: "server", p_message: `WhatsApp PDF link failed at ${step}: ${reason}`.slice(0, 500), p_digest: null, p_path: `/share/${kind}`, p_detail: null });
+    } catch { /* reporting must never make it worse */ }
+    return { error: `Could not prepare the PDF link (${step}). The reason is in System health → Errors.` };
   }
 
   const phone = pdf.phone ? `91${pdf.phone.replace(/\D/g, "").slice(-10)}` : "";
