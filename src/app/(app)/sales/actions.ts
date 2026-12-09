@@ -565,7 +565,8 @@ export type QuickViewLine = { id: string; product_name: string; sku: string; qty
 
 export async function invoiceQuickView(invoiceId: string): Promise<{ lines?: QuickViewLine[]; error?: string }> {
   await requireRole("super_admin", "manager", "billing", "salesman", "warehouse");
-  if (!z.string().uuid().safeParse(invoiceId).success) return { error: "Invoice not found." };
+  // Any 8-4-4-4-12 id: seeded and imported rows do not all carry a version digit.
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(invoiceId)) return { error: "Invoice not found." };
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("invoice_lines")
