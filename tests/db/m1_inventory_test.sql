@@ -142,12 +142,12 @@ do $$ begin
 end $$;
 reset role;
 
--- salesman 1 sees the duplicate hint for a retailer outside his route, but not the retailer row
+-- salesman 1 sees the duplicate hint for a retailer outside his route, and (0049) the retailer row too
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000005', false);
 set role authenticated;
 do $$ begin
   assert exists (select 1 from public.find_retailer_duplicates('9822000010')), 'salesman gets duplicate hint';
-  assert not exists (select 1 from public.retailers where mobile = '9822000010'), 'salesman must not read that retailer';
+  assert exists (select 1 from public.retailers where mobile = '9822000010'), 'salesman reads every retailer of his business (0049)';
   assert (select count(*) from public.inventory_valuation) = 0, 'salesman must not see valuation';
 end $$;
 reset role;

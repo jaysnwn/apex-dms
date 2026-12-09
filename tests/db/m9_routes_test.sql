@@ -330,7 +330,8 @@ do $$ begin
   assert (select count(*) from public.route_outlets) = 0, 'no outlets';
   assert (select count(*) from public.visits) = 0, 'no visits';
   assert (select count(*) from public.route_assignments) = 0, 'no assignments';
-  perform rt.fails(format($q$select public.visit_check_in(null, %L, null, null, null, now(), null)$q$, rt.shop('Shop 13')), '%not yours%');
+  -- 0049: a salesman may also visit a shop off his route (an unplanned visit of his own);
+  -- that is tested in v1_salesman_app_v2_test.sql
   perform rt.fails(format($q$select public.route_save(null, 'Mine', null, null, null, 'weekly', '{1}', null, 0, true)$q$), '%Only a Manager%');
   perform rt.fails(format($q$select public.route_outlets_add(%L, null, array[%L]::uuid[])$q$, rt.v('route'), rt.shop('Shop 13')), '%Only a Manager%');
   assert public.generate_route_visits(current_date) = 0, 'generates nothing for routes that are not his';

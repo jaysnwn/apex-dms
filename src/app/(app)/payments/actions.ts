@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { required } from "@/lib/required";
+import { flushPushLater } from "@/lib/push";
 
 export type OpenInvoice = {
   invoice_id: string;
@@ -73,6 +74,7 @@ export async function recordPayment(input: {
     p_client_uuid: input.clientUuid ?? null,
   });
   if (error) return { error: error.message };
+  await flushPushLater();
   revalidatePath("/payments");
   revalidatePath(`/retailers/${input.retailerId}`);
   return { id: data as string };
@@ -135,6 +137,7 @@ export async function verifyCollections(ids: string[]): Promise<{ count?: number
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("verify_payments", { p_ids: ids });
   if (error) return { error: error.message };
+  await flushPushLater();
   revalidatePath("/payments");
   revalidatePath("/dashboard");
   return { count: data as number };
@@ -145,6 +148,7 @@ export async function rejectCollection(id: string, reason: string): Promise<{ ok
   const supabase = await createClient();
   const { error } = await supabase.rpc("reject_payment", { p_id: id, p_reason: reason });
   if (error) return { error: error.message };
+  await flushPushLater();
   revalidatePath("/payments");
   revalidatePath("/retailers");
   return { ok: true };

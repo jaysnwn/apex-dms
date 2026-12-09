@@ -1,4 +1,16 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["hnd1"]
+  "regions": [
+    "hnd1"
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/field-notifications?kind=morning",
+      "schedule": "30 3 * * 1-6"
+    },
+    {
+      "path": "/api/cron/field-notifications?kind=evening",
+      "schedule": "0 12 * * 1-6"
+    }
+  ]
 }

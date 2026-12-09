@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "My orders" };
 
 const FILTERS = [
   { k: "", label: "All" },
-  { k: "quotation", label: "With office" },
+  { k: "quotation", label: "Quotations" },
   { k: "invoiced", label: "Invoiced" },
   { k: "dispatched", label: "On the way" },
   { k: "delivered", label: "Delivered" },
@@ -40,7 +40,7 @@ export default async function MyOrdersPage({ searchParams }: { searchParams: Pro
       <ul className="overflow-hidden rounded-2xl bg-surface shadow-sm ring-1 ring-slate-200/70">
         {(rows ?? []).length === 0 && <li className="p-6 text-center text-sm text-slate-500">No orders here.</li>}
         {(rows ?? []).map((o) => {
-          const st = o.status === "quotation" ? { label: "With office", tone: "violet" as const } : ORDER_STATUS[o.status];
+          const st = o.status === "quotation" ? { label: "Quotation", tone: "violet" as const } : ORDER_STATUS[o.status];
           const r = o.retailers as unknown as { shop_name: string; billing_city: string | null } | null;
           return (
             <li key={o.id} className="border-b border-slate-100 last:border-0">

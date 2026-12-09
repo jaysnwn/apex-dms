@@ -5,6 +5,7 @@ import { PLATFORM_NAME, PLATFORM_TAGLINE } from "@/lib/tenant-shared";
 const ERRORS: Record<string, string> = {
   inactive: "Your account is not active. Ask the administrator to enable it.",
   expired: "You were signed out after 12 hours without activity. Sign in again.",
+  device: "You were signed out on this phone because your login was used on another phone. Sign in again to use the app here.",
 };
 
 // The sign-in screen. On the shared page (/login) it shows the platform; on a

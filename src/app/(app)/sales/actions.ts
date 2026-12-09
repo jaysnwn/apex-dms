@@ -10,6 +10,7 @@ import { signProductImages } from "@/lib/images";
 import { searchSource, searchWords } from "@/lib/search-words";
 import { brandKey } from "@/lib/brand-key";
 import type { WriteOffReason } from "@/lib/write-off";
+import { flushPushLater } from "@/lib/push";
 
 export type SavedDoc = { orderId: string; orderNo?: string; invoiceId?: string; invoiceNo?: string; brandId: string; brandName: string; total: number };
 export type SaveResult = { ok?: boolean; error?: string; hint?: string; orderId?: string; invoiceId?: string; invoiceNo?: string; paid?: number; docs?: SavedDoc[] };
@@ -140,6 +141,7 @@ async function payAtCounter(
   });
   revalidatePath("/payments");
   if (payErr) return { error: `Invoice created, but the payment was not saved: ${dbError(payErr)}` };
+  await flushPushLater();
   return { paid: Math.round(amount * 100) / 100 };
 }
 
@@ -166,6 +168,7 @@ export async function confirmOrder(orderId: string, overrideCredit = false, over
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("confirm_order", { p_order_id: orderId, p_override_credit: overrideCredit, p_override_stock: overrideStock });
   if (error) return { error: error.message, hint: error.hint ?? undefined, orderId };
+  await flushPushLater();
   const { data: inv } = await supabase.from("invoices").select("invoice_no").eq("id", data as string).single();
   revalidatePath("/sales");
   revalidatePath("/stock");

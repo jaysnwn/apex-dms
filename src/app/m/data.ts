@@ -9,17 +9,28 @@ import { allRows } from "@/lib/all-rows";
 export type SupabaseServer = Awaited<ReturnType<typeof createClient>>;
 
 // ---------------------------------------------------------------------------
-// Home: monthly target, today, recent orders
+// Home: day / week / month targets, today, recent orders
 // ---------------------------------------------------------------------------
+export type PeriodFigures = { sales_target: number; sales: number; collection_target: number; collection: number };
+export type Progress = {
+  day: string;
+  has_target: boolean;
+  period_start: string;
+  period_end: string;
+  working_days: number;
+  working_days_left: number;
+  week_start: string;
+  week_end: string;
+  daily: PeriodFigures & { visits_planned: number; visits_done: number; visits_missed: number };
+  weekly: PeriodFigures;
+  monthly: PeriodFigures;
+};
+
 export type HomeData = {
   today: string;
-  target: { start: string; end: string; sales: number; collection: number } | null;
-  period: { start: string; end: string };
-  achieved: number;          // invoiced sales in the period (confirmed by office)
-  pendingQuotes: { count: number; value: number }; // waiting for office
-  collected: number;         // collected in the period
-  daysLeft: number;
-  today_: { quotes: number; quoteValue: number; collected: number; visitsDone: number; visitsTotal: number; routeNames: string[] };
+  progress: Progress | null;
+  pendingQuotes: { count: number; value: number }; // quotations not invoiced yet
+  today_: { quotes: number; quoteValue: number; routeNames: string[] };
   nextVisit: { retailer_id: string; shop_name: string; city: string | null } | null;
   recent: { id: string; order_no: string; status: string; grand_total: number; created_at: string; shop_name: string }[];
   expensesPending: number;
@@ -30,72 +41,59 @@ export type HomeData = {
 // Money the salesman has collected but the office has not verified yet.
 export type WithMe = { total: number; count: number; byMethod: Record<string, number>; oldest: string | null; rejected: number };
 
+const num = (v: unknown) => Number(v ?? 0) || 0;
+export function toProgress(j: Record<string, unknown> | null | undefined): Progress | null {
+  if (!j) return null;
+  const fig = (x: unknown) => {
+    const o = (x ?? {}) as Record<string, unknown>;
+    return { sales_target: num(o.sales_target), sales: num(o.sales), collection_target: num(o.collection_target), collection: num(o.collection) };
+  };
+  const d = (j.daily ?? {}) as Record<string, unknown>;
+  return {
+    day: String(j.day), has_target: !!j.has_target,
+    period_start: String(j.period_start), period_end: String(j.period_end),
+    working_days: num(j.working_days), working_days_left: num(j.working_days_left),
+    week_start: String(j.week_start), week_end: String(j.week_end),
+    daily: { ...fig(d), visits_planned: num(d.visits_planned), visits_done: num(d.visits_done), visits_missed: num(d.visits_missed) },
+    weekly: fig(j.weekly),
+    monthly: fig(j.monthly),
+  };
+}
+
+// One round of queries: the figures come from salesman_progress() in the database.
 export async function getHome(supabase: SupabaseServer, userId: string): Promise<HomeData> {
   const today = todayIST();
   const monthStart = today.slice(0, 8) + "01";
-  const monthEnd = addDays(addDays(monthStart, 32).slice(0, 8) + "01", -1);
-
-  // Two rounds of queries instead of five: everything that does not depend on
-  // the target period goes out together with the target itself.
   const todayStart = `${today}T00:00:00+05:30`;
-  const [targetRes, quotes, visits, plans, recent, exp, inc, withMe, todayAllRes] = await Promise.all([
-    supabase
-      .from("targets")
-      .select("period_start, period_end, sales_target, collection_target")
-      .eq("salesman_id", userId)
-      .lte("period_start", today)
-      .gte("period_end", today)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    supabase.from("orders").select("grand_total, created_at").eq("salesman_id", userId).eq("status", "quotation"),
-    supabase.from("visits").select("retailer_id, status").eq("salesman_id", userId).eq("planned_date", today),
+  const [prog, quotes, visits, plans, recent, exp, inc, withMe, todayAllRes] = await Promise.all([
+    supabase.rpc("salesman_progress", { p_salesman: userId }),
+    supabase.from("orders").select("grand_total").eq("salesman_id", userId).eq("status", "quotation"),
+    supabase.from("visits").select("retailer_id, status, retailers(shop_name, billing_city, route_sequence)").eq("salesman_id", userId).eq("planned_date", today).in("status", ["planned", "in_progress"]),
     supabase.from("route_plans").select("routes(name)").eq("salesman_id", userId).eq("plan_date", today),
     supabase.from("orders").select("id, order_no, status, grand_total, created_at, retailers(shop_name)").eq("salesman_id", userId).order("created_at", { ascending: false }).limit(5),
     supabase.from("expenses").select("id", { count: "exact", head: true }).eq("employee_id", userId).in("status", ["submitted", "returned"]),
     supabase.rpc("salesman_incentive", { p_salesman: userId, p_month: monthStart }),
     getWithMe(supabase, userId, today),
-    // Orders created today that were already invoiced also count as today's orders.
-    supabase.from("orders").select("grand_total, created_at").eq("salesman_id", userId).neq("status", "cancelled").gte("created_at", todayStart),
+    // every order taken today, invoiced or not
+    supabase.from("orders").select("grand_total").eq("salesman_id", userId).neq("status", "cancelled").gte("created_at", todayStart),
   ]);
-  const t = targetRes.data;
-  const todayAll = todayAllRes.data;
-  const start = (t?.period_start as string) ?? monthStart;
-  const end = (t?.period_end as string) ?? monthEnd;
 
-  const v = (visits.data ?? []).filter((x) => x.status !== "rescheduled" && x.status !== "cancelled");
-  const pending = v.filter((x) => x.status === "planned" || x.status === "in_progress");
-  const [inv, pays, nextRs] = await Promise.all([
-    supabase.from("invoices").select("grand_total, orders!inner(salesman_id)").eq("orders.salesman_id", userId).eq("status", "issued").gte("invoice_date", start).lte("invoice_date", end),
-    supabase.from("payments").select("amount, payment_date").eq("collected_by", userId).in("status", ["received", "cheque_pending"]).gte("payment_date", start < monthStart ? start : monthStart),
-    pending.length
-      ? supabase.from("retailers").select("id, shop_name, billing_city, route_sequence").in("id", pending.map((p) => p.retailer_id as string))
-      : Promise.resolve({ data: [] as { id: string; shop_name: string; billing_city: string | null; route_sequence: number | null }[] }),
-  ]);
-  const todaysQuotes = (quotes.data ?? []).filter((q) => isToday(q.created_at as string, today));
-  let nextVisit: HomeData["nextVisit"] = null;
-  const first = (nextRs.data ?? []).sort((a, b) => (a.route_sequence ?? 999) - (b.route_sequence ?? 999))[0];
-  if (first) nextVisit = { retailer_id: first.id, shop_name: first.shop_name, city: first.billing_city };
-
-  const sum = (rows: { grand_total?: number; amount?: number }[] | null, k: "grand_total" | "amount") => (rows ?? []).reduce((s, r) => s + Number(r[k] ?? 0), 0);
+  type V = { retailer_id: string; retailers: { shop_name: string; billing_city: string | null; route_sequence: number | null } | null };
+  const pending = ((visits.data ?? []) as unknown as V[]).filter((v) => v.retailers)
+    .sort((a, b) => (a.retailers!.route_sequence ?? 999) - (b.retailers!.route_sequence ?? 999));
+  const first = pending[0];
+  const sum = (rows: { grand_total?: number }[] | null) => (rows ?? []).reduce((s, r) => s + Number(r.grand_total ?? 0), 0);
 
   return {
     today,
-    target: t ? { start, end, sales: Number(t.sales_target), collection: Number(t.collection_target) } : null,
-    period: { start, end },
-    achieved: sum(inv.data as { grand_total: number }[] | null, "grand_total"),
-    pendingQuotes: { count: (quotes.data ?? []).length, value: sum(quotes.data as { grand_total: number }[] | null, "grand_total") },
-    collected: (pays.data ?? []).filter((p) => p.payment_date >= start && p.payment_date <= end).reduce((s, p) => s + Number(p.amount), 0),
-    daysLeft: Math.max(0, Math.round((Date.parse(end) - Date.parse(today)) / 864e5) + 1),
+    progress: prog.error ? null : toProgress(prog.data as Record<string, unknown> | null),
+    pendingQuotes: { count: (quotes.data ?? []).length, value: sum(quotes.data as { grand_total: number }[] | null) },
     today_: {
-      quotes: (todayAll ?? []).length || todaysQuotes.length,
-      quoteValue: sum(todayAll as { grand_total: number }[] | null, "grand_total"),
-      collected: (pays.data ?? []).filter((p) => p.payment_date === today).reduce((s, p) => s + Number(p.amount), 0),
-      visitsDone: v.filter((x) => x.status === "completed" || x.status === "missed").length,
-      visitsTotal: v.length,
+      quotes: (todayAllRes.data ?? []).length,
+      quoteValue: sum(todayAllRes.data as { grand_total: number }[] | null),
       routeNames: (plans.data ?? []).map((p) => (p.routes as unknown as { name: string } | null)?.name ?? "Route"),
     },
-    nextVisit,
+    nextVisit: first ? { retailer_id: first.retailer_id, shop_name: first.retailers!.shop_name, city: first.retailers!.billing_city } : null,
     recent: (recent.data ?? []).map((o) => ({
       id: o.id, order_no: o.order_no, status: o.status, grand_total: Number(o.grand_total), created_at: o.created_at,
       shop_name: (o.retailers as unknown as { shop_name: string } | null)?.shop_name ?? "",
@@ -152,24 +150,21 @@ export async function getIncentive(supabase: SupabaseServer, userId: string, mon
   return { summary: toSummary(j as Record<string, unknown> | null), shops: toShops(rows as Record<string, unknown>[] | null) };
 }
 
-function isToday(ts: string, today: string) {
-  return new Date(new Date(ts).getTime() + 5.5 * 3600 * 1000).toISOString().slice(0, 10) === today;
-}
-
 // ---------------------------------------------------------------------------
-// Outlets assigned to this salesman (RLS already limits a salesman to his own)
+// Every outlet of the business (0049: the route is a reminder, not a limit).
+// "mine" = assigned to him or on a route he covers.
 // ---------------------------------------------------------------------------
 export type Outlet = {
   id: string; code: string; shop_name: string; owner_name: string | null; mobile: string | null; city: string | null; address: string | null;
   route_id: string | null; route_name: string | null; credit_days: number; credit_limit: number; status: string; classification: string | null;
-  latitude: number | null; longitude: number | null; outstanding: number; overdue: number; onRouteToday: boolean;
+  latitude: number | null; longitude: number | null; outstanding: number; overdue: number; onRouteToday: boolean; mine: boolean;
 };
 
 export async function getOutlets(supabase: SupabaseServer, userId: string): Promise<Outlet[]> {
   const today = todayIST();
   const [{ data: rs }, { data: bal }, { data: visits }] = await Promise.all([
     supabase.from("retailers")
-      .select("id, code, shop_name, owner_name, mobile, billing_city, billing_address, route_id, route_sequence, credit_days, credit_limit, status, classification, latitude, longitude, routes(name)")
+      .select("id, code, shop_name, owner_name, mobile, billing_city, billing_address, route_id, route_sequence, credit_days, credit_limit, status, classification, latitude, longitude, salesman_id, routes(name, default_salesman_id)")
       .neq("status", "inactive")
       .eq("is_personal", false) // personal customers are not on routes (0048)
       .order("shop_name")
@@ -182,6 +177,7 @@ export async function getOutlets(supabase: SupabaseServer, userId: string): Prom
   return (rs ?? []).map((r) => ({
     id: r.id, code: r.code, shop_name: r.shop_name, owner_name: r.owner_name, mobile: r.mobile, city: r.billing_city, address: r.billing_address,
     route_id: r.route_id, route_name: (r.routes as unknown as { name: string } | null)?.name ?? null,
+    mine: r.salesman_id === userId || (r.routes as unknown as { default_salesman_id: string | null } | null)?.default_salesman_id === userId,
     credit_days: Number(r.credit_days), credit_limit: Number(r.credit_limit), status: r.status, classification: r.classification,
     latitude: r.latitude == null ? null : Number(r.latitude), longitude: r.longitude == null ? null : Number(r.longitude),
     outstanding: Number(bMap.get(r.id)?.outstanding ?? 0), overdue: Number(bMap.get(r.id)?.overdue ?? 0),

@@ -14,28 +14,29 @@ const KEY = "dms-m-outlets";
 export function OutletList({ initial }: { initial: Outlet[] | null }) {
   const [outlets, setOutlets] = useState<Outlet[]>(initial ?? []);
   const [q, setQ] = useState("");
-  const [f, setF] = useState<"all" | "today" | "due">("all");
+  const [f, setF] = useState<"all" | "mine" | "today" | "due">("all");
   const [route, setRoute] = useState("all");
 
   useEffect(() => {
-    if (initial) cacheSet(KEY, initial);
+    if (initial) { cacheSet(KEY, initial); setOutlets(initial); }
     else setOutlets(cacheGet<Outlet[]>(KEY) ?? []);
   }, [initial]);
 
   const routes = [...new Map(outlets.filter((o) => o.route_id).map((o) => [o.route_id!, o.route_name ?? "Route"])).entries()];
   const t = q.trim().toLowerCase();
   const list = outlets.filter((o) =>
-    (f === "all" || (f === "today" && o.onRouteToday) || (f === "due" && o.overdue > 0)) &&
+    (f === "all" || (f === "mine" && o.mine) || (f === "today" && o.onRouteToday) || (f === "due" && o.overdue > 0)) &&
     (route === "all" || o.route_id === route) &&
     (!t || [o.shop_name, o.owner_name, o.city, o.mobile, o.code].some((x) => x?.toLowerCase().includes(t)))
   );
   const due = outlets.filter((o) => o.overdue > 0).length;
   const today = outlets.filter((o) => o.onRouteToday).length;
+  const mine = outlets.filter((o) => o.mine).length;
 
   return (
     <div>
       <div className="mb-3 flex items-center justify-between px-1">
-        <h1 className="text-xl font-bold">My outlets <span className="text-base font-normal text-slate-400">{outlets.length}</span></h1>
+        <h1 className="text-xl font-bold">Outlets <span className="text-base font-normal text-slate-400">{outlets.length}</span></h1>
         <Link href="/m/outlets/new" className="flex h-10 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-sm font-semibold text-on-fill shadow-sm active:scale-95"><Plus className="size-4" /> New outlet</Link>
       </div>
       <div className="relative mb-2">
@@ -43,8 +44,9 @@ export function OutletList({ initial }: { initial: Outlet[] | null }) {
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search shop, owner, village, mobile" className="h-12 w-full rounded-2xl border border-slate-200 bg-surface pr-4 pl-12 text-base shadow-sm outline-none focus:border-primary" />
       </div>
       <div className="no-scrollbar mb-3 flex gap-2 overflow-x-auto">
-        <Chip on={f === "all"} onClick={() => setF("all")}>All</Chip>
+        <Chip on={f === "all"} onClick={() => setF("all")}>All shops</Chip>
         <Chip on={f === "today"} onClick={() => setF("today")}>Today&apos;s route · {today}</Chip>
+        <Chip on={f === "mine"} onClick={() => setF("mine")}>My shops · {mine}</Chip>
         <Chip on={f === "due"} onClick={() => setF("due")} tone="red">Overdue · {due}</Chip>
         {routes.length > 1 && (
           <select value={route} onChange={(e) => setRoute(e.target.value)} className="h-9 shrink-0 rounded-full border-0 bg-surface px-3 text-sm font-medium ring-1 ring-slate-200">
@@ -70,6 +72,7 @@ export function OutletList({ initial }: { initial: Outlet[] | null }) {
                   <span className="block truncate text-xs text-slate-500">{[o.owner_name, o.city, o.route_name].filter(Boolean).join(" · ")}</span>
                   <span className="mt-0.5 flex flex-wrap gap-1">
                     {o.onRouteToday && <span className="flex items-center gap-0.5 rounded-full bg-sky-100 px-1.5 text-xs font-semibold text-sky-800"><MapPin className="size-2.5" /> Today</span>}
+                    {!o.mine && <span className="rounded-full bg-slate-100 px-1.5 text-xs font-medium text-slate-600">Other route</span>}
                     {o.status === "on_hold" && <span className="rounded-full bg-amber-100 px-1.5 text-xs font-semibold text-amber-800">On hold</span>}
                     {o.status === "blocked" && <span className="rounded-full bg-red-100 px-1.5 text-xs font-semibold text-red-800">Blocked</span>}
                     {cls && o.classification !== "star" && o.classification !== "average" && <span className="rounded-full bg-orange-100 px-1.5 text-xs font-semibold text-orange-800">{cls.label}</span>}

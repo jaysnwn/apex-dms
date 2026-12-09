@@ -1,11 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { IDLE_COOKIE, IDLE_LIMIT_MS, OWNER_COOKIE, TENANT_COOKIE, UUID_RE, tenantCookieOptions } from "@/lib/tenant-shared";
+import { IDLE_COOKIE, IDLE_LIMIT_MS, KEEP_COOKIE, OWNER_COOKIE, TENANT_COOKIE, UUID_RE, tenantCookieOptions } from "@/lib/tenant-shared";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./env";
 import type { Database } from "./database";
 import { REQUEST_START_HEADER } from "@/lib/timing";
 
-const PUBLIC_PATHS = ["/login", "/auth", "/d", "/sw.js", "/manifest.webmanifest", "/icons"];
+const PUBLIC_PATHS = ["/login", "/auth", "/d", "/sw.js", "/manifest.webmanifest", "/icons", "/api/cron"]; // /api/cron checks CRON_SECRET itself
 // Pages that decide or change the business themselves.
 const TENANT_PATHS = ["/o", "/select-org"];
 // The "last seen" cookie is rewritten at most this often.
@@ -61,13 +61,15 @@ export async function updateSession(request: NextRequest) {
   if (userId && !isPublic) {
     const seen = Number(request.cookies.get(IDLE_COOKIE)?.value ?? 0);
     const now = Date.now();
-    if (seen && now - seen > IDLE_LIMIT_MS) {
+    // A salesman's phone stays signed in until he signs out (KEEP_COOKIE).
+    const keep = request.cookies.get(KEEP_COOKIE)?.value === userId;
+    if (seen && now - seen > IDLE_LIMIT_MS && !keep) {
       await supabase.auth.signOut();
       const url = request.nextUrl.clone();
       url.pathname = "/login";
       url.search = "?expired=1";
       const res = redirectTo(url);
-      for (const name of [TENANT_COOKIE, OWNER_COOKIE, IDLE_COOKIE]) res.cookies.set(name, "", { path: "/", maxAge: 0 });
+      for (const name of [TENANT_COOKIE, OWNER_COOKIE, IDLE_COOKIE, KEEP_COOKIE]) res.cookies.set(name, "", { path: "/", maxAge: 0 });
       return res;
     }
     if (!seen || now - seen > SEEN_EVERY_MS) {

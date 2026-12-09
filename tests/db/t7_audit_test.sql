@@ -145,7 +145,8 @@ begin
   assert (select count(*) from public.stock_ledger) = 0, 'salesman sees the stock ledger';
   assert (select count(*) from public.sales_register) > 0, 'salesman sees own outlets'' sales';
   assert not exists (select 1 from public.sales_register s where not public.can_see_retailer(s.retailer_id)), 'sales_register: another salesman''s outlet';
-  assert (select count(*) from public.sales_register) < (select n from seen where who = 'admin' and obj = 'sales_register'), 'sales_register not narrowed for a salesman';
+  -- 0049: every shop's bills are open to a salesman (statements of any shop), so not narrowed
+  assert (select count(*) from public.sales_register) = (select n from seen where who = 'admin' and obj = 'sales_register'), 'sales_register: salesman sees every shop''s sales';
   assert (select count(*) from public.expense_list) > 0, 'salesman sees own expenses';
   assert not exists (select 1 from public.expense_list where employee_id <> auth.uid()), 'expense_list: someone else''s expense';
 end $$;

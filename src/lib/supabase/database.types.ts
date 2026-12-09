@@ -160,6 +160,7 @@ export type Database = {
           phone: string | null;
           reorder_cover_days: number;
           reorder_lead_days: number;
+          salesman_can_invoice: boolean;
           salesman_max_discount: number;
           state_code: string | null;
           tenant_id: string;
@@ -184,6 +185,7 @@ export type Database = {
           phone?: string | null;
           reorder_cover_days?: number;
           reorder_lead_days?: number;
+          salesman_can_invoice?: boolean;
           salesman_max_discount?: number;
           state_code?: string | null;
           tenant_id: string;
@@ -207,6 +209,7 @@ export type Database = {
           phone?: string | null;
           reorder_cover_days?: number;
           reorder_lead_days?: number;
+          salesman_can_invoice?: boolean;
           salesman_max_discount?: number;
           state_code?: string | null;
           tenant_id?: string;
@@ -384,6 +387,61 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "tenants";
             referencedColumns: ["id"];
+          },
+        ];
+      };
+      device_sessions: {
+        Row: {
+          created_at: string;
+          device_label: string | null;
+          end_reason: string | null;
+          ended_at: string | null;
+          ended_by: string | null;
+          id: string;
+          last_seen_at: string;
+          session_id: string;
+          tenant_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          device_label?: string | null;
+          end_reason?: string | null;
+          ended_at?: string | null;
+          ended_by?: string | null;
+          id?: string;
+          last_seen_at?: string;
+          session_id: string;
+          tenant_id: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          device_label?: string | null;
+          end_reason?: string | null;
+          ended_at?: string | null;
+          ended_by?: string | null;
+          id?: string;
+          last_seen_at?: string;
+          session_id?: string;
+          tenant_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "device_sessions_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "device_sessions_tenant_id_user_id_fkey";
+            columns: ["tenant_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_members";
+            referencedColumns: ["tenant_id", "user_id"];
           },
         ];
       };
@@ -1430,6 +1488,67 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "territories";
             referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      notifications: {
+        Row: {
+          body: string | null;
+          created_at: string;
+          dedupe_key: string | null;
+          id: string;
+          kind: string;
+          pushed_at: string | null;
+          read_at: string | null;
+          tenant_id: string;
+          title: string;
+          tone: string;
+          url: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body?: string | null;
+          created_at?: string;
+          dedupe_key?: string | null;
+          id?: string;
+          kind: string;
+          pushed_at?: string | null;
+          read_at?: string | null;
+          tenant_id: string;
+          title: string;
+          tone?: string;
+          url?: string | null;
+          user_id: string;
+        };
+        Update: {
+          body?: string | null;
+          created_at?: string;
+          dedupe_key?: string | null;
+          id?: string;
+          kind?: string;
+          pushed_at?: string | null;
+          read_at?: string | null;
+          tenant_id?: string;
+          title?: string;
+          tone?: string;
+          url?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notifications_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "notifications_tenant_id_user_id_fkey";
+            columns: ["tenant_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_members";
+            referencedColumns: ["tenant_id", "user_id"];
           },
         ];
       };
@@ -2614,6 +2733,61 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "warehouses";
             referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      push_subscriptions: {
+        Row: {
+          auth: string;
+          created_at: string;
+          endpoint: string;
+          failures: number;
+          id: string;
+          last_ok_at: string | null;
+          p256dh: string;
+          tenant_id: string;
+          user_agent: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          auth: string;
+          created_at?: string;
+          endpoint: string;
+          failures?: number;
+          id?: string;
+          last_ok_at?: string | null;
+          p256dh: string;
+          tenant_id: string;
+          user_agent?: string | null;
+          user_id: string;
+        };
+        Update: {
+          auth?: string;
+          created_at?: string;
+          endpoint?: string;
+          failures?: number;
+          id?: string;
+          last_ok_at?: string | null;
+          p256dh?: string;
+          tenant_id?: string;
+          user_agent?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "push_subscriptions_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "push_subscriptions_tenant_id_user_id_fkey";
+            columns: ["tenant_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_members";
+            referencedColumns: ["tenant_id", "user_id"];
           },
         ];
       };
@@ -3968,6 +4142,8 @@ export type Database = {
         Row: {
           collection_target: number;
           created_at: string;
+          daily_collection_target: number | null;
+          daily_sales_target: number | null;
           id: string;
           period_end: string;
           period_start: string;
@@ -3980,6 +4156,8 @@ export type Database = {
         Insert: {
           collection_target?: number;
           created_at?: string;
+          daily_collection_target?: number | null;
+          daily_sales_target?: number | null;
           id?: string;
           period_end: string;
           period_start: string;
@@ -3991,6 +4169,8 @@ export type Database = {
         Update: {
           collection_target?: number;
           created_at?: string;
+          daily_collection_target?: number | null;
+          daily_sales_target?: number | null;
           id?: string;
           period_end?: string;
           period_start?: string;
@@ -5017,9 +5197,15 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: Database["public"]["Enums"]["app_role"];
       };
+      current_auth_session: { Args: Record<PropertyKey, never>; Returns: string };
       current_tenant_id: { Args: Record<PropertyKey, never>; Returns: string };
       dearmor: { Args: { "": string }; Returns: string };
+      delete_push_subscription: { Args: { p_endpoint: string }; Returns: undefined };
       delete_retailer: { Args: { p_id: string }; Returns: string };
+      device_check: { Args: { p_label?: string }; Returns: Json };
+      device_claim: { Args: { p_label?: string }; Returns: undefined };
+      device_reset: { Args: { p_user: string }; Returns: number };
+      device_sign_out: { Args: Record<PropertyKey, never>; Returns: undefined };
       dispatch_invoice: {
         Args: {
           p_invoice_id: string;
@@ -5176,6 +5362,7 @@ export type Database = {
           unpaid: number;
         }[];
       };
+      inr_text: { Args: { p: number }; Returns: string };
       invoice_open_amount: { Args: { p_invoice_id: string }; Returns: number };
       is_active_user: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_own_upload: { Args: { p_path: string }; Returns: boolean };
@@ -5204,6 +5391,7 @@ export type Database = {
         };
         Returns: undefined;
       };
+      mark_notifications_read: { Args: { p_ids?: string[] }; Returns: undefined };
       member_tenant_count: { Args: { p_user: string }; Returns: number };
       my_brand_ids: { Args: Record<PropertyKey, never>; Returns: string[] };
       my_current_route_ids: { Args: Record<PropertyKey, never>; Returns: string[] };
@@ -5221,6 +5409,24 @@ export type Database = {
       };
       next_document_number: { Args: { p_date?: string; p_doc_type: string }; Returns: string };
       next_retailer_code: { Args: Record<PropertyKey, never>; Returns: string };
+      notify: {
+        Args: {
+          p_body: string;
+          p_dedupe?: string;
+          p_kind: string;
+          p_tenant: string;
+          p_title: string;
+          p_tone?: string;
+          p_url: string;
+          p_user: string;
+        };
+        Returns: undefined;
+      };
+      notify_me_test: { Args: Record<PropertyKey, never>; Returns: undefined };
+      notify_targets: {
+        Args: { p_day: string; p_salesman: string; p_tenant: string };
+        Returns: undefined;
+      };
       outlet_due: {
         Args: {
           p_anchor: string;
@@ -5478,6 +5684,7 @@ export type Database = {
       };
       route_unassign: { Args: { p_last_day: string; p_route: string }; Returns: undefined };
       salesman_incentive: { Args: { p_month: string; p_salesman: string }; Returns: Json };
+      salesman_progress: { Args: { p_day?: string; p_salesman?: string }; Returns: Json };
       save_purchase: {
         Args: {
           p_credit_days: number;
@@ -5492,6 +5699,10 @@ export type Database = {
         };
         Returns: string;
       };
+      save_push_subscription: {
+        Args: { p_auth: string; p_endpoint: string; p_p256dh: string; p_user_agent?: string };
+        Returns: undefined;
+      };
       save_quotation: {
         Args: {
           p_client_uuid?: string;
@@ -5503,6 +5714,7 @@ export type Database = {
         };
         Returns: string;
       };
+      scheduled_notifications: { Args: { p_kind: string; p_tenant: string }; Returns: number };
       search_catalog: {
         Args: { p_active?: boolean; p_brand?: string; p_limit?: number; p_words: string[] };
         Returns: {
@@ -5861,6 +6073,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      working_days: { Args: { p_from: string; p_to: string }; Returns: number };
       write_off_invoice: {
         Args: { p_amount: number; p_invoice_id: string; p_note?: string; p_reason: string };
         Returns: string;

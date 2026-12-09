@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
-import { CloudOff, Home, LayoutGrid, Plus, RefreshCw, Route as RouteIcon, Store, Wifi } from "lucide-react";
+import { Bell, CloudOff, Home, LayoutGrid, Plus, RefreshCw, Route as RouteIcon, Store, Wifi } from "lucide-react";
 import { cn } from "@/components/ui";
 import * as m from "motion/react-m";
 import { AnimatePresence } from "motion/react";
@@ -15,11 +15,12 @@ import { submitQuotation } from "./actions";
 import { setupServiceWorker } from "@/lib/sw";
 import { CompanyLogo } from "@/components/company-logo";
 import { BackButton } from "@/components/back-button";
+import { DeviceTakeover, NotifyPrompt, useFieldPulse } from "./field-pulse";
 
 // Names for the Back button, for screens not yet opened in this tab.
 const SCREEN_NAMES: Record<string, string> = {
   "/m": "Home", "/m/route": "Today's route", "/m/order": "New order", "/m/outlets": "Outlets", "/m/more": "More",
-  "/m/orders": "My orders", "/m/routes": "My routes",
+  "/m/orders": "My orders", "/m/routes": "My routes", "/m/collect": "Collect payment", "/m/notifications": "Notifications",
 };
 
 const TABS = [
@@ -37,6 +38,7 @@ export function MobileShell({ name, roleLabel, orgName, logoUrl, tenantId, child
   const [outbox, setOutbox] = useState<OutboxItem[]>([]);
   const [syncing, setSyncing] = useState(false);
   const firstName = name.split(" ")[0] || name;
+  const pulse = useFieldPulse();
 
   const sync = useCallback(async () => {
     const items = readOutbox();
@@ -91,6 +93,7 @@ export function MobileShell({ name, roleLabel, orgName, logoUrl, tenantId, child
                 <CompanyLogo src={logoUrl} name={orgName} className="h-8 w-auto max-w-[60%] rounded-md object-contain mix-blend-multiply dark:bg-white dark:px-1.5 dark:py-0.5 dark:mix-blend-normal" fallbackClassName="truncate text-base font-semibold text-text" />
               </Link>
               <NetPill online={online} />
+              <BellLink unread={pulse.unread} />
               <Link href="/m/more" aria-label={`${firstName}, ${roleLabel}: account and more`} title={`${name} · ${roleLabel}`}>
                 <Avatar name={name} size={36} />
               </Link>
@@ -105,9 +108,13 @@ export function MobileShell({ name, roleLabel, orgName, logoUrl, tenantId, child
                 </span>
               </Link>
               <NetPill online={online} />
+              <BellLink unread={pulse.unread} />
             </>
           )}
         </header>
+
+        {pulse.device?.status === "other" && <DeviceTakeover device={pulse.device} onDone={() => { pulse.setDevice({ status: "ok" }); void pulse.beat(); }} />}
+        <NotifyPrompt />
 
         <AnimatePresence initial={false}>
         {outbox.length > 0 && (
@@ -164,7 +171,7 @@ export function MobileShell({ name, roleLabel, orgName, logoUrl, tenantId, child
               }
               return (
                 <li key={t.href}>
-                  <Link href={t.href} aria-current={active ? "page" : undefined} className={cn("flex min-h-14 flex-col items-center justify-center gap-1 py-2 text-xs font-medium transition-colors", active ? "text-primary-text" : "text-text-2")}>
+                  <Link href={t.href} prefetch={true} aria-current={active ? "page" : undefined} className={cn("flex min-h-14 flex-col items-center justify-center gap-1 py-2 text-xs font-medium transition-colors", active ? "text-primary-text" : "text-text-2")}>
                     <span className="relative grid h-7 w-12 place-items-center">
                       {active && <m.span layoutId="m-tab-pill" className="absolute inset-0 rounded-full bg-primary-soft" transition={spring.snappy} />}
                       <t.icon className="relative size-5" />
@@ -196,5 +203,22 @@ function NetPill({ online }: { online: boolean }) {
         {online ? <Wifi className="size-3.5" /> : <CloudOff className="size-3.5" />} {online ? "Online" : "Offline"}
       </m.span>
     </AnimatePresence>
+  );
+}
+
+// The bell: unread notifications, a dot that pops when the number changes.
+function BellLink({ unread }: { unread: number }) {
+  return (
+    <Link href="/m/notifications" aria-label={unread ? `${unread} new notifications` : "Notifications"} className="relative grid size-10 shrink-0 place-items-center rounded-full text-text-2 active:bg-sunken">
+      <Bell className="size-5" />
+      <AnimatePresence>
+        {unread > 0 && (
+          <m.span key={unread} initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1, transition: spring.snappy }} exit={{ scale: 0.4, opacity: 0 }}
+            className="tabular absolute -top-0.5 -right-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[11px] font-bold text-white ring-2 ring-bg">
+            {unread > 99 ? "99+" : unread}
+          </m.span>
+        )}
+      </AnimatePresence>
+    </Link>
   );
 }

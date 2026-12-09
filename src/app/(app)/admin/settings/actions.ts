@@ -27,6 +27,8 @@ const schema = z.object({
   doc_prefix: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,6}$/, "Prefix: 2–6 letters or digits"),
   billing_max_discount: z.coerce.number().min(0).max(100, "Discount limit is 0–100%"),
   salesman_max_discount: z.coerce.number().min(0).max(100, "Discount limit is 0–100%"),
+  // the checkbox posts "off" (hidden field) and, when ticked, also "on": the last one wins
+  salesman_can_invoice: z.string().transform((v) => v === "on"),
   reorder_lead_days: z.coerce.number().int().min(0).max(180),
   reorder_cover_days: z.coerce.number().int().min(1).max(365),
   expense_claim_days: z.coerce.number().int().min(1, "Claim window is 1–365 days").max(365, "Claim window is 1–365 days"),
@@ -37,7 +39,7 @@ const schema = z.object({
 
 export async function saveSettings(_prev: SettingsState, formData: FormData): Promise<SettingsState> {
   const { tenant } = await requireRole("super_admin");
-  const parsed = schema.safeParse(Object.fromEntries(formData));
+  const parsed = schema.safeParse({ ...Object.fromEntries(formData), salesman_can_invoice: formData.getAll("salesman_can_invoice").includes("on") ? "on" : "off" });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
   const data = parsed.data;

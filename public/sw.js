@@ -65,3 +65,48 @@ self.addEventListener("fetch", (event) => {
     event.waitUntil(network.catch(() => null));
   }
 });
+
+// ---------------------------------------------------------------------------
+// Phone notifications (Web Push): targets hit, expense approved, collection
+// verified, order invoiced... The server sends {title, body, url, tone, badge}.
+self.addEventListener("push", (event) => {
+  let d = {};
+  try {
+    d = event.data ? event.data.json() : {};
+  } catch {
+    d = { title: "DMS", body: event.data ? event.data.text() : "" };
+  }
+  const title = d.title || "DMS";
+  const celebrate = d.tone === "celebrate";
+  const options = {
+    body: d.body || "",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/badge-96.png",
+    tag: d.id || undefined,
+    renotify: false,
+    data: { url: d.url || "/m", id: d.id || null },
+    vibrate: celebrate ? [120, 60, 120, 60, 240] : d.tone === "danger" ? [300, 100, 300] : [150],
+    requireInteraction: d.tone === "danger",
+  };
+  const work = [self.registration.showNotification(title, options)];
+  if (typeof d.badge === "number" && self.navigator && "setAppBadge" in self.navigator) {
+    work.push((d.badge > 0 ? self.navigator.setAppBadge(d.badge) : self.navigator.clearAppBadge()).catch(() => {}));
+  }
+  event.waitUntil(Promise.all(work));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || "/m", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        if (c.url.startsWith(self.location.origin) && "focus" in c) {
+          c.navigate(target).catch(() => {});
+          return c.focus();
+        }
+      }
+      return self.clients.openWindow(target);
+    })
+  );
+});

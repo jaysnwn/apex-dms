@@ -218,7 +218,7 @@ end $$;
 reset role;
 
 -- =============================================================================
--- A salesman: his own shop's statement only; no town, route or territory statements
+-- A salesman: any shop's statement (0049); no town, route or territory statements
 -- =============================================================================
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000005', false);
 set role authenticated;
@@ -228,8 +228,8 @@ begin
     perform public.account_statement('territory', (select id from public.territories where name = 'Statement Belt'), null, null);
     raise exception 'salesman printed a territory statement' using errcode = 'ZZ999';
   exception when insufficient_privilege then null; end;
-  -- the Statement Belt shops are not on his routes: row level security hides them
-  assert (select count(*) from public.account_statement('retailer', st.shop('St A'), null, null)) = 0, 'salesman sees a shop that is not his';
+  -- 0049: any shop's own statement, even off his routes (route statements stay office-only)
+  assert (select count(*) from public.account_statement('retailer', st.shop('St A'), null, null)) = 1, 'salesman gets any shop''s statement';
 end $$;
 reset role;
 select set_config('request.jwt.claim.sub', '', false);

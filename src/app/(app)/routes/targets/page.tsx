@@ -41,6 +41,9 @@ export default async function TargetsPage() {
                 <div className="mb-3 flex items-center justify-between"><span className="font-semibold">{names.get(t.salesman_id) ?? "Salesman"}</span><span className="text-sm text-slate-500">{date(t.period_start)} – {date(t.period_end)}</span></div>
                 <Bar label="Sales" done={sold} goal={Number(t.sales_target)} />
                 <Bar label="Collection" done={coll} goal={Number(t.collection_target)} />
+                {(t.daily_sales_target != null || t.daily_collection_target != null) && (
+                  <p className="text-xs text-text-2">Daily: {t.daily_sales_target != null ? `sales ${inr(t.daily_sales_target, { decimals: false })}` : "sales split over working days"} · {t.daily_collection_target != null ? `collection ${inr(t.daily_collection_target, { decimals: false })}` : "collection split over working days"}</p>
+                )}
               </Card>
             );
           })}

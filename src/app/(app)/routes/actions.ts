@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/gst";
+import { flushPushLater } from "@/lib/push";
 
 export type FieldVisit = {
   visit_id: string | null;
@@ -209,6 +210,7 @@ export async function saveVisit(u: VisitUpdate): Promise<{ ok?: boolean; visitId
           : supabase.rpc("visit_reschedule", { p_visit: u.visitId, p_retailer: u.retailerId, p_new_date: u.newDate ?? null, p_reason: u.reason ?? "", p_at: u.at, p_client_uuid: u.clientUuid });
   const { data, error } = await call;
   if (error) return { error: error.message };
+  if (u.action !== "checkin") await flushPushLater(); // "all visits done" may just have happened
   revalidatePath("/routes");
   const result = data as Record<string, unknown>;
   return { ok: true, visitId: result.visit_id as string, result };
@@ -239,7 +241,7 @@ export async function saveShopLocation(retailerId: string, lat: number, lng: num
   return { ok: true };
 }
 
-export async function saveTarget(input: { salesmanId: string; start: string; end: string; sales: number; collection: number }) {
+export async function saveTarget(input: { salesmanId: string; start: string; end: string; sales: number; collection: number; dailySales?: number | null; dailyCollection?: number | null }) {
   await requireRole("super_admin", "manager");
   if (!input.salesmanId || !input.start || !input.end) return { error: "Choose salesman and period." };
   const supabase = await createClient();
@@ -250,6 +252,9 @@ export async function saveTarget(input: { salesmanId: string; start: string; end
     period_end: input.end,
     sales_target: input.sales || 0,
     collection_target: input.collection || 0,
+    // empty = monthly target ÷ working days (Mon–Sat), worked out by the database
+    daily_sales_target: input.dailySales && input.dailySales > 0 ? input.dailySales : null,
+    daily_collection_target: input.dailyCollection && input.dailyCollection > 0 ? input.dailyCollection : null,
     set_by: me.user?.id,
   });
   if (error) return { error: error.message };
