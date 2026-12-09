@@ -88,11 +88,20 @@ self.addEventListener("push", (event) => {
     vibrate: celebrate ? [120, 60, 120, 60, 240] : d.tone === "danger" ? [300, 100, 300] : [150],
     requireInteraction: d.tone === "danger",
   };
-  const work = [self.registration.showNotification(title, options)];
-  if (typeof d.badge === "number" && self.navigator && "setAppBadge" in self.navigator) {
-    work.push((d.badge > 0 ? self.navigator.setAppBadge(d.badge) : self.navigator.clearAppBadge()).catch(() => {}));
-  }
-  event.waitUntil(Promise.all(work));
+  const badge = typeof d.badge === "number" && self.navigator && "setAppBadge" in self.navigator
+    ? (d.badge > 0 ? self.navigator.setAppBadge(d.badge) : self.navigator.clearAppBadge()).catch(() => {})
+    : Promise.resolve();
+  // The app is open and in front: it shows the news itself (a pop-up inside the
+  // app), so the phone does not ring twice for the same thing.
+  const show = self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+    const front = list.find((c) => c.visibilityState === "visible" && c.focused);
+    if (front) {
+      front.postMessage({ type: "dms-push", id: d.id || null });
+      return null;
+    }
+    return self.registration.showNotification(title, options);
+  });
+  event.waitUntil(Promise.all([show, badge]));
 });
 
 self.addEventListener("notificationclick", (event) => {

@@ -56,7 +56,10 @@ export function useFieldPulse() {
     window.addEventListener("online", vis);
     const read = () => { setUnread(0); setBadge(0); };
     window.addEventListener("dms-notes-read", read);
-    return () => { clearInterval(t); document.removeEventListener("visibilitychange", vis); window.removeEventListener("online", vis); window.removeEventListener("dms-notes-read", read); };
+    // a push arrived while the app is in front: fetch it now and show it inside the app
+    const onSw = (e: MessageEvent) => { if ((e.data as { type?: string } | null)?.type === "dms-push") void beat(); };
+    navigator.serviceWorker?.addEventListener("message", onSw);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", vis); window.removeEventListener("online", vis); window.removeEventListener("dms-notes-read", read); navigator.serviceWorker?.removeEventListener("message", onSw); };
   }, [beat]);
 
   return { unread, setUnread, device, setDevice, beat };
