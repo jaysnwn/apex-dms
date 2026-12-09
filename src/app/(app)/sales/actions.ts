@@ -558,3 +558,20 @@ export async function editInvoice(invoiceId: string, lines: InvoiceEditLine[], r
     },
   };
 }
+
+// The lines of one invoice, for the quick view in the invoice list. Read with the
+// user's own permissions (a salesman sees only his shops' invoices).
+export type QuickViewLine = { id: string; product_name: string; sku: string; qty: number; unit_code: string; unit_price: number; discount_pct: number; line_total: number };
+
+export async function invoiceQuickView(invoiceId: string): Promise<{ lines?: QuickViewLine[]; error?: string }> {
+  await requireRole("super_admin", "manager", "billing", "salesman", "warehouse");
+  if (!z.string().uuid().safeParse(invoiceId).success) return { error: "Invoice not found." };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("invoice_lines")
+    .select("id, product_name, sku, qty, unit_code, unit_price, discount_pct, line_total")
+    .eq("invoice_id", invoiceId)
+    .order("line_no");
+  if (error) return { error: dbError(error) ?? "Could not load the items." };
+  return { lines: (data ?? []).map((l) => ({ ...l, qty: Number(l.qty), unit_price: Number(l.unit_price), discount_pct: Number(l.discount_pct), line_total: Number(l.line_total) })) };
+}

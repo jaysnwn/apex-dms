@@ -10,6 +10,7 @@ import { Chip } from "@/components/chip";
 import { searchSource, searchWords } from "@/lib/search-words";
 import { getBrandContext, pageBrand } from "@/lib/brand";
 import { BrandFilter } from "@/components/brand-filter";
+import { QuickViewRow } from "./quick-view-row";
 
 export const metadata: Metadata = { title: "Invoices" };
 
@@ -85,19 +86,19 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium text-slate-500">
             <tr>
-              <th className="px-4 py-2.5">Invoice</th><th className="px-3 py-2.5">Retailer</th><th className="px-3 py-2.5">Due</th>
+              <th className="w-10"><span className="sr-only">Items</span></th><th className="px-4 py-2.5">Invoice</th><th className="px-3 py-2.5">Retailer</th><th className="px-3 py-2.5">Due</th>
               <th className="hidden px-3 py-2.5 md:table-cell">Delivery</th><th className="px-3 py-2.5 text-right">Amount</th><th className="px-4 py-2.5 text-right">Balance</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {rows.length === 0 && <tr><td colSpan={6}><EmptyState art="receipt" title="No invoices match">Try another invoice number, shop name or date range.</EmptyState></td></tr>}
+            {rows.length === 0 && <tr><td colSpan={7}><EmptyState art="receipt" title="No invoices match">Try another invoice number, shop name or date range.</EmptyState></td></tr>}
             {rows.map((i) => {
               const b = bMap.get(i.id);
               const ds = i.status === "cancelled" ? DUE_STATUS.cancelled : DUE_STATUS[b?.due_status ?? "not_yet_due"];
               const snap = i.retailer_snapshot as { shop_name: string; billing_city?: string };
               const os = (i.orders as unknown as { status: string } | null)?.status;
               return (
-                <tr key={i.id} className={cn("hover:bg-slate-50", b?.due_status === "overdue" && "bg-red-50/30")}>
+                <QuickViewRow key={i.id} id={i.id} invoiceNo={i.invoice_no} cols={7} className={cn("hover:bg-slate-50", b?.due_status === "overdue" && "bg-red-50/30")}>
                   <td className="px-4 py-2.5"><Link href={`/sales/invoices/${i.id}`} className="font-mono font-medium hover:underline">{i.invoice_no}</Link><div className="text-xs text-slate-500">{date(i.invoice_date)}</div></td>
                   <td className="px-3 py-2.5">{snap.shop_name}<div className="text-xs text-slate-500">{snap.billing_city}</div></td>
                   <td className="px-3 py-2.5">
@@ -109,7 +110,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                   <td className={cn("tabular px-4 py-2.5 text-right font-medium", Number(b?.balance ?? 0) > 0 ? (b?.due_status === "overdue" ? "text-red-700" : "text-slate-900") : "text-emerald-700")}>
                     {i.status === "cancelled" ? "—" : inr(Math.max(0, Number(b?.balance ?? 0)))}
                   </td>
-                </tr>
+                </QuickViewRow>
               );
             })}
           </tbody>
