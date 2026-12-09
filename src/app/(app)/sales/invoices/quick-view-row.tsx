@@ -60,7 +60,8 @@ export function QuickViewRow({ id, invoiceNo, cols, className, children }: { id:
             <m.div
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0, transition: { duration: duration.fast, ease: ease.out } }}
-              className="overflow-hidden rounded-lg border border-slate-200 bg-surface"
+              // On a phone the invoice table scrolls sideways; the items stay in view.
+              className="sticky left-3 max-w-[calc(100vw-3.5rem)] overflow-hidden rounded-lg border border-slate-200 bg-surface sm:static sm:max-w-none"
             >
               {loading || (!lines && !error) ? (
                 <div role="status" aria-live="polite" className="space-y-2 p-3">
