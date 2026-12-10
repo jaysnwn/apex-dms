@@ -160,7 +160,7 @@ export type Database = {
           phone: string | null;
           reorder_cover_days: number;
           reorder_lead_days: number;
-          salesman_can_invoice: boolean;
+          salesman_can_invoice: boolean | null;
           salesman_max_discount: number;
           state_code: string | null;
           tenant_id: string;
@@ -185,7 +185,7 @@ export type Database = {
           phone?: string | null;
           reorder_cover_days?: number;
           reorder_lead_days?: number;
-          salesman_can_invoice?: boolean;
+          salesman_can_invoice?: boolean | null;
           salesman_max_discount?: number;
           state_code?: string | null;
           tenant_id: string;
@@ -209,7 +209,7 @@ export type Database = {
           phone?: string | null;
           reorder_cover_days?: number;
           reorder_lead_days?: number;
-          salesman_can_invoice?: boolean;
+          salesman_can_invoice?: boolean | null;
           salesman_max_discount?: number;
           state_code?: string | null;
           tenant_id?: string;

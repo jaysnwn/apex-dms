@@ -10,7 +10,7 @@
 --      office's checks and no overrides: today's date only, his discount cap
 --      (already enforced on the quotation), blocked when stock is short, when
 --      the shop is over its credit limit, or on hold / blocked / inactive.
---      company_settings.salesman_can_invoice switches this off for everyone.
+--      company_settings.salesman_can_invoice = false switches this off for everyone.
 --   3. Daily and weekly targets come from the monthly target: daily = monthly ÷
 --      working days (Mon–Sat) in the target period, weekly = daily × working
 --      days of this week inside the period. A Manager can set a daily figure
@@ -43,8 +43,9 @@ $$;
 -- -----------------------------------------------------------------------------
 -- 2. Settings and targets
 -- -----------------------------------------------------------------------------
+-- Empty (null) means yes: the existing settings row is not changed by the upgrade.
 alter table public.company_settings
-  add column salesman_can_invoice boolean not null default true;
+  add column salesman_can_invoice boolean;
 
 alter table public.targets
   add column daily_sales_target numeric(14,2) check (daily_sales_target is null or daily_sales_target >= 0),
@@ -80,7 +81,7 @@ begin
                           and (o.salesman_id = auth.uid() or o.created_by = auth.uid()))) then
       raise exception 'Only office staff can confirm invoices' using errcode = '42501';
     end if;
-    if not coalesce((select salesman_can_invoice from public.company_settings limit 1), false) then
+    if not coalesce((select salesman_can_invoice from public.company_settings limit 1), true) then
       raise exception 'Invoices are made by the office. Your quotation is with them.' using errcode = '42501', hint = 'SALESMAN_INVOICE_OFF';
     end if;
     if p_override_credit or p_override_stock then

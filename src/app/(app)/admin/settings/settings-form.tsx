@@ -15,7 +15,7 @@ export type CompanySettings = {
   invoice_terms: string | null;
   doc_prefix: string;
   salesman_max_discount: number;
-  salesman_can_invoice: boolean;
+  salesman_can_invoice: boolean | null;
   billing_max_discount: number;
   reorder_lead_days: number;
   reorder_cover_days: number;
@@ -78,7 +78,7 @@ export function SettingsForm({ settings }: { settings: CompanySettings }) {
       </div>
       <label className="flex items-start gap-3 rounded-xl bg-sunken p-3 text-sm sm:col-span-2">
         <input type="hidden" name="salesman_can_invoice" value="off" />
-        <input type="checkbox" name="salesman_can_invoice" value="on" defaultChecked={settings.salesman_can_invoice} className="mt-0.5 size-5" />
+        <input type="checkbox" name="salesman_can_invoice" value="on" defaultChecked={settings.salesman_can_invoice !== false} className="mt-0.5 size-5" />
         <span><b>Salesmen can make invoices from their own quotations</b><span className="block text-xs text-text-2">Same checks as the office (stock, credit limit, shop on hold) and never an override; anything stopped stays a quotation for the office.</span></span>
       </label>
       <div>
