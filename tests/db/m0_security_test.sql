@@ -41,8 +41,8 @@ select '30000000-0000-0000-0000-000000000001', '20000mAh Power Bank', id, 'CQ-PB
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000005', false);
 set role authenticated;
 do $$ begin
-  assert (select count(*) from public.retailers) = 1, 'salesman sees only own-route retailers';
-  assert (select shop_name from public.retailers) = 'Shree Mobile Point', 'wrong retailer visible';
+  -- 0049: every shop of the business is open to a salesman (the route is a reminder)
+  assert (select count(*) from public.retailers) = 2, 'salesman sees every retailer of his business';
   assert (select count(*) from public.products) = 0, 'salesman must not read products (cost)';
   assert (select count(*) from public.catalog) = 1, 'salesman reads catalog view';
   assert (select count(*) from public.audit_log) = 0, 'salesman must not read audit log';
@@ -59,7 +59,7 @@ do $$ begin
   end;
   insert into public.retailers (shop_name, mobile, salesman_id)
   values ('New Shop', '9822000004', auth.uid());
-  assert (select count(*) from public.retailers) = 2, 'salesman should see the retailer he created';
+  assert (select count(*) from public.retailers) = 3, 'salesman should see the retailer he created';
 end $$;
 do $$ begin
   begin

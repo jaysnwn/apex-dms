@@ -1,12 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { dbError } from "@/lib/actions";
 import { getCatalogue } from "./data";
 import { brandKey } from "@/lib/brand-key";
+import { flushPush, flushPushLater } from "@/lib/push";
+import { KEEP_COOKIE } from "@/lib/tenant-shared";
 
 const FIELD = ["salesman", "manager", "super_admin"] as const;
 
@@ -135,4 +138,132 @@ export async function addOutlet(input: z.input<typeof outletSchema>): Promise<{ 
   revalidatePath("/m/outlets");
   revalidatePath("/retailers");
   return { id };
+}
+
+// ---------------------------------------------------------------------------
+// Quotation: edit, then invoice it himself (0049)
+// ---------------------------------------------------------------------------
+export async function updateQuotation(orderId: string, q: Omit<QuoteInput, "clientUuid" | "tenantId" | "userId">): Promise<{ ok?: boolean; total?: number; error?: string }> {
+  await requireRole(...FIELD);
+  if (!q.lines.length) return { error: "Add at least one product." };
+  const supabase = await createClient();
+  // one quotation is one brand: every product must be of the quotation's brand
+  const [{ data: o }, { data: prods }] = await Promise.all([
+    supabase.from("orders").select("brand_id, status").eq("id", orderId).maybeSingle(),
+    supabase.from("catalog").select("id, brand_id").in("id", q.lines.map((l) => l.product_id)),
+  ]);
+  if (!o) return { error: "Quotation not found." };
+  if (o.status !== "quotation") return { error: "This order is already invoiced or cancelled, so it cannot be edited." };
+  if ((prods ?? []).length !== new Set(q.lines.map((l) => l.product_id)).size) return { error: "A product in the order is no longer available. Refresh the catalogue." };
+  if (o.brand_id && (prods ?? []).some((p) => p.brand_id !== o.brand_id)) return { error: "One quotation is for one brand. Take a new order for the other brand." };
+  const { error } = await supabase.rpc("save_quotation", {
+    p_order_id: orderId, p_retailer_id: q.retailerId, p_credit_days: q.creditDays, p_notes: q.notes || null, p_lines: q.lines, p_client_uuid: null,
+  });
+  if (error) return { error: dbError(error) };
+  const { data: after } = await supabase.from("orders").select("grand_total").eq("id", orderId).single();
+  revalidatePath("/m");
+  revalidatePath(`/m/orders/${orderId}`);
+  revalidatePath("/sales");
+  return { ok: true, total: Number(after?.grand_total ?? 0) };
+}
+
+export type InvoiceResult = { ok?: boolean; invoiceId?: string; invoiceNo?: string; total?: number; error?: string; reason?: "stock" | "credit" | "hold" | "off" | "other" };
+
+// The salesman's own quotation becomes an invoice: the database runs every
+// check the office runs (stock, credit limit, shop on hold, GST details) and
+// never lets him override one.
+export async function makeInvoice(orderId: string): Promise<InvoiceResult> {
+  await requireRole(...FIELD);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("confirm_order", { p_order_id: orderId });
+  if (error) {
+    const hint = error.hint ?? "";
+    const reason: InvoiceResult["reason"] =
+      hint === "STOCK_SHORT" ? "stock" : hint === "CREDIT_LIMIT" ? "credit" : hint === "SALESMAN_INVOICE_OFF" ? "off"
+        : /on_hold|blocked|inactive/.test(error.message) ? "hold" : "other";
+    const msg =
+      reason === "stock" ? error.message.replace(/^Not enough stock: /, "Not enough stock for: ")
+        : reason === "hold" ? "This shop's account is on hold or blocked, so it cannot be invoiced. The quotation stays with the office."
+          : error.message;
+    return { error: msg, reason };
+  }
+  const { data: inv } = await supabase.from("invoices").select("invoice_no, grand_total").eq("id", data as string).single();
+  revalidatePath("/m");
+  revalidatePath(`/m/orders/${orderId}`);
+  revalidatePath("/sales");
+  revalidatePath("/stock");
+  await flushPushLater(); // a target may just have been hit
+  return { ok: true, invoiceId: data as string, invoiceNo: inv?.invoice_no, total: Number(inv?.grand_total ?? 0) };
+}
+
+// Cancel his own quotation (before it is invoiced).
+export async function cancelMyQuotation(orderId: string, reason: string): Promise<{ ok?: boolean; error?: string }> {
+  await requireRole(...FIELD);
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("orders").update({ status: "cancelled", cancel_reason: reason.trim() || "Cancelled by salesman" })
+    .eq("id", orderId).eq("status", "quotation").select("id");
+  if (error) return { error: dbError(error) };
+  if (!data?.length) return { error: "This order cannot be cancelled any more." };
+  revalidatePath("/m");
+  revalidatePath(`/m/orders/${orderId}`);
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Notifications
+// ---------------------------------------------------------------------------
+
+export async function markNotificationsRead(ids: string[] | null): Promise<{ ok: boolean }> {
+  await requireRole(...FIELD);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("mark_notifications_read", { p_ids: ids && ids.length ? ids : null });
+  revalidatePath("/m/notifications");
+  return { ok: !error };
+}
+
+export async function savePushSubscription(sub: { endpoint: string; p256dh: string; auth: string }, userAgent: string): Promise<{ ok?: boolean; error?: string }> {
+  await requireRole(...FIELD);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("save_push_subscription", { p_endpoint: sub.endpoint, p_p256dh: sub.p256dh, p_auth: sub.auth, p_user_agent: userAgent.slice(0, 300) });
+  if (error) return { error: dbError(error) };
+  return { ok: true };
+}
+
+export async function deletePushSubscription(endpoint: string): Promise<{ ok: boolean }> {
+  await requireRole(...FIELD);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_push_subscription", { p_endpoint: endpoint });
+  return { ok: !error };
+}
+
+// For the "Send me a test notification" button: proves the phone receives pushes.
+export async function sendTestNotification(): Promise<{ ok?: boolean; sent?: number; error?: string }> {
+  await requireRole(...FIELD);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("notify_me_test");
+  if (error) return { error: dbError(error) };
+  const r = await flushPush();
+  return { ok: true, sent: r.sent };
+}
+
+// ---------------------------------------------------------------------------
+// One phone at a time (0049)
+// ---------------------------------------------------------------------------
+async function keepSignedIn(userId: string) {
+  const jar = await cookies();
+  if (jar.get(KEEP_COOKIE)?.value !== userId) {
+    jar.set(KEEP_COOKIE, userId, { path: "/", sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production", maxAge: 60 * 60 * 24 * 400 });
+  }
+}
+
+// "Use this phone": the other phone's sign-in ends now.
+export async function claimDevice(label: string): Promise<{ ok?: boolean; error?: string }> {
+  const { user, profile } = await requireRole(...FIELD);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("device_claim", { p_label: label.slice(0, 120) });
+  if (error) return { error: error.message };
+  // End the other phone's sign-in at the auth server too (its refresh token stops working).
+  await supabase.auth.signOut({ scope: "others" }).catch(() => undefined);
+  if (profile.role === "salesman") await keepSignedIn(user.id);
+  return { ok: true };
 }

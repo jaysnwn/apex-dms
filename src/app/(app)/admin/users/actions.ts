@@ -198,3 +198,14 @@ export async function removeUser(userId: string, confirmName: string): Promise<A
   revalidatePath("/admin/users");
   return { ok: how === "deleted" ? `${target.full_name || target.email} deleted.` : `${target.full_name || target.email} removed. Their name stays on the invoices, payments and visits they made.` };
 }
+
+// A salesman's phone sign-in ends now (lost phone, new phone): the phone is
+// signed out within a minute; he signs in again on the phone he uses.
+export async function signOutPhone(userId: string): Promise<ActionState> {
+  await requireRole("super_admin", "manager");
+  if (!z.string().guid().safeParse(userId).success) return { error: "Unknown user." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("device_reset", { p_user: userId });
+  if (error) return { error: error.message };
+  return { ok: (data as number) > 0 ? "Phone signed out. It closes within a minute." : "No phone is signed in for this person." };
+}

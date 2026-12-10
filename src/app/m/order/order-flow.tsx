@@ -15,13 +15,15 @@ import { cn } from "@/components/ui";
 import { calcLine, orderTotals } from "@/lib/gst";
 import { inr } from "@/lib/format";
 import type { CatalogueItem, Outlet } from "../data";
-import { loadCatalogue, submitQuotation } from "../actions";
+import { loadCatalogue, submitQuotation, updateQuotation } from "../actions";
+import { InvoiceNow } from "../invoice-now";
 import { addToOutbox, cacheGet, cacheRemove, cacheSet } from "../outbox";
 import { ShareQuote } from "../share-quote";
 import { Sheet, Stepper } from "../ui";
 
 type Catalogue = { items: CatalogueItem[]; maxDiscount: number; loadedAt: string };
 type Cart = Record<string, { qty: number; discount: number }>;
+export type EditQuote = { orderId: string; orderNo: string; brandId: string | null; brandName: string | null; retailerId: string; cart: Cart; credit: number; notes: string };
 type DoneResult = { orderId?: string; orderNo?: string; total: number; offline: boolean; shop: string; mobile: string | null; lines: string[]; orders?: { orderId: string; orderNo: string; total: number; brand: string }[] };
 
 const CAT_KEY = "dms-m-catalogue";
@@ -29,12 +31,12 @@ const OUT_KEY = "dms-m-outlets";
 const DRAFT_KEY = "dms-m-draft";
 const CREDIT = [0, 7, 15, 30];
 
-export function OrderFlow({ initialOutlets, initialCatalogue, presetRetailer, companyName }: { initialOutlets: Outlet[] | null; initialCatalogue: Catalogue | null; presetRetailer?: string; companyName?: string }) {
+export function OrderFlow({ initialOutlets, initialCatalogue, presetRetailer, companyName, edit }: { initialOutlets: Outlet[] | null; initialCatalogue: Catalogue | null; presetRetailer?: string; companyName?: string; edit?: EditQuote }) {
   const router = useRouter();
   const [outlets, setOutlets] = useState<Outlet[]>(initialOutlets ?? []);
   const [cat, setCat] = useState<Catalogue | null>(initialCatalogue);
-  const [outletId, setOutletId] = useState<string | null>(presetRetailer ?? null);
-  const [cart, setCart] = useState<Cart>({});
+  const [outletId, setOutletId] = useState<string | null>(edit?.retailerId ?? presetRetailer ?? null);
+  const [cart, setCart] = useState<Cart>(edit?.cart ?? {});
   const [reviewing, setReviewing] = useState(false);
   const [done, setDone] = useState<DoneResult | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -50,20 +52,21 @@ export function OrderFlow({ initialOutlets, initialCatalogue, presetRetailer, co
 
   // Keep an unfinished order if the app is closed by mistake.
   useEffect(() => {
-    if (restored.current) return;
+    if (restored.current || edit) return;
     restored.current = true;
     const d = cacheGet<{ outletId: string; cart: Cart }>(DRAFT_KEY);
     if (d && (!presetRetailer || d.outletId === presetRetailer) && Object.keys(d.cart).length) {
       setOutletId(d.outletId);
       setCart(d.cart);
     }
-  }, [presetRetailer]);
+  }, [presetRetailer, edit]);
   useEffect(() => {
-    if (outletId && Object.keys(cart).length) cacheSet(DRAFT_KEY, { outletId, cart });
-  }, [outletId, cart]);
+    if (!edit && outletId && Object.keys(cart).length) cacheSet(DRAFT_KEY, { outletId, cart });
+  }, [outletId, cart, edit]);
 
   const outlet = outlets.find((o) => o.id === outletId) ?? null;
-  const items = useMemo(() => cat?.items ?? [], [cat]);
+  // Editing: one quotation is one brand, so only that brand's products are offered.
+  const items = useMemo(() => (cat?.items ?? []).filter((i) => !edit?.brandId || i.brand_id === edit.brandId), [cat, edit]);
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const cartLines = Object.entries(cart).filter(([, l]) => l.qty > 0).map(([id, l]) => ({ item: byId.get(id)!, ...l })).filter((l) => l.item);
   const calc = cartLines.map((l) => calcLine(l.qty, l.item.price, l.item.price_mode, l.discount, l.item.gst_rate));
@@ -98,7 +101,7 @@ export function OrderFlow({ initialOutlets, initialCatalogue, presetRetailer, co
 
   function clearDraft() {
     setCart({});
-    cacheRemove(DRAFT_KEY);
+    if (!edit) cacheRemove(DRAFT_KEY);
   }
 
   if (done) return <Done companyName={companyName} result={done} onNew={() => { setDone(null); setOutletId(null); }} onHome={() => router.push("/m")} />;
@@ -118,15 +121,16 @@ export function OrderFlow({ initialOutlets, initialCatalogue, presetRetailer, co
     <StepSlide step={2}>
     <StepBar step={reviewing ? 3 : 2} />
     <div className={cn(units > 0 && "pb-24")}>
-      <button onClick={async () => { if (!units || (await askConfirm("Change outlet? Products added so far will be cleared.", { confirmLabel: "Change outlet" }))) { clearDraft(); setOutletId(null); } }}
-        className="mb-3 flex w-full items-center gap-3 rounded-2xl bg-surface p-3 text-left shadow-sm ring-1 ring-slate-200/70 active:bg-slate-50">
+      {edit && <p className="mb-2 rounded-2xl bg-violet-50 p-3 text-sm text-violet-900">Editing quotation <b className="font-mono">{edit.orderNo.split("/").pop()}</b>{edit.brandName ? ` · ${edit.brandName} products only` : ""}. Change quantities, add or remove products, then save.</p>}
+      <button disabled={!!edit} onClick={async () => { if (!units || (await askConfirm("Change outlet? Products added so far will be cleared.", { confirmLabel: "Change outlet" }))) { clearDraft(); setOutletId(null); } }}
+        className="mb-3 flex w-full items-center gap-3 rounded-2xl bg-surface p-3 text-left shadow-sm ring-1 ring-slate-200/70 active:bg-slate-50 disabled:active:bg-surface">
         <span className="grid size-10 place-items-center rounded-xl bg-primary-soft text-primary-text"><Store className="size-5" /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-xs font-medium text-slate-500 uppercase">Order for</span>
           <span className="block truncate font-semibold">{outlet.shop_name}</span>
           <span className="block truncate text-xs text-slate-500">{[outlet.city, outlet.overdue > 0 ? `overdue ${inr(outlet.overdue, { decimals: false })}` : null].filter(Boolean).join(" · ")}</span>
         </span>
-        <span className="text-xs font-medium text-primary-text">Change</span>
+        {!edit && <span className="text-xs font-medium text-primary-text">Change</span>}
       </button>
       {outlet.status === "on_hold" && (
         <p className="mb-3 flex items-start gap-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900"><AlertTriangle className="mt-0.5 size-4 shrink-0" /> This outlet is on hold. You can send the quotation, but the office must release the account before invoicing.</p>
@@ -172,7 +176,11 @@ export function OrderFlow({ initialOutlets, initialCatalogue, presetRetailer, co
           setQty={setQty}
           setDiscount={(id, d) => setCart((c) => ({ ...c, [id]: { ...c[id], discount: d } }))}
           onClose={() => setReviewing(false)}
-          onSent={(r) => { clearDraft(); setReviewing(false); setDone(r); router.refresh(); }}
+          edit={edit}
+          onSent={(r) => {
+            if (edit) { router.push(`/m/orders/${edit.orderId}`); router.refresh(); return; }
+            clearDraft(); setReviewing(false); setDone(r); router.refresh();
+          }}
         />
       )}
     </div>
@@ -230,8 +238,9 @@ function PickOutlet({ outlets, onPick }: { outlets: Outlet[]; onPick: (id: strin
         <span className="font-semibold">New outlet (not in the list)</span>
       </Link>
       {today.length > 0 && <Group title="On today's route" icon={MapPin} list={today} onPick={onPick} />}
-      <Group title={today.length ? "All my outlets" : "My outlets"} icon={Store} list={rest} onPick={onPick} />
-      {outlets.length === 0 && <p className="rounded-2xl bg-surface p-6 text-center text-sm text-slate-500">No outlets assigned to you yet. Add one above or ask your manager.</p>}
+      <Group title="My shops" icon={Store} list={rest.filter((o) => o.mine)} onPick={onPick} />
+      <Group title="Other shops" icon={Store} list={rest.filter((o) => !o.mine)} onPick={onPick} />
+      {outlets.length === 0 && <p className="rounded-2xl bg-surface p-6 text-center text-sm text-slate-500">No outlets yet. Add one above or ask your manager.</p>}
     </div>
   );
 }
@@ -339,13 +348,13 @@ function Catalogue({ items, cart, setQty, loadedAt, onRefresh, refreshing }: {
 // ---------------------------------------------------------------------------
 type Line = { item: CatalogueItem; qty: number; discount: number };
 
-function Review({ outlet, lines, calc, totals, maxDiscount, setQty, setDiscount, onClose, onSent }: {
+function Review({ outlet, lines, calc, totals, maxDiscount, setQty, setDiscount, onClose, onSent, edit }: {
   outlet: Outlet; lines: Line[]; calc: ReturnType<typeof calcLine>[]; totals: ReturnType<typeof orderTotals> & { grand: number }; maxDiscount: number;
   setQty: (id: string, q: number) => void; setDiscount: (id: string, d: number) => void; onClose: () => void;
-  onSent: (r: DoneResult) => void;
+  onSent: (r: DoneResult) => void; edit?: EditQuote;
 }) {
-  const [credit, setCredit] = useState<number>(outlet.credit_days);
-  const [notes, setNotes] = useState("");
+  const [credit, setCredit] = useState<number>(edit?.credit ?? outlet.credit_days);
+  const [notes, setNotes] = useState(edit?.notes ?? "");
   const [showDisc, setShowDisc] = useState(lines.some((l) => l.discount > 0));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -365,6 +374,18 @@ function Review({ outlet, lines, calc, totals, maxDiscount, setQty, setDiscount,
     };
     const summary = lines.map((l) => `${l.item.name} × ${l.qty}`);
     setBusy(true);
+    if (edit) {
+      if (!navigator.onLine) { setBusy(false); return setError("No internet. Changes to a quotation are saved online; try again in a moment."); }
+      try {
+        const res = await updateQuotation(edit.orderId, { retailerId: outlet.id, creditDays: credit, notes, lines: data.lines });
+        setBusy(false);
+        if (res.error) return setError(res.error);
+        return onSent({ orderId: edit.orderId, orderNo: edit.orderNo, total: res.total ?? totals.grand, offline: false, shop: outlet.shop_name, mobile: outlet.mobile, lines: summary });
+      } catch {
+        setBusy(false);
+        return setError("Network problem. Tap Save again.");
+      }
+    }
     if (!navigator.onLine) {
       addToOutbox({ id: uuid.current, kind: "order", data, shop: outlet.shop_name, total: totals.grand, at: new Date().toISOString() });
       setBusy(false);
@@ -385,15 +406,15 @@ function Review({ outlet, lines, calc, totals, maxDiscount, setQty, setDiscount,
 
   return (
     <Sheet
-      title="Review order"
+      title={edit ? "Save quotation" : "Review order"}
       onClose={onClose}
       footer={
         <>
           {error && <p className="mb-2 rounded-xl bg-red-50 p-2.5 text-sm text-red-800">{error}</p>}
           <button disabled={busy || !lines.length} onClick={send} className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl hero-blue text-lg font-bold text-white shadow-lg active:scale-[0.99] disabled:opacity-60">
-            <Send className="size-5" /> {busy ? "Sending…" : `Send quotation · ${inr(totals.grand, { decimals: false })}`}
+            <Send className="size-5" /> {busy ? (edit ? "Saving…" : "Sending…") : `${edit ? "Save changes" : "Send quotation"} · ${inr(totals.grand, { decimals: false })}`}
           </button>
-          <p className="mt-2 text-center text-xs text-slate-500">This goes to the office as a quotation. The office confirms the invoice.</p>
+          <p className="mt-2 text-center text-xs text-slate-500">{edit ? "The quotation is updated. You can make the invoice on the next screen." : "Saved as a quotation. On the next screen you can make the invoice yourself, or leave it for the office."}</p>
         </>
       }
     >
@@ -409,7 +430,7 @@ function Review({ outlet, lines, calc, totals, maxDiscount, setQty, setDiscount,
               <div className="tabular text-right font-semibold">{inr(calc[idx].total)}</div>
             </div>
             <div className="mt-2 flex items-center gap-2">
-              <Stepper value={l.qty} max={l.item.available} onChange={(v) => setQty(l.item.id, v)} />
+              <Stepper value={l.qty} max={Math.max(l.item.available, l.qty)} onChange={(v) => setQty(l.item.id, v)} />
               {showDisc && (
                 <label className="flex items-center gap-1 text-xs text-slate-500">
                   Disc.
@@ -462,25 +483,34 @@ function Done({ result, onNew, onHome, companyName }: { result: DoneResult; onNe
       >
         {result.offline ? <CloudOff className="size-12" /> : <SuccessCheck className="size-16" />}
       </m.span>
-      <h1 className="mt-5 text-2xl font-bold">{result.offline ? "Saved on phone" : "Order sent!"}</h1>
+      <h1 className="mt-5 text-2xl font-bold">{result.offline ? "Saved on phone" : "Quotation saved!"}</h1>
       <p className="mt-1 text-slate-600">{result.shop} · <span className="tabular font-semibold">{inr(result.total, { decimals: false })}</span></p>
       {result.orderNo && <p className="mt-1 font-mono text-sm text-slate-500">{result.orderNo}</p>}
       <p className="mx-auto mt-3 max-w-xs text-sm text-slate-500">
-        {result.offline ? "No internet right now. It will be sent to the office automatically when you are back online. You can send the PDF quotation from My orders later." : "The office will check stock and credit and make the invoice. Now send the quotation to the shop:"}
+        {result.offline ? "No internet right now. It will be sent to the office automatically when you are back online. You can make the invoice from My orders later." : "Everything right? Make the invoice now, or send the quotation to the shop first."}
       </p>
       <div className="mx-auto mt-6 grid max-w-sm gap-3">
         {result.orders && result.orders.length > 1 ? (
           <>
             <p className="rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-900">One quotation per brand ({result.orders.map((o) => o.brand).join(" + ")}), because each brand is billed separately.</p>
             {result.orders.map((o) => (
-              <div key={o.orderId} className="rounded-2xl bg-surface p-3 text-left ring-1 ring-slate-200">
-                <div className="mb-2 flex items-center justify-between text-sm"><b>{o.brand}</b><span className="font-mono text-xs text-slate-500">{o.orderNo}</span><span className="tabular font-semibold">{inr(o.total, { decimals: false })}</span></div>
-                <ShareQuote orderId={o.orderId} orderNo={o.orderNo} mobile={result.mobile} fallbackText={text} />
+              <div key={o.orderId} className="space-y-2 rounded-2xl bg-surface p-3 text-left ring-1 ring-slate-200">
+                <div className="flex items-center justify-between text-sm"><b>{o.brand}</b><span className="font-mono text-xs text-slate-500">{o.orderNo}</span><span className="tabular font-semibold">{inr(o.total, { decimals: false })}</span></div>
+                <InvoiceNow orderId={o.orderId} orderNo={o.orderNo} shop={result.shop} mobile={result.mobile} total={o.total} brand={o.brand} />
+                <div className="grid grid-cols-2 gap-2">
+                  <Link href={`/m/orders/${o.orderId}/edit`} className="flex h-11 items-center justify-center rounded-xl bg-surface text-sm font-semibold ring-1 ring-slate-300">Edit quotation</Link>
+                  <Link href={`/m/orders/${o.orderId}`} className="flex h-11 items-center justify-center rounded-xl bg-surface text-sm font-semibold ring-1 ring-slate-300">Open order</Link>
+                </div>
+                <ShareQuote orderId={o.orderId} orderNo={o.orderNo} mobile={result.mobile} fallbackText={text} compact />
               </div>
             ))}
           </>
         ) : result.orderId && result.orderNo ? (
-          <ShareQuote orderId={result.orderId} orderNo={result.orderNo} mobile={result.mobile} fallbackText={text} />
+          <>
+            <InvoiceNow orderId={result.orderId} orderNo={result.orderNo} shop={result.shop} mobile={result.mobile} total={result.total} />
+            <Link href={`/m/orders/${result.orderId}/edit`} className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-surface font-semibold ring-1 ring-slate-300">Edit quotation</Link>
+            <ShareQuote orderId={result.orderId} orderNo={result.orderNo} mobile={result.mobile} fallbackText={text} compact />
+          </>
         ) : (
           <a href={result.mobile ? `https://wa.me/91${result.mobile}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener" className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-[#25D366] text-lg font-bold text-on-fill">
             <MessageCircle className="size-5" /> Send order summary on WhatsApp

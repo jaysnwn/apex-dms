@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ChevronRight, ClipboardList, Map as MapIcon, HandCoins, KeyRound, LogOut, Monitor, Receipt, Route as RouteIcon, Smartphone, Sparkles, Store } from "lucide-react";
+import { Bell, ChevronRight, ClipboardList, Map as MapIcon, HandCoins, KeyRound, LogOut, Monitor, Receipt, Route as RouteIcon, Smartphone, Sparkles, Store } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { ROLE_LABELS } from "@/lib/roles";
 import { Avatar } from "../ui";
@@ -16,7 +16,9 @@ export default async function MorePage() {
     { href: "/m/orders", label: "My orders", icon: ClipboardList, tone: "bg-sunken text-text-2" },
     { href: "/m/route", label: "Today's route", icon: RouteIcon, tone: "bg-sunken text-text-2" },
     { href: "/m/routes", label: "My routes", icon: MapIcon, tone: "bg-sunken text-text-2" },
-    { href: "/m/outlets", label: "My outlets", icon: Store, tone: "bg-sunken text-text-2" },
+    { href: "/m/outlets", label: "All outlets", icon: Store, tone: "bg-sunken text-text-2" },
+    { href: "/m/collect", label: "Collect payment", icon: HandCoins, tone: "bg-sunken text-text-2" },
+    { href: "/m/notifications", label: "Notifications", icon: Bell, tone: "bg-sunken text-text-2" },
     { href: "/m/expenses", label: "Expenses", icon: Receipt, tone: "bg-sunken text-text-2" },
     { href: "/account", label: "Account & display", icon: KeyRound, tone: "bg-sunken text-text-2" },
   ];

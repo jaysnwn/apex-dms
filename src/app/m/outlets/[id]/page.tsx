@@ -1,37 +1,41 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { FileText, MapPin, MessageCircle, Navigation, Phone, ShoppingCart } from "lucide-react";
+import { MapPin, MessageCircle, Navigation, Phone, ShoppingCart } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { date, inr } from "@/lib/format";
 import { ORDER_STATUS, RETAILER_CLASS } from "@/lib/status";
 import { Badge, cn } from "@/components/ui";
 import { CollectButton } from "./collect-button";
+import { StatementButton } from "./statement-button";
 
 export const metadata: Metadata = { title: "Outlet" };
 
 export default async function OutletPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireRole("salesman", "manager", "super_admin");
+  const { user, profile } = await requireRole("salesman", "manager", "super_admin");
   const { id } = await params;
   const supabase = await createClient();
-  const { data: r } = await supabase
-    .from("retailers")
-    .select("id, code, shop_name, owner_name, mobile, alt_mobile, gstin, billing_address, billing_city, billing_pincode, credit_days, credit_limit, status, classification, latitude, longitude, routes(name)")
-    .eq("id", id)
-    .maybeSingle();
-  if (!r) notFound();
-  const [{ data: bal }, { data: bills }, { data: orders }, { data: pays }, { data: promise }] = await Promise.all([
+  // Everything in one round: the shop and its figures are fetched together.
+  const [{ data: r }, { data: bal }, { data: bills }, { data: orders }, { data: pays }, { data: promise }] = await Promise.all([
+    supabase
+      .from("retailers")
+      .select("id, code, shop_name, owner_name, mobile, alt_mobile, gstin, billing_address, billing_city, billing_pincode, credit_days, credit_limit, status, classification, latitude, longitude, salesman_id, routes(name, default_salesman_id)")
+      .eq("id", id)
+      .maybeSingle(),
     supabase.from("retailer_balances").select("outstanding, overdue, unallocated").eq("retailer_id", id).maybeSingle(),
     supabase.from("invoice_balances").select("invoice_id, invoice_no, invoice_date, due_date, balance, days_past_due").eq("retailer_id", id).gt("balance", 0).order("due_date"),
     supabase.from("orders").select("id, order_no, status, grand_total, created_at").eq("retailer_id", id).order("created_at", { ascending: false }).limit(5),
     supabase.from("payments").select("receipt_no, payment_date, amount, method, status, verified_at, notes").eq("retailer_id", id).order("payment_date", { ascending: false }).limit(3),
     supabase.from("payment_promises").select("promised_date, amount").eq("retailer_id", id).eq("status", "open").order("promised_date").limit(1).maybeSingle(),
   ]);
+  if (!r) notFound();
   const outstanding = Number(bal?.outstanding ?? 0);
   const overdue = Number(bal?.overdue ?? 0);
   const shopCredit = Number(bal?.unallocated ?? 0);
   const cls = r.classification ? RETAILER_CLASS[r.classification] : null;
+  const route = r.routes as unknown as { name: string; default_salesman_id: string | null } | null;
+  const notMine = profile.role === "salesman" && r.salesman_id !== user.id && route?.default_salesman_id !== user.id;
   const map = r.latitude != null && r.longitude != null
     ? `https://www.google.com/maps/dir/?api=1&destination=${r.latitude},${r.longitude}`
     : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([r.shop_name, r.billing_address, r.billing_city].filter(Boolean).join(" "))}`;
@@ -57,7 +61,7 @@ export default async function OutletPage({ params }: { params: Promise<{ id: str
             ? <a href={`https://wa.me/91${r.mobile}`} target="_blank" rel="noopener" className="flex flex-col items-center gap-1 py-3 text-slate-700 active:bg-slate-50"><MessageCircle className="size-5 text-[#25D366]" /> WhatsApp</a>
             : <span title="No number on file" className="flex flex-col items-center gap-1 py-3 text-slate-300"><MessageCircle className="size-5" /> WhatsApp</span>}
           <a href={map} target="_blank" rel="noopener" className="flex flex-col items-center gap-1 py-3 text-slate-700 active:bg-slate-50"><Navigation className="size-5 text-violet-600" /> Directions</a>
-          <a href={`/api/pdf/statement/${r.id}`} target="_blank" rel="noopener" className="flex flex-col items-center gap-1 py-3 text-slate-700 active:bg-slate-50"><FileText className="size-5 text-slate-500" /> Statement</a>
+          <StatementButton retailerId={r.id} shop={r.shop_name} mobile={r.mobile} outstanding={outstanding} />
         </div>
       </section>
 
@@ -80,6 +84,8 @@ export default async function OutletPage({ params }: { params: Promise<{ id: str
           <div className="text-xs text-slate-500">{overdue > 0 ? "collect today" : "nothing overdue"}</div>
         </div>
       </section>
+
+      {notMine && <p className="rounded-2xl bg-slate-100 p-3 text-sm text-slate-700">This shop is not on your route{route?.name ? ` (it is on ${route.name})` : ""}. You can still take orders and collect payments here.</p>}
 
       {shopCredit > 0 && <p className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-900">Shop credit {inr(shopCredit, { decimals: false })} from a return or extra payment. The office uses it on the next bill.</p>}
 
@@ -107,7 +113,7 @@ export default async function OutletPage({ params }: { params: Promise<{ id: str
         {(orders ?? []).length === 0 ? <p className="px-4 pb-3 text-sm text-slate-500">No orders yet.</p> : (
           <ul className="divide-y divide-slate-100">
             {(orders ?? []).map((o) => {
-              const st = o.status === "quotation" ? { label: "With office", tone: "violet" as const } : ORDER_STATUS[o.status];
+              const st = o.status === "quotation" ? { label: "Quotation", tone: "violet" as const } : ORDER_STATUS[o.status];
               return (
                 <li key={o.id}><Link href={`/m/orders/${o.id}`} className="flex items-center justify-between px-4 py-2.5 text-sm active:bg-slate-50">
                   <span>{date(o.created_at)}<span className="block font-mono text-xs text-slate-500">{o.order_no.split("/").pop()}</span></span>

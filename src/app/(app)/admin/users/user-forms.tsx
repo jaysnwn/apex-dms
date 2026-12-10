@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { createUser, removeUser, resetPassword, updateUser, type ActionState } from "./actions";
+import { createUser, removeUser, resetPassword, signOutPhone, updateUser, type ActionState } from "./actions";
 import { ROLE_LABELS, ROLES, type AppRole } from "@/lib/roles";
 import { Alert, Button, Input, Label, Select } from "@/components/ui";
 
@@ -128,6 +128,7 @@ export function EditUserForm({ user, isSelf, brands, brandIds }: { user: UserRow
               Reset password
             </Button>
           )}
+          {user.role === "salesman" && <SignOutPhone userId={user.id} />}
           {!isSelf && <RemoveUser user={user} />}
           {state.error && <Alert>{state.error}</Alert>}
           {state.ok && <Alert tone="green">{state.ok}</Alert>}
@@ -183,5 +184,20 @@ function RemoveUser({ user }: { user: UserRow }) {
       {res.error && <div className="mt-2"><Alert>{res.error}</Alert></div>}
       {res.ok && <div className="mt-2"><Alert tone="green">{res.ok}</Alert></div>}
     </div>
+  );
+}
+
+// One phone at a time: end a salesman's phone sign-in (lost or changed phone).
+function SignOutPhone({ userId }: { userId: string }) {
+  const [res, setRes] = useState<ActionState>({});
+  const [pending, start] = useTransition();
+  return (
+    <>
+      <Button type="button" size="sm" variant="secondary" disabled={pending} onClick={() => start(async () => setRes(await signOutPhone(userId)))}>
+        {pending ? "Signing out…" : "Sign out phone"}
+      </Button>
+      {res.error && <Alert>{res.error}</Alert>}
+      {res.ok && <Alert tone="green">{res.ok}</Alert>}
+    </>
   );
 }

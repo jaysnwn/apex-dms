@@ -22,6 +22,11 @@ export const OWNER_COOKIE = "dms_uid";
 export const IDLE_COOKIE = "dms_seen";
 export const IDLE_LIMIT_MS = 12 * 60 * 60 * 1000;
 
+// A salesman's phone stays signed in until he signs out (or signs in on another
+// phone): set once the phone is his phone in use (device_check), it turns the
+// idle sign-out off for this browser. Office logins keep the 12-hour rule.
+export const KEEP_COOKIE = "dms_keep";
+
 // APEX TRADING CO. (tenant 1). Used only to move offline data saved on phones
 // before multi-tenancy into Apex's own space, once.
 export const APEX_TENANT_ID = "a9e70000-0000-4000-8000-000000000001";

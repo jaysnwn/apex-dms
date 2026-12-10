@@ -75,16 +75,16 @@ begin
   assert public.save_quotation(null, '20000000-0000-0000-0000-000000000001', 15, null,
     '[{"product_id":"30000000-0000-0000-0000-000000000002","qty":5}]'::jsonb,
     'aaaaaaaa-0000-0000-0000-000000000001') = v_o, 'idempotent replay';
+  -- 0049: a salesman may invoice his own quotation himself, but never with an override
+  -- (the full salesman invoicing rules are in v1_salesman_app_v2_test.sql)
   begin
-    perform public.confirm_order(v_o);
-    raise exception 'salesman confirmed an invoice';
+    perform public.confirm_order(v_o, true);
+    raise exception 'salesman overrode the credit limit';
   exception when insufficient_privilege then null;
   end;
-  -- salesman cannot quote for a retailer outside his route
   begin
-    perform public.save_quotation(null, '20000000-0000-0000-0000-000000000002', 15, null,
-      '[{"product_id":"30000000-0000-0000-0000-000000000002","qty":1}]'::jsonb);
-    raise exception 'salesman quoted for another route';
+    perform public.confirm_order(v_o, false, true);
+    raise exception 'salesman overrode the stock check';
   exception when insufficient_privilege then null;
   end;
   -- cost is hidden

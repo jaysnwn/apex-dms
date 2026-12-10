@@ -133,9 +133,26 @@ if [ "$FAILS" = 0 ]; then
   else fail "Business totals identical"; echo "  differ: $DIFF"; fi
 
   Q -v phase=after -f "$HERE/visible.sql"
+  # A migration may declare that a role now sees MORE of an object (never fewer,
+  # never refused): scripts/rehearsal/expected-visibility.tsv, one line per
+  # "version<TAB>role<TAB>object", used only while that migration is pending.
+  for f in "${PENDING[@]}"; do
+    v=$(basename "$f" .sql); v=${v%%_*}
+    grep -v '^#' "$HERE/expected-visibility.tsv" 2>/dev/null | awk -F'\t' -v v="$v" '$1 == v && NF == 3' |
+      while IFS=$'\t' read -r ver role obj; do Q -c "insert into rh.expected values ('$ver', '$role', '$obj')" >/dev/null; done
+  done
+  EXPECTED=$(Q -c "select string_agg(format('login %s (%s) %s: %s -> %s', b.who, r.role, b.obj, b.n, a.n), '; ')
+              from rh.visible b join rh.visible a on a.who = b.who and a.obj = b.obj and a.phase = 'after'
+              join rh.login_roles r on r.who = b.who
+             where b.phase = 'before' and a.n is distinct from b.n and a.n >= 0 and a.n > b.n
+               and exists (select 1 from rh.expected e where e.role = r.role and e.obj = b.obj)")
   VIS=$(Q -c "select string_agg(format('login %s %s: %s -> %s', b.who, b.obj, b.n, a.n), '; ')
               from rh.visible b join rh.visible a on a.who = b.who and a.obj = b.obj and a.phase = 'after'
-             where b.phase = 'before' and a.n is distinct from b.n")
+              join rh.login_roles r on r.who = b.who
+             where b.phase = 'before' and a.n is distinct from b.n
+               and not (a.n >= 0 and a.n > b.n
+                        and exists (select 1 from rh.expected e where e.role = r.role and e.obj = b.obj))")
+  [ -z "$EXPECTED" ] || log "  declared visibility changes (expected-visibility.tsv): $EXPECTED"
   if [ -z "$VIS" ]; then pass "Every login sees exactly the same records as before ($(Q -c "select count(*) from rh.visible where phase='after'") checks)"
   else fail "Every login sees the same records"; echo "  $VIS"; fi
 

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { ExpenseDetail, ExpenseEvent, ExpenseRow, ReimbursementRef } from "@/lib/expense-labels";
+import { flushPushLater } from "@/lib/push";
 
 // Every action below goes through a database function that re-checks the role,
 // the expense's state and the amounts. These checks are only for friendly messages.
@@ -111,6 +112,7 @@ export async function reviewExpenses(input: z.input<typeof ReviewInput>): Promis
     p_amounts: p.data.amounts && Object.keys(p.data.amounts).length ? p.data.amounts : null,
   });
   if (error) return fail(error);
+  await flushPushLater();
   refresh();
   return { ok: true, count: data as number };
 }
@@ -151,6 +153,7 @@ export async function reimburseExpenses(input: z.input<typeof PayInput>): Promis
     p_client_uuid: v.clientUuid,
   });
   if (error) return fail(error);
+  await flushPushLater();
   refresh();
   return { ok: true, id: data as string };
 }

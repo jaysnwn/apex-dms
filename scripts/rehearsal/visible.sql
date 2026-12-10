@@ -13,6 +13,10 @@ declare
 begin
   for u in select p.id from public.profiles p join auth.users a on a.id = p.id order by p.created_at, p.id loop
     i := i + 1;
+    insert into rh.login_roles
+    select i, coalesce((select m.role::text from public.tenant_members m
+                         where m.user_id = u.id and m.tenant_id = 'a9e70000-0000-4000-8000-000000000001'), 'none')
+    on conflict (who) do nothing;
     foreach o in array objs loop
       begin
         perform set_config('request.jwt.claims', json_build_object('sub', u.id, 'role', 'authenticated')::text, true);
