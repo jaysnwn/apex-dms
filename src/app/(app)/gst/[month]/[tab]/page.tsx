@@ -4,7 +4,10 @@ import { requireRole } from "@/lib/auth";
 import { date, inr } from "@/lib/format";
 import { Badge, Card } from "@/components/ui";
 import { B2CL_LIMIT, build, loadGstMonth, monthLabel, parseMonth, type GstCreditNote, type GstInvoice, type Totals } from "@/lib/gst-returns";
-import { GST_TABS, type GstTab } from "../../tabs";
+import { GST_ROLES, gstTabsFor, type GstTab } from "../../tabs";
+import { SendToShops, type ShopToSend } from "../../send-to-shops";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 const th = "px-3 py-2.5";
 const td = "px-3 py-2.5";
@@ -104,16 +107,48 @@ function CreditNoteTable({ rows, empty }: { rows: GstCreditNote[]; empty: string
 }
 
 export default async function GstTabPage({ params }: { params: Promise<{ month: string; tab: string }> }) {
-  await requireRole("ca", "super_admin", "manager");
+  const { profile, tenant } = await requireRole(...GST_ROLES);
   const { month: raw, tab } = await params;
   const period = parseMonth(raw);
-  if (!period || !GST_TABS.some((t) => t.key === tab)) notFound();
+  if (!period || !gstTabsFor(profile.role).some((t) => t.key === tab)) notFound();
   const data = await loadGstMonth(period.month);
   if (!data) notFound();
   const b = build(data);
   const label = monthLabel(period.month);
 
   switch (tab as GstTab) {
+    case "send": {
+      // One row per shop with issued GST bills (or credit notes) this month.
+      const rows = new Map<string, ShopToSend>();
+      const row = (id: string, shop: string, gstin: string | null) => {
+        if (!rows.has(id)) rows.set(id, { retailerId: id, shop, gstin, mobile: null, bills: 0, creditNotes: 0, total: 0, sentOn: null, sentBy: null });
+        return rows.get(id)!;
+      };
+      for (const i of [...b.b2b, ...b.b2cl, ...b.b2c]) { const r = row(i.retailer_id, i.shop, i.gstin); r.bills += 1; r.total += i.total; }
+      for (const c of [...b.cdnr, ...b.cdnur, ...b.cnB2c]) row(c.retailer_id, c.shop, c.gstin).creditNotes += 1;
+      const ids = [...rows.keys()];
+      if (ids.length) {
+        const supabase = await createClient();
+        // Mobile numbers with the staff member's own access; when each shop's
+        // month was last opened in WhatsApp from its saved link (share_links,
+        // written by shareOnWhatsApp; read for this business only).
+        const [{ data: shops }, { data: links }, { data: people }] = await Promise.all([
+          supabase.from("retailers").select("id, mobile").in("id", ids),
+          createAdminClient().from("share_links").select("path, created_at, created_by")
+            .eq("tenant_id", tenant.id).like("path", `${tenant.id}/gst-month/%/GST_invoices_${period.month}_%`),
+          supabase.from("tenant_people").select("id, full_name"),
+        ]);
+        for (const r of shops ?? []) if (rows.has(r.id)) rows.get(r.id)!.mobile = r.mobile;
+        const names = new Map((people ?? []).map((p) => [p.id as string, p.full_name as string]));
+        for (const l of links ?? []) {
+          const id = l.path.split("/")[2];
+          const r = rows.get(id);
+          if (r && (!r.sentOn || l.created_at > r.sentOn)) { r.sentOn = l.created_at; r.sentBy = names.get(l.created_by ?? "") ?? null; }
+        }
+      }
+      const list = [...rows.values()].sort((x, y) => y.total - x.total || x.shop.localeCompare(y.shop));
+      return <SendToShops shops={list} month={period.month} monthName={label} company={data.company?.legal_name ?? ""} />;
+    }
     case "gst-shops":
       return (
         <>

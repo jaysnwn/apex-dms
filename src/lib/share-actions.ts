@@ -31,7 +31,9 @@ const isLocal = (origin: string) => /^https?:\/\/(localhost|127\.|10\.|192\.168\
 // Renders the PDF (with the caller's permissions), stores it privately and
 // returns a WhatsApp link with a short download link for the retailer:
 //   https://<app>/d/k3Xa9QpL   (valid 30 days, re-signed on every open)
-export async function shareOnWhatsApp(kind: PdfKind, id: string, query = ""): Promise<{ url?: string; error?: string; localLink?: boolean }> {
+// message: the staff's own note (GST filing → Send to shops); without it the
+// document's standard line is used.
+export async function shareOnWhatsApp(kind: PdfKind, id: string, query = "", message?: string): Promise<{ url?: string; error?: string; localLink?: boolean }> {
   const { user, tenant } = await requireRole();
   // Rendered with the caller's own permissions, inside their business.
   const pdf = await renderPdf(kind, id, new URLSearchParams(query));
@@ -87,6 +89,7 @@ export async function shareOnWhatsApp(kind: PdfKind, id: string, query = ""): Pr
   }
 
   const phone = pdf.phone ? `91${pdf.phone.replace(/\D/g, "").slice(-10)}` : "";
-  const text = `${pdf.shareText}\n\nPDF: ${link}`;
+  const note = message?.trim().slice(0, 1500);
+  const text = `${note || pdf.shareText}\n\nPDF: ${link}`;
   return { url: `https://wa.me/${phone}?text=${encodeURIComponent(text)}`, localLink };
 }

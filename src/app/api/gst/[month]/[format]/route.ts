@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ month: string; format: string }> }) {
   const session = await getSession();
   const p = session?.profile;
+  // The workbook and the GSTR-1 file carry purchases: for the CA and the office, not Billing.
   if (!p?.is_active || !["ca", "super_admin", "manager"].includes(p.role)) return new NextResponse("Not allowed", { status: 403 });
   const { month, format } = await params;
   const period = parseMonth(month);
