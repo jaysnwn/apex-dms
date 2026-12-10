@@ -11,6 +11,9 @@ import { DocButtons } from "@/components/doc-buttons";
 import { PaymentStatusActions } from "./payment-status";
 import { ChangeDateButton } from "@/components/change-date-button";
 import { changePaymentDate } from "../actions";
+import { ChangeSalesmanButton } from "@/components/change-salesman-button";
+import { setSalesSalesman } from "../actions";
+import { activeSalesmen } from "../../sales/data";
 
 export const metadata: Metadata = { title: "Payment" };
 
@@ -21,11 +24,23 @@ export default async function PaymentPage({ params, searchParams }: { params: Pr
   const supabase = await createClient();
   const { data: p } = await supabase.from("payments").select("*").eq("id", id).maybeSingle();
   if (!p) notFound();
-  const [{ data: r }, { data: allocs }, { data: who }] = await Promise.all([
+  const isMgr = profile.role === "super_admin" || profile.role === "manager";
+  const [{ data: r }, { data: allocs }, { data: who }, { data: entered }, { data: salesmen }, { data: changes }] = await Promise.all([
     supabase.from("retailers").select("id, shop_name, code, mobile").eq("id", p.retailer_id).single(),
     supabase.from("payment_allocations").select("invoice_id, refund_id, amount, is_auto, invoices(invoice_no, invoice_date, due_date), retailer_refunds(refund_no, refund_date)").eq("payment_id", id),
-    p.collected_by ? supabase.from("tenant_people").select("full_name").eq("id", p.collected_by).maybeSingle() : Promise.resolve({ data: null }),
+    p.collected_by ? supabase.from("tenant_people").select("full_name, role").eq("id", p.collected_by).maybeSingle() : Promise.resolve({ data: null }),
+    p.created_by ? supabase.from("tenant_people").select("full_name").eq("id", p.created_by).maybeSingle() : Promise.resolve({ data: null }),
+    isMgr ? activeSalesmen() : Promise.resolve({ data: [] }),
+    // salesman changes; the audit log is readable by Manager / Super Admin only
+    isMgr ? supabase.from("audit_log").select("id, old_data, new_data, changed_by, changed_at").eq("record_id", id).eq("table_name", "payment_salesman").order("changed_at", { ascending: false })
+      : Promise.resolve({ data: [] }),
   ]);
+  const changeIds = [...new Set((changes ?? []).flatMap((c) => [c.changed_by, (c.old_data as Record<string, string | null>)?.collected_by, (c.new_data as Record<string, string | null>)?.collected_by]).filter(Boolean))] as string[];
+  const { data: changePeople } = changeIds.length ? await supabase.from("tenant_people").select("id, full_name").in("id", changeIds) : { data: [] };
+  const names = new Map((changePeople ?? []).map((u) => [u.id as string, u.full_name as string]));
+  const nameOf = (v: string | null | undefined) => (v ? names.get(v) ?? "—" : "Office");
+  // whose collection target it counts in: a salesman, or Office for anyone else
+  const salesman = who?.role === "salesman" ? who.full_name : null;
   const allocated = (allocs ?? []).filter((a) => a.invoice_id).reduce((t, a) => t + Number(a.amount), 0);
   const givenBack = (allocs ?? []).filter((a) => a.refund_id).reduce((t, a) => t + Number(a.amount), 0);
   const st = PAYMENT_STATUS[p.status];
@@ -51,10 +66,14 @@ export default async function PaymentPage({ params, searchParams }: { params: Pr
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex items-center gap-2"><h2 className="font-mono text-xl font-semibold">{p.receipt_no}</h2><Badge tone={st.tone}>{st.label}</Badge>{p.verified_at && <Badge tone="green">Verified</Badge>}</div>
-          <p className="text-sm text-slate-500">{date(p.payment_date)} · {PAYMENT_METHOD[p.method]}{p.reference_no ? ` · ${p.reference_no}` : ""} · entered {dateTime(p.created_at)}{who?.full_name ? ` by ${who.full_name}` : ""}</p>
+          <p className="text-sm text-slate-500">{date(p.payment_date)} · {PAYMENT_METHOD[p.method]}{p.reference_no ? ` · ${p.reference_no}` : ""} · entered {dateTime(p.created_at)}{entered?.full_name ? ` by ${entered.full_name}` : ""} · salesman {salesman ?? "Office"}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <DocButtons kind="receipt" id={id} label="Receipt" />
+          {isMgr && p.verified_at && (p.status === "received" || p.status === "cheque_pending") && (
+            <ChangeSalesmanButton action={setSalesSalesman} kind="payment" id={id} current={salesman ? p.collected_by : null} salesmen={salesmen ?? []}
+              note="The money counts in this salesman's collection target." />
+          )}
           {(profile.role === "super_admin" || profile.role === "manager") && p.status !== "cancelled" && (
             <ChangeDateButton id={id} current={p.payment_date} title="Change payment date" action={changePaymentDate}
               note="The payment stays applied to the same bills. The shop's statement, shop credit and salesman incentives follow the new date." />
@@ -104,6 +123,23 @@ export default async function PaymentPage({ params, searchParams }: { params: Pr
             {p.bank_name && <div className="text-sm text-slate-600">Bank: {p.bank_name}{p.cheque_date ? ` · dated ${date(p.cheque_date)}` : ""}</div>}
           </Card>
           {p.notes && <Card className="p-4 text-sm text-slate-600">{p.notes}</Card>}
+          {(changes ?? []).length > 0 && (
+            <Card className="p-5">
+              <h3 className="mb-2 font-semibold">Changes</h3>
+              <ul className="space-y-3 text-sm">
+                {(changes ?? []).map((c) => {
+                  const o = (c.old_data ?? {}) as Record<string, string | null>;
+                  const n = (c.new_data ?? {}) as Record<string, string | null>;
+                  return (
+                    <li key={c.id}>
+                      <div className="font-medium">Salesman {nameOf(o.collected_by)} → {nameOf(n.collected_by)}</div>
+                      <div className="text-xs text-slate-500">{dateTime(c.changed_at)}{c.changed_by ? ` · ${names.get(c.changed_by) ?? ""}` : ""}{n.reason ? ` · ${n.reason}` : ""}</div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+          )}
           {isOffice && <PaymentStatusActions id={id} status={p.status} canCancel={profile.role === "super_admin" || profile.role === "manager"} />}
         </div>
       </div>

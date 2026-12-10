@@ -37,6 +37,9 @@ export async function saveOrder(input: {
   overrideCredit?: boolean;
   overrideStock?: boolean;
   payment?: { amount: number; method: "cash" | "upi"; reference?: string } | null;
+  // Manager / Super Admin only: whose target it counts in ("office" = nobody).
+  // Left out, an office quotation takes the shop's salesman.
+  salesman?: string;
 }): Promise<SaveResult> {
   const { profile } = await requireRole("super_admin", "manager", "billing", "salesman");
   if (!input.retailerId) return { error: "Choose a retailer." };
@@ -81,6 +84,7 @@ export async function saveOrder(input: {
       // With auto-save every brand gets its own derived key, so a brand added later never
       // reuses the key of a brand that was saved (and perhaps cancelled) before it.
       p_client_uuid: existing ? null : input.clientUuid ? brandKey(input.clientUuid, brandId, byBrand ? false : i === 0) : null,
+      ...salesmanArgs(input.salesman),
     });
     if (error) {
       const done = docs.map((d) => d.brandName).join(", ");
@@ -114,6 +118,20 @@ export async function saveOrder(input: {
   return pay.paid ? { ...invoiced, paid: pay.paid } : invoiced;
 }
 
+// The database arguments for a chosen salesman: a person, or "office" for nobody.
+function salesmanArgs(choice?: string): { p_salesman?: string; p_no_salesman?: boolean } {
+  if (!choice) return {};
+  return choice === "office" ? { p_no_salesman: true } : { p_salesman: choice };
+}
+
+// The shop's own salesman, else its route's (null for none, or a personal customer).
+export async function shopSalesman(retailerId: string): Promise<string | null> {
+  await requireRole("super_admin", "manager", "billing");
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("shop_salesman", { p_retailer_id: retailerId });
+  return (data as string | null) ?? null;
+}
+
 // Money received at the counter goes against these invoices (not the oldest bill).
 async function payAtCounter(
   retailerId: string,
@@ -123,7 +141,15 @@ async function payAtCounter(
 ): Promise<{ paid?: number; error?: string }> {
   if (payment.method !== "cash" && payment.method !== "upi") return { error: "Invoice created, but the payment was not saved: shops pay by cash or UPI only." };
   const supabase = await createClient();
-  const { data: invs } = await supabase.from("invoices").select("id, grand_total").in("id", invoiceIds);
+  const { data: invs } = await supabase.from("invoices").select("id, grand_total, order_id").in("id", invoiceIds);
+  // Paid with the bill: it counts for the same salesman as the order. Only a Manager
+  // or Super Admin can name him; for billing staff the shop's salesman is used, as for the order.
+  const { profile } = await requireRole("super_admin", "manager", "billing", "salesman");
+  let choice: string | undefined;
+  if (profile.role === "super_admin" || profile.role === "manager") {
+    const { data: o } = await supabase.from("orders").select("salesman_id").eq("id", (invs ?? [])[0]?.order_id ?? "").maybeSingle();
+    if (o) choice = (o.salesman_id as string | null) ?? "office";
+  }
   const totalOf = new Map((invs ?? []).map((v) => [v.id as string, Number(v.grand_total)]));
   let left = Math.round(payment.amount * 100) / 100;
   const allocations: { invoice_id: string; amount: number }[] = [];
@@ -138,6 +164,7 @@ async function payAtCounter(
     p_retailer_id: retailerId, p_amount: Math.round(amount * 100) / 100, p_method: payment.method, p_payment_date: null,
     p_reference: payment.reference || null, p_cheque_date: null, p_bank: null, p_notes: "Paid at billing",
     p_allocations: allocations, p_visit_id: null, p_client_uuid: clientUuid ?? null,
+    ...salesmanArgs(choice),
   });
   revalidatePath("/payments");
   if (payErr) return { error: `Invoice created, but the payment was not saved: ${dbError(payErr)}` };

@@ -15,7 +15,9 @@ import { brandTone } from "@/lib/brand-style";
 import { addDays, calcLine, todayIST } from "@/lib/gst";
 import { date as fmtDate, inr, qty as fmtQty } from "@/lib/format";
 import { BillingDetailsDialog, RetailerSelect, missingTaxDetails, rememberRetailer } from "./retailer-select";
-import { cancelQuotation, loadBillingCatalogue, retailerUsuals, saveOrder, type PickerProduct, type PickerRetailer, type SaveResult } from "./actions";
+import { cancelQuotation, loadBillingCatalogue, retailerUsuals, saveOrder, shopSalesman, type PickerProduct, type PickerRetailer, type SaveResult } from "./actions";
+import { SalesmanField } from "@/components/salesman-field";
+import { OFFICE, type SalesmanOption } from "@/lib/salesman";
 import { askConfirm } from "@/components/confirm";
 import { DocSteps } from "./doc-steps";
 import { tenantKey } from "@/lib/supabase/client";
@@ -31,7 +33,8 @@ export type BillingProps = {
   brands: Brand[];
   defaultBrandId?: string;
   presetRetailer?: PickerRetailer;
-  initial?: { orderId: string; orderNo: string; retailer: PickerRetailer; creditDays: number; notes: string; lines: BuilderLine[] };
+  initial?: { orderId: string; orderNo: string; retailer: PickerRetailer; creditDays: number; notes: string; lines: BuilderLine[]; salesmanId?: string | null };
+  salesmen?: SalesmanOption[];
   initialCatalogue?: { brandId: string; products: PickerProduct[]; categories: { id: string; name: string }[] };
 };
 
@@ -54,7 +57,7 @@ function matches(p: PickerProduct, q: string) {
   return norm(q).split(/\s+/).filter(Boolean).every((w) => hay.includes(w) || compact.includes(w));
 }
 
-export function BillingScreen({ role, companyState, maxSalesmanDiscount, billingMaxDiscount, brands, defaultBrandId, presetRetailer, initial, initialCatalogue }: BillingProps) {
+export function BillingScreen({ role, companyState, maxSalesmanDiscount, billingMaxDiscount, brands, defaultBrandId, presetRetailer, initial, initialCatalogue, salesmen = [] }: BillingProps) {
   const router = useRouter();
   const isOffice = role === "super_admin" || role === "manager" || role === "billing";
   const isMgr = role === "super_admin" || role === "manager";
@@ -83,6 +86,11 @@ export function BillingScreen({ role, companyState, maxSalesmanDiscount, billing
   const [favs, setFavs] = useState<string[]>([]);
   const [recentProducts, setRecentProducts] = useState<string[]>([]);
   const [editingDetails, setEditingDetails] = useState(false);
+  // Whose target the quotation counts in (office only). It starts as the shop's
+  // salesman; a Manager / Super Admin may choose another one or Office.
+  const [salesman, setSalesman] = useState(initial ? (initial.salesmanId ?? OFFICE) : "");
+  const [salesmanPicked, setSalesmanPicked] = useState(false);
+  const shopOfSalesman = useRef(initial?.retailer.id ?? null);
   const [error, setError] = useState<{ message: string; hint?: string } | null>(null);
   // Auto-save: once there is a retailer and a product, the cart is saved as a real
   // quotation (one per brand) and every change updates the same quotation(s).
@@ -115,6 +123,20 @@ export function BillingScreen({ role, companyState, maxSalesmanDiscount, billing
     setUsuals(null);
     if (retailer) retailerUsuals(retailer.id, brandId || null).then(setUsuals);
   }, [retailer, brandId]);
+  useEffect(() => {
+    if (!isOffice || !retailer || retailer.id === shopOfSalesman.current) return;
+    shopOfSalesman.current = retailer.id;
+    setSalesman("");
+    let live = true;
+    shopSalesman(retailer.id).then((id) => {
+      if (!live) return;
+      setSalesman(id ?? OFFICE);
+      // an existing quotation moved to another shop keeps its salesman unless it is sent
+      setSalesmanPicked(!!initial && isMgr);
+    });
+    return () => { live = false; };
+  }, [retailer, isOffice, isMgr, initial]);
+  const salesmanChoice = isMgr && salesmanPicked && salesman ? salesman : undefined;
   const byId = useMemo(() => new Map((catalogue?.products ?? []).map((p) => [p.id, p])), [catalogue]);
 
   // ---- cart maths ---------------------------------------------------------------
@@ -206,7 +228,7 @@ export function BillingScreen({ role, companyState, maxSalesmanDiscount, billing
   }
   // ---- saving ----------------------------------------------------------------
   const payloadLines = lines.map((l) => ({ product_id: l.product.id, qty: l.qty, discount_pct: effDisc(l), unit_price: isMgr && l.price !== null ? l.price : null }));
-  const sig = retailer && lines.length ? JSON.stringify([retailer.id, days, notes, payloadLines]) : null;
+  const sig = retailer && lines.length ? JSON.stringify([retailer.id, days, notes, payloadLines, salesmanChoice ?? null]) : null;
   const sigRef = useRef(sig);
   sigRef.current = sig;
   // What was last saved. Opening an existing quotation counts as saved, so it isn't
@@ -225,7 +247,7 @@ export function BillingScreen({ role, companyState, maxSalesmanDiscount, billing
       const map = Object.fromEntries(Object.entries(savedRef.current).map(([b, v]) => [b, v.orderId]));
       let res: SaveResult;
       try {
-        res = await saveOrder({ orderIds: map, retailerId: retailer.id, creditDays: days, notes, lines: payloadLines, clientUuid: clientKey, confirm: false });
+        res = await saveOrder({ orderIds: map, retailerId: retailer.id, creditDays: days, notes, lines: payloadLines, clientUuid: clientKey, confirm: false, salesman: salesmanChoice });
       } catch {
         // No connection: say so and try again a few times on its own.
         const n = (retries.current += 1);
@@ -259,7 +281,7 @@ export function BillingScreen({ role, companyState, maxSalesmanDiscount, billing
     inFlight.current = run;
     try { return await run; } finally { inFlight.current = null; }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the cart of this render; sig changes whenever it does
-  }, [sig, retailer, days, notes, clientKey]);
+  }, [sig, retailer, days, notes, clientKey, salesmanChoice]);
 
   // Auto-save shortly after the last change.
   useEffect(() => {
@@ -415,6 +437,17 @@ export function BillingScreen({ role, companyState, maxSalesmanDiscount, billing
                 <b className="tabular font-medium text-text">{days === 0 ? "On the invoice date" : `${days} days after the invoice date`}</b>
                 {" · "}{fmtDate(due)} if invoiced today{retailer && retailer.credit_days !== days ? ` · shop default ${retailer.credit_days} days` : ""}
               </dd>
+
+              {isOffice && retailer && (
+                <>
+                  <dt className="text-[13px] font-medium text-text"><label htmlFor="salesman">Salesman</label></dt>
+                  <dd>
+                    <SalesmanField id="salesman" value={salesman} salesmen={salesmen} canChoose={isMgr} className="h-9 w-auto min-w-40"
+                      onChange={(v) => { setSalesman(v); setSalesmanPicked(true); }} />
+                    <div className="mt-1 text-xs text-text-2">Counts in this salesman&apos;s target</div>
+                  </dd>
+                </>
+              )}
             </dl>
           </div>
         </div>

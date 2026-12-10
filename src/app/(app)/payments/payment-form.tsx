@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { Banknote, Smartphone } from "lucide-react";
 import { Alert, Badge, Button, Card, Input, Label, Textarea, cn } from "@/components/ui";
 import { RetailerSelect } from "../sales/retailer-select";
-import type { PickerRetailer } from "../sales/actions";
+import { shopSalesman, type PickerRetailer } from "../sales/actions";
+import { SalesmanField } from "@/components/salesman-field";
+import { OFFICE, type SalesmanOption } from "@/lib/salesman";
 import { date, inr } from "@/lib/format";
 import { DUE_STATUS } from "@/lib/status";
 import { todayIST } from "@/lib/gst";
@@ -23,12 +25,17 @@ export function PaymentForm({
   visitId,
   onDone,
   compact,
+  salesmen,
+  canChooseSalesman = false,
 }: {
   initialRetailer?: PickerRetailer | null;
   focusInvoice?: string;
   visitId?: string;
   onDone?: (paymentId: string) => void;
   compact?: boolean;
+  // Office staff see whose collection target it counts in; a Manager / Super Admin may change it.
+  salesmen?: SalesmanOption[];
+  canChooseSalesman?: boolean;
 }) {
   const router = useRouter();
   const [retailer, setRetailer] = useState<PickerRetailer | null>(initialRetailer ?? null);
@@ -42,6 +49,8 @@ export function PaymentForm({
   const [manual, setManual] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [salesman, setSalesman] = useState("");
+  const [salesmanPicked, setSalesmanPicked] = useState(false);
   const clientUuid = useRef(typeof crypto !== "undefined" ? crypto.randomUUID() : undefined);
 
   useEffect(() => {
@@ -58,6 +67,16 @@ export function PaymentForm({
       }
     });
   }, [retailer, focusInvoice]);
+
+  // The shop's salesman, looked up again whenever the shop changes.
+  useEffect(() => {
+    setSalesman("");
+    setSalesmanPicked(false);
+    if (!retailer || !salesmen) return;
+    let live = true;
+    shopSalesman(retailer.id).then((id) => { if (live) setSalesman(id ?? OFFICE); });
+    return () => { live = false; };
+  }, [retailer, salesmen]);
 
   const amt = Number(amount) || 0;
   const totalOpen = (invoices ?? []).reduce((t, i) => t + i.open, 0);
@@ -96,6 +115,7 @@ export function PaymentForm({
         allocations: mode === "manual" ? Object.entries(manual).map(([invoice_id, v]) => ({ invoice_id, amount: Number(v) || 0 })).filter((a) => a.amount > 0) : null,
         visitId: visitId ?? null,
         clientUuid: clientUuid.current,
+        salesman: canChooseSalesman && salesmanPicked && salesman ? salesman : undefined,
       });
       if (res.error) setError(res.error);
       else if (res.id) {
@@ -143,6 +163,13 @@ export function PaymentForm({
               <div>
                 <Label htmlFor="ref">UPI reference</Label>
                 <Input id="ref" value={reference} onChange={(e) => setReference(e.target.value)} />
+              </div>
+            )}
+            {salesmen && retailer && (
+              <div className="sm:col-span-2">
+                <Label htmlFor="psalesman" hint="counts in this salesman's collection target">Salesman</Label>
+                <SalesmanField id="psalesman" value={salesman} salesmen={salesmen} canChoose={canChooseSalesman}
+                  onChange={(v) => { setSalesman(v); setSalesmanPicked(true); }} />
               </div>
             )}
             <div className="sm:col-span-2">

@@ -5364,6 +5364,7 @@ export type Database = {
       };
       inr_text: { Args: { p: number }; Returns: string };
       invoice_open_amount: { Args: { p_invoice_id: string }; Returns: number };
+      is_active_salesman: { Args: { p_user: string }; Returns: boolean };
       is_active_user: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_own_upload: { Args: { p_path: string }; Returns: boolean };
       is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
@@ -5426,6 +5427,22 @@ export type Database = {
       notify_targets: {
         Args: { p_day: string; p_salesman: string; p_tenant: string };
         Returns: undefined;
+      };
+      office_entries: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          amount: number;
+          city: string;
+          doc_date: string;
+          doc_no: string;
+          entered_by: string;
+          id: string;
+          kind: string;
+          retailer_id: string;
+          shop_name: string;
+          status: string;
+          suggested: string;
+        }[];
       };
       outlet_due: {
         Args: {
@@ -5503,10 +5520,12 @@ export type Database = {
           p_cheque_date?: string;
           p_client_uuid?: string;
           p_method: Database["public"]["Enums"]["payment_method"];
+          p_no_salesman?: boolean;
           p_notes?: string;
           p_payment_date?: string;
           p_reference?: string;
           p_retailer_id: string;
+          p_salesman?: string;
           p_visit_id?: string;
         };
         Returns: string;
@@ -5708,9 +5727,11 @@ export type Database = {
           p_client_uuid?: string;
           p_credit_days: number;
           p_lines: Json;
+          p_no_salesman?: boolean;
           p_notes: string;
           p_order_id: string;
           p_retailer_id: string;
+          p_salesman?: string;
         };
         Returns: string;
       };
@@ -5937,8 +5958,13 @@ export type Database = {
         Args: { p_accuracy: number; p_lat: number; p_lng: number; p_retailer: string };
         Returns: undefined;
       };
+      set_sales_salesman: {
+        Args: { p_id: string; p_kind: string; p_reason: string; p_salesman: string };
+        Returns: undefined;
+      };
       set_user_brands: { Args: { p_brands: string[]; p_user: string }; Returns: undefined };
       shop_credit: { Args: { p_on?: string; p_retailer_id: string }; Returns: number };
+      shop_salesman: { Args: { p_retailer_id: string }; Returns: string };
       start_stock_count: {
         Args: { p_brand_id?: string; p_notes?: string; p_warehouse_id: string };
         Returns: string;

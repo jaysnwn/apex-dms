@@ -12,6 +12,9 @@ import { Alert, Badge, Card, cn } from "@/components/ui";
 import { DocButtons } from "@/components/doc-buttons";
 import { LinkButton } from "@/components/chip";
 import { ChangeDateButton } from "@/components/change-date-button";
+import { ChangeSalesmanButton } from "@/components/change-salesman-button";
+import { setSalesSalesman } from "../../../payments/actions";
+import { activeSalesmen } from "../../data";
 import { changeInvoiceDate } from "../../actions";
 import { TermsButton } from "./terms-button";
 import { InvoiceActions } from "./invoice-actions";
@@ -36,15 +39,21 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
     supabase.from("payment_allocations").select("amount, payment_id, payments(receipt_no, payment_date, method, status)").eq("invoice_id", id),
     supabase.from("credit_notes").select("id, credit_note_no, note_date, reason, grand_total, status").eq("invoice_id", id).order("created_at"),
     // opening-balance invoices (carried over from Odoo) have no order
-    inv.order_id ? supabase.from("orders").select("order_no, notes").eq("id", inv.order_id).maybeSingle() : Promise.resolve({ data: null }),
+    inv.order_id ? supabase.from("orders").select("order_no, notes, salesman_id").eq("id", inv.order_id).maybeSingle() : Promise.resolve({ data: null }),
     // changes made after issue (date, items, terms); the audit log is readable by Manager / Super Admin only
     isMgr
-      ? supabase.from("audit_log").select("id, table_name, old_data, new_data, changed_by, changed_at").eq("record_id", id)
-          .in("table_name", ["invoice_date", "invoice_edit", "invoice_terms"]).order("changed_at", { ascending: false })
+      ? supabase.from("audit_log").select("id, table_name, old_data, new_data, changed_by, changed_at").in("record_id", [id, inv.order_id].filter(Boolean) as string[])
+          .in("table_name", ["invoice_date", "invoice_edit", "invoice_terms", "order_salesman"]).order("changed_at", { ascending: false })
       : Promise.resolve({ data: [] }),
     supabase.from("invoice_write_offs").select("id, write_off_no, write_off_date, amount, reason, note, status, created_by, undone_by, undo_reason").eq("invoice_id", id).order("created_at"),
   ]);
-  const peopleIds = [...new Set([...(changes ?? []).map((c) => c.changed_by), ...(writeOffs ?? []).flatMap((w) => [w.created_by, w.undone_by])].filter(Boolean))] as string[];
+  const salesmanOf = (d: unknown) => ((d ?? {}) as Record<string, unknown>).salesman_id as string | null | undefined;
+  const peopleIds = [...new Set([
+    ...(changes ?? []).flatMap((c) => [c.changed_by, salesmanOf(c.old_data), salesmanOf(c.new_data)]),
+    ...(writeOffs ?? []).flatMap((w) => [w.created_by, w.undone_by]),
+    order?.salesman_id,
+  ].filter(Boolean))] as string[];
+  const salesmen = isMgr && inv.order_id ? (await activeSalesmen()).data : [];
   const { data: people } = peopleIds.length
     ? await supabase.from("tenant_people").select("id, full_name").in("id", peopleIds)
     : { data: [] };
@@ -98,6 +107,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
           </div>
           <p className="text-sm text-slate-500">
             {date(inv.invoice_date)} · due {date(inv.due_date)} ({Number(inv.credit_days) === 0 ? "immediate" : `${inv.credit_days} days`}) · order {order?.order_no}
+            {order && <> · salesman {order.salesman_id ? who.get(order.salesman_id) ?? "—" : "Office"}</>}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -121,6 +131,10 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
           {isMgr && !cancelled && (
             <ChangeDateButton id={id} current={inv.invoice_date} title="Change invoice date" action={changeInvoiceDate} dueDays={Number(inv.credit_days)}
               note="The due date moves with it. The number, items and payments stay as they are." />
+          )}
+          {isMgr && !cancelled && inv.order_id && order && (
+            <ChangeSalesmanButton action={setSalesSalesman} kind="order" id={inv.order_id} current={order.salesman_id ?? null} salesmen={salesmen}
+              note="The invoice counts in this salesman's sales target and shows in his app." />
           )}
           {isMgr && !cancelled && (
             <TermsButton invoiceId={id} invoiceDate={inv.invoice_date} creditDays={Number(inv.credit_days)} />
@@ -281,6 +295,8 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
                     ? `Date ${date(o.invoice_date as string)} → ${date(n.invoice_date as string)}`
                     : c.table_name === "invoice_terms"
                       ? `Credit ${o.credit_days} → ${n.credit_days} days`
+                      : c.table_name === "order_salesman"
+                        ? `Salesman ${o.salesman_id ? who.get(o.salesman_id as string) ?? "—" : "Office"} → ${n.salesman_id ? who.get(n.salesman_id as string) ?? "—" : "Office"}`
                       : `Items edited · ${inr(o.grand_total as number)} → ${inr(n.grand_total as number)}`;
                   return (
                     <li key={c.id}>

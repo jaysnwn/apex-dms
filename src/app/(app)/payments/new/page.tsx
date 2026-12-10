@@ -3,12 +3,15 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { PaymentForm } from "../payment-form";
 import type { PickerRetailer } from "../../sales/actions";
+import { activeSalesmen } from "../../sales/data";
 
 export const metadata: Metadata = { title: "Record payment" };
 
 export default async function NewPaymentPage({ searchParams }: { searchParams: Promise<{ retailer?: string; invoice?: string }> }) {
-  await requireRole("super_admin", "manager", "billing", "salesman");
+  const { profile } = await requireRole("super_admin", "manager", "billing", "salesman");
   const sp = await searchParams;
+  const isOffice = profile.role !== "salesman";
+  const salesmen = isOffice ? (await activeSalesmen()).data : undefined;
   let retailer: PickerRetailer | null = null;
   if (sp.retailer) {
     const supabase = await createClient();
@@ -21,7 +24,8 @@ export default async function NewPaymentPage({ searchParams }: { searchParams: P
   return (
     <>
       {retailer && <p className="mb-4 text-sm text-slate-500">Payment from <span className="font-semibold text-slate-900">{retailer.shop_name}</span> ({retailer.code})</p>}
-      <PaymentForm initialRetailer={retailer} focusInvoice={sp.invoice} />
+      <PaymentForm initialRetailer={retailer} focusInvoice={sp.invoice} salesmen={salesmen}
+        canChooseSalesman={profile.role === "super_admin" || profile.role === "manager"} />
     </>
   );
 }
