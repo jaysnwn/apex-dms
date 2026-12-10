@@ -31,6 +31,10 @@ insert into public.profile_brands (user_id, brand_id)
 select '00000000-0000-0000-0000-000000000005', b.id from public.brands b where b.id = (select brand_id from public.products where id = '30000000-0000-0000-0000-000000000001')
    and not exists (select 1 from public.profile_brands x where x.user_id = '00000000-0000-0000-0000-000000000005' and x.brand_id = b.id);
 
+-- a personal customer (friend / family), even one assigned to Sachin: never shown to a salesman
+insert into public.retailers (id, code, shop_name, owner_name, mobile, billing_address, billing_city, billing_state_code, credit_days, salesman_id, is_personal)
+values ('20000000-0000-0000-0000-0000000000f1', 'V1-PERS', 'Cousin Ramesh', 'Ramesh', '9822000999', 'Home', 'Sangamner', '27', 0, '00000000-0000-0000-0000-000000000005', true);
+
 -- ---------- 1. every shop; collect and visit off the route ----------
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000005', false);
 set role authenticated;
@@ -38,7 +42,13 @@ do $$
 declare v_p uuid;
 begin
   assert (select count(*) from public.retailers) = (select count(*) from public.retailers r where public.can_see_retailer(r.id)), 'every row passes';
+  begin
+    perform public.record_payment('20000000-0000-0000-0000-0000000000f1', 10, 'cash');
+    raise exception 'collected from a personal customer' using errcode = 'ZZ999';
+  exception when insufficient_privilege then null;
+  end;
   assert exists (select 1 from public.retailers where id = '20000000-0000-0000-0000-000000000002'), 'Sachin sees Sunil''s shop';
+  assert not exists (select 1 from public.retailers where is_personal), 'personal customers stay hidden from a salesman';
   v_p := public.record_payment('20000000-0000-0000-0000-000000000002', 60, 'cash');
   insert into v1 values ('pay', v_p);
   assert (select collected_by from public.payments where id = v_p) = auth.uid(), 'his collection';

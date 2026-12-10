@@ -1,7 +1,7 @@
 -- Salesman app v2 (0049)
 --
 -- What changes for a salesman:
---   1. Every shop of his business is open to him: name, outstanding, dues,
+--   1. Every shop of his business (not the personal customers) is open to him: name, outstanding, dues,
 --      statement, orders and payments. His route is a reminder of which shops to
 --      visit today, not a wall. Collecting from a shop that is not on his route
 --      is allowed. (The incentive still counts only "his" shops: assigned to him
@@ -34,8 +34,9 @@ create or replace function public.can_see_retailer(p_retailer_id uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select case
     when public.has_role('super_admin', 'manager', 'billing', 'warehouse') then true
-    -- 0049: any shop of the business (the route is a reminder, not a limit)
-    when public.has_role('salesman') then exists (select 1 from public.retailers r where r.id = p_retailer_id)
+    -- 0049: any shop of the business (the route is a reminder, not a limit),
+    -- never a personal customer (friends and family billed by the office)
+    when public.has_role('salesman') then exists (select 1 from public.retailers r where r.id = p_retailer_id and not r.is_personal)
     else false
   end
 $$;
