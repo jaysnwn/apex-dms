@@ -9,7 +9,8 @@ import type { PdfKind } from "@/pdf/kinds";
 // "PDF" and "WhatsApp" buttons for any document. share={false} for documents
 // with no one to send them to (a town, route or territory statement).
 // message: a note to send with the PDF instead of the document's standard line.
-export function DocButtons({ kind, id, query = "", size = "md", label = "PDF", share = true, message }: { kind: PdfKind; id: string; query?: string; size?: "sm" | "md"; label?: string; share?: boolean; message?: string }) {
+// onShared: called once WhatsApp has been opened (e.g. to refresh a "sent" column).
+export function DocButtons({ kind, id, query = "", size = "md", label = "PDF", share = true, message, onShared }: { kind: PdfKind; id: string; query?: string; size?: "sm" | "md"; label?: string; share?: boolean; message?: string; onShared?: () => void }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const href = `/api/pdf/${kind}/${id}${query ? `?${query}` : ""}`;
@@ -27,7 +28,7 @@ export function DocButtons({ kind, id, query = "", size = "md", label = "PDF", s
             setError(null);
             // Open the tab synchronously-ish so mobile browsers don't block it.
             const res = await shareOnWhatsApp(kind, id, query, message);
-            if (res.url) window.open(res.url, "_blank", "noopener");
+            if (res.url) { window.open(res.url, "_blank", "noopener"); onShared?.(); }
             else setError(res.error ?? "Could not share");
           })
         }
