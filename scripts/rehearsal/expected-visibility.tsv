@@ -1,0 +1,12 @@
+# Visibility changes a migration makes on purpose, approved by Jay: logins with
+# ROLE may see MORE rows of OBJECT after the upgrade (never fewer, never refused).
+# Used only while that migration is pending on production.
+# version	role	object
+20261210000049	salesman	retailers
+20261210000049	salesman	invoices
+20261210000049	salesman	invoice_lines
+20261210000049	salesman	payments
+20261210000049	salesman	payment_allocations
+20261210000049	salesman	retailer_directory
+20261210000049	salesman	invoice_balances
+20261210000049	salesman	retailer_balances

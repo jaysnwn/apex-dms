@@ -15,3 +15,7 @@ begin
   end loop;
 end $$;
 create table rh.visible (phase text, who int, obj text, n bigint);
+-- each login's role in Apex (for the visibility changes a migration declares)
+create table rh.login_roles (who int primary key, role text);
+-- visibility changes the pending migrations declare (scripts/rehearsal/expected-visibility.tsv)
+create table rh.expected (version text, role text, obj text);
