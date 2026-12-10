@@ -75,6 +75,18 @@ export async function createUser(_prev: ActionState, formData: FormData): Promis
     if (error) return { error: error.message };
     userId = created.user.id;
     joined = false;
+
+    // Supabase Auth writes app_metadata (role, business) just AFTER it inserts the
+    // login, so the database's on-insert step (handle_new_user) may not have made
+    // the person a member of this business. Make sure of it now: add_member finds
+    // the new login by email and adds the membership; "already a user" means the
+    // database did it already.
+    const { error: memErr } = await supabase.rpc("add_member", { p_email: email, p_role: role });
+    if (memErr && !/already a user/i.test(memErr.message)) {
+      const { error: undoErr } = await admin.auth.admin.deleteUser(userId);
+      if (!undoErr) return { error: `Nothing was created: the login could not be added to ${tenant.display_name} (${memErr.message}). Please try again.` };
+      return { error: `${email} was created but could not be added to ${tenant.display_name}: ${memErr.message}` };
+    }
   }
 
   const { error: bErr } = await supabase.rpc("set_user_brands", { p_user: userId, p_brands: role === "ca" ? [] : brandIds });
