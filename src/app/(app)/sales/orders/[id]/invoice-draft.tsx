@@ -46,7 +46,10 @@ export function InvoiceDraft({
   const [pending, start] = useTransition();
 
   const today = todayIST();
-  const due = addDays(today, creditDays);
+  // The office may date the invoice any day up to today; the due date follows.
+  const [invoiceDate, setInvoiceDate] = useState(today);
+  const due = addDays(invoiceDate, creditDays);
+  const earlierMonth = invoiceDate.slice(0, 7) < today.slice(0, 7);
   const paidNum = Math.min(Math.max(0, Number(paid) || 0), grand);
   const short = lines.filter((l) => l.qty > l.available).map((l) => ({ id: l.id, name: l.name, need: l.qty, have: l.available }));
   const overLimit = retailer.credit_limit > 0 && retailer.outstanding - (retailer.credit ?? 0) + grand - paidNum > retailer.credit_limit;
@@ -61,6 +64,7 @@ export function InvoiceDraft({
     start(async () => {
       const res = await confirmInvoiceDraft({
         orderId, overrideCredit, overrideStock, clientUuid: clientKey,
+        invoiceDate: invoiceDate !== today ? invoiceDate : null,
         payment: paidNum > 0 ? { amount: paidNum, method, reference: payRef } : null,
       });
       if (res.invoiceId) {
@@ -122,8 +126,15 @@ export function InvoiceDraft({
               )}
             </div>
             <dl className="grid content-start grid-cols-[auto_1fr] items-center gap-x-6 gap-y-3 text-sm">
-              <dt className="text-[13px] font-medium text-text">Invoice date</dt>
-              <dd className="tabular text-text">{fmtDate(today)} <span className="text-text-3">· today</span></dd>
+              <dt className="text-[13px] font-medium text-text"><label htmlFor="invdate">Invoice date</label></dt>
+              <dd className="tabular text-text">
+                <span className="flex flex-wrap items-center gap-2">
+                  <Input id="invdate" type="date" value={invoiceDate} max={today} required className="h-9 w-auto"
+                    onChange={(e) => setInvoiceDate(e.target.value && e.target.value <= today ? e.target.value : today)} />
+                  {invoiceDate === today ? <span className="text-text-3">today</span> : <button type="button" onClick={() => setInvoiceDate(today)} className="text-[13px] font-medium text-primary-text hover:underline">Use today</button>}
+                </span>
+                {earlierMonth && <span className="mt-1 block text-xs font-normal text-amber-800">An earlier month: if that month&apos;s GST is already filed, tell your CA.</span>}
+              </dd>
               <dt className="text-[13px] font-medium text-text">Payment terms</dt>
               <dd className="text-text">{creditDays === 0 ? "Immediate payment" : `${creditDays} days`}</dd>
               <dt className="text-[13px] font-medium text-text">Due date</dt>

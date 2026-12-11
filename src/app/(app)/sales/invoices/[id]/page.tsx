@@ -10,6 +10,7 @@ import { DUE_STATUS, PAYMENT_METHOD, PAYMENT_STATUS } from "@/lib/status";
 import { GST_STATES } from "@/lib/states";
 import { Alert, Badge, Card, cn } from "@/components/ui";
 import { DocButtons } from "@/components/doc-buttons";
+import { PrintButton } from "@/components/print-button";
 import { LinkButton } from "@/components/chip";
 import { ChangeDateButton } from "@/components/change-date-button";
 import { ChangeSalesmanButton } from "@/components/change-salesman-button";
@@ -89,7 +90,14 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
 
   return (
     <div className="max-w-6xl space-y-6">
-      {isNew && <Alert tone="green">Invoice {inv.invoice_no} created. It is now waiting for dispatch.</Alert>}
+      {isNew && (
+        <Alert tone="green">
+          <span className="flex flex-wrap items-center justify-between gap-3">
+            <span>Invoice {inv.invoice_no} created. It is now waiting for dispatch.</span>
+            <PrintButton href={`/api/pdf/invoice/${id}`} label="Print invoice" primary size="sm" />
+          </span>
+        </Alert>
+      )}
       {cancelled && <Alert>Cancelled on {dateTime(inv.cancelled_at)} — {inv.cancel_reason}</Alert>}
       {justEdited && edits[0] && (
         <Alert tone="green">
@@ -111,6 +119,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <PrintButton href={`/api/pdf/invoice/${id}`} />
           <DocButtons kind="invoice" id={id} />
           {!cancelled && (
             <a href={`/api/pdf/delivery-note/${id}`} target="_blank" rel="noopener" className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-surface px-4 text-sm font-medium hover:bg-slate-50">

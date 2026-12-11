@@ -40,6 +40,9 @@ export async function saveOrder(input: {
   // Manager / Super Admin only: whose target it counts in ("office" = nobody).
   // Left out, an office quotation takes the shop's salesman.
   salesman?: string;
+  // Super Admin, Manager, Billing: the quotation's date (left out: today). When the
+  // sale is invoiced straight away, the invoice and any money taken get it too.
+  orderDate?: string | null;
 }): Promise<SaveResult> {
   const { profile } = await requireRole("super_admin", "manager", "billing", "salesman");
   if (!input.retailerId) return { error: "Choose a retailer." };
@@ -85,6 +88,7 @@ export async function saveOrder(input: {
       // reuses the key of a brand that was saved (and perhaps cancelled) before it.
       p_client_uuid: existing ? null : input.clientUuid ? brandKey(input.clientUuid, brandId, byBrand ? false : i === 0) : null,
       ...salesmanArgs(input.salesman),
+      ...(input.orderDate ? { p_order_date: input.orderDate } : {}),
     });
     if (error) {
       const done = docs.map((d) => d.brandName).join(", ");
@@ -99,7 +103,7 @@ export async function saveOrder(input: {
   if (!input.confirm || profile.role === "salesman") return { ok: true, orderId: first.orderId, docs };
 
   for (const d of docs) {
-    const res = await confirmOrder(d.orderId, input.overrideCredit ?? false, input.overrideStock ?? false);
+    const res = await confirmOrder(d.orderId, input.overrideCredit ?? false, input.overrideStock ?? false, input.orderDate);
     if (!res.invoiceId) {
       const made = docs.filter((x) => x.invoiceId);
       return {
@@ -113,7 +117,7 @@ export async function saveOrder(input: {
   const invoiced = { ok: true, orderId: first.orderId, invoiceId: first.invoiceId, invoiceNo: docs.map((d) => d.invoiceNo).join(" + "), docs };
   if (!input.payment || !(input.payment.amount > 0)) return invoiced;
 
-  const pay = await payAtCounter(input.retailerId, docs.map((d) => d.invoiceId!), input.payment, input.clientUuid);
+  const pay = await payAtCounter(input.retailerId, docs.map((d) => d.invoiceId!), input.payment, input.clientUuid, input.orderDate);
   if (pay.error) return { ...invoiced, error: pay.error };
   return pay.paid ? { ...invoiced, paid: pay.paid } : invoiced;
 }
@@ -138,6 +142,7 @@ async function payAtCounter(
   invoiceIds: string[],
   payment: { amount: number; method: "cash" | "upi"; reference?: string },
   clientUuid?: string,
+  paymentDate?: string | null,
 ): Promise<{ paid?: number; error?: string }> {
   if (payment.method !== "cash" && payment.method !== "upi") return { error: "Invoice created, but the payment was not saved: shops pay by cash or UPI only." };
   const supabase = await createClient();
@@ -161,7 +166,7 @@ async function payAtCounter(
   const amount = allocations.reduce((t, a) => t + a.amount, 0);
   if (!(amount > 0)) return {};
   const { error: payErr } = await supabase.rpc("record_payment", {
-    p_retailer_id: retailerId, p_amount: Math.round(amount * 100) / 100, p_method: payment.method, p_payment_date: null,
+    p_retailer_id: retailerId, p_amount: Math.round(amount * 100) / 100, p_method: payment.method, p_payment_date: paymentDate || null,
     p_reference: payment.reference || null, p_cheque_date: null, p_bank: null, p_notes: "Paid at billing",
     p_allocations: allocations, p_visit_id: null, p_client_uuid: clientUuid ?? null,
     ...salesmanArgs(choice),
@@ -174,26 +179,31 @@ async function payAtCounter(
 
 // Step 3 of billing: the invoice draft is confirmed. The quotation becomes an
 // invoice (confirm_order runs the stock, credit and GST-details checks), then any
-// money taken at the counter is recorded against it.
+// money taken at the counter is recorded against it. The office may date the
+// invoice (any day up to today); money taken with it gets the same date.
 export async function confirmInvoiceDraft(input: {
   orderId: string;
   overrideCredit?: boolean;
   overrideStock?: boolean;
   payment?: { amount: number; method: "cash" | "upi"; reference?: string } | null;
   clientUuid?: string;
+  invoiceDate?: string | null;
 }): Promise<SaveResult> {
-  const res = await confirmOrder(input.orderId, input.overrideCredit ?? false, input.overrideStock ?? false);
+  const res = await confirmOrder(input.orderId, input.overrideCredit ?? false, input.overrideStock ?? false, input.invoiceDate);
   if (!res.invoiceId || !input.payment || !(input.payment.amount > 0)) return res;
   const supabase = await createClient();
   const { data: o } = await supabase.from("orders").select("retailer_id").eq("id", input.orderId).single();
-  const pay = await payAtCounter(o!.retailer_id as string, [res.invoiceId], input.payment, input.clientUuid);
+  const pay = await payAtCounter(o!.retailer_id as string, [res.invoiceId], input.payment, input.clientUuid, input.invoiceDate);
   return pay.error ? { ...res, error: pay.error } : { ...res, paid: pay.paid };
 }
 
-export async function confirmOrder(orderId: string, overrideCredit = false, overrideStock = false): Promise<SaveResult> {
+export async function confirmOrder(orderId: string, overrideCredit = false, overrideStock = false, invoiceDate?: string | null): Promise<SaveResult> {
   await requireRole("super_admin", "manager", "billing");
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("confirm_order", { p_order_id: orderId, p_override_credit: overrideCredit, p_override_stock: overrideStock });
+  const { data, error } = await supabase.rpc("confirm_order", {
+    p_order_id: orderId, p_override_credit: overrideCredit, p_override_stock: overrideStock,
+    ...(invoiceDate ? { p_invoice_date: invoiceDate } : {}),
+  });
   if (error) return { error: error.message, hint: error.hint ?? undefined, orderId };
   await flushPushLater();
   const { data: inv } = await supabase.from("invoices").select("invoice_no").eq("id", data as string).single();
