@@ -5177,6 +5177,10 @@ export type Database = {
         Returns: string;
       };
       classify_retailers: { Args: Record<PropertyKey, never>; Returns: number };
+      command_center: {
+        Args: { p_from: string; p_salesman?: string; p_to: string };
+        Returns: Json;
+      };
       confirm_delivery: {
         Args: { p_dispatch_id: string; p_proof_path?: string; p_remarks?: string };
         Returns: undefined;
