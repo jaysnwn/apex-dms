@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { requireRole } from "@/lib/auth";
 import { time } from "@/lib/format";
 import { todayIST } from "@/lib/gst";
-import { periodFrom, shortDate } from "@/lib/periods";
+import { periodFrom, periodHeading } from "@/lib/periods";
 import { Alert, PageHeader } from "@/components/ui";
 import { CommandArea, Figures, PeriodFilter } from "./command-ui";
 import { loadCommand, loadProgress } from "./data";
@@ -29,7 +29,7 @@ export default async function CommandCenterPage({ searchParams }: { searchParams
     <CommandArea>
       <PageHeader
         title="Sales & Collections Command Center"
-        description={`${period.label} · ${period.from === period.to ? shortDate(period.from) : `${shortDate(period.from)} – ${shortDate(period.to)}`}`}
+        description={periodHeading(period)}
         actions={data ? <span className="self-end text-xs text-text-2">Updated {time(data.generated_at)}</span> : undefined}
       />
       <div className="mb-6">

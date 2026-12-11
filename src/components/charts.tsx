@@ -45,7 +45,8 @@ export function ColumnChart({ data, height = 200, label = "Sales", color = "var(
   const innerW = W - padL - 8, innerH = H - padB - padT;
   const slot = innerW / Math.max(data.length, 1);
   const bw = Math.min(24, slot * 0.7);
-  const ticks = [0, max / 2, max];
+  // nothing to show: a single zero line (halves of the placeholder scale would read 0 / 1 / 1)
+  const ticks = data.some((d) => d.value > 0) ? [0, max / 2, max] : [0];
   return (
     <div className="relative">
       <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`${label} chart`}>

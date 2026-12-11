@@ -4,12 +4,14 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { inr } from "@/lib/format";
 import { todayIST } from "@/lib/gst";
-import { periodFrom, shortDate } from "@/lib/periods";
+import { periodFrom, periodHeading, shortDate, targetLabels } from "@/lib/periods";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { KpiTile } from "@/components/kpi";
 import { Reveal } from "@/components/anim/reveal";
 import { CommandArea, Figures, PeriodFilter, TargetBar, TrendPanel } from "../../command-ui";
 import { loadCommand, loadProgress } from "../../data";
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export const metadata: Metadata = { title: "Salesman performance" };
 
@@ -30,12 +32,13 @@ export default async function SalesmanPerformancePage({ params, searchParams }: 
   const { data, error } = await loadCommand(period.from, period.to, id);
   const asOf = period.to < today ? period.to : today;
   const progress = person.is_active ? (await loadProgress([id], asOf)).get(id) : undefined;
+  const L = targetLabels(asOf, today);
 
   return (
     <CommandArea>
       <PageHeader
         title={person.full_name as string}
-        description={`${period.label} · ${period.from === period.to ? shortDate(period.from) : `${shortDate(period.from)} – ${shortDate(period.to)}`}${person.is_active ? "" : " · no longer active"}`}
+        description={`${periodHeading(period)}${person.is_active ? "" : " · no longer active"}`}
       />
       <div className="mb-6"><PeriodFilter period={period} today={today} fyYears={[fy, fy - 1, fy - 2, fy - 3]} /></div>
       {error || !data ? <Alert>{error ?? "Could not load the figures."}</Alert> : (
@@ -44,20 +47,20 @@ export default async function SalesmanPerformancePage({ params, searchParams }: 
             <section aria-labelledby="sp-sales" className="space-y-3">
               <h2 id="sp-sales" className="text-base font-semibold">Sales</h2>
               <Reveal className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <KpiTile id={`sp-s-${id}-${period.from}-${period.to}`} label="Total sales" value={data.sales.total} full={inr(data.sales.total)} sub={`${data.sales.invoices} invoices · ${data.sales.customers} shops`} trend={data.series.map((p) => p.s)} />
-                <KpiTile id={`sp-g-${id}-${period.from}-${period.to}`} label="GST sales" value={data.sales.gst.total} full={inr(data.sales.gst.total)} sub={`${data.sales.gst.invoices} invoices · GST ${inr(data.sales.gst.tax, { decimals: false })}`} />
-                <KpiTile id={`sp-n-${id}-${period.from}-${period.to}`} label="Non-GST sales" value={data.sales.nongst.total} full={inr(data.sales.nongst.total)} sub={`${data.sales.nongst.invoices} invoices`} />
-                <KpiTile id={`sp-b-${id}-${period.from}-${period.to}`} label="GST sales to GST-registered shops" value={data.sales.b2b.total} full={inr(data.sales.b2b.total)} sub={`part of GST sales · ${data.sales.b2b.shops} shops`} />
+                <KpiTile id={`sp-s-${id}-${period.from}-${period.to}`} label="Total sales" value={data.sales.total} full={inr(data.sales.total)} sub={`${plural(data.sales.invoices, "invoice")} · ${plural(data.sales.customers, "shop")}`} trend={data.series.map((p) => p.s)} />
+                <KpiTile id={`sp-g-${id}-${period.from}-${period.to}`} label="GST sales" value={data.sales.gst.total} full={inr(data.sales.gst.total)} sub={`${plural(data.sales.gst.invoices, "invoice")} · GST ${inr(data.sales.gst.tax, { decimals: false })}`} />
+                <KpiTile id={`sp-n-${id}-${period.from}-${period.to}`} label="Non-GST sales" value={data.sales.nongst.total} full={inr(data.sales.nongst.total)} sub={plural(data.sales.nongst.invoices, "invoice")} />
+                <KpiTile id={`sp-b-${id}-${period.from}-${period.to}`} label="GST sales to GST-registered shops" value={data.sales.b2b.total} full={inr(data.sales.b2b.total)} sub={`part of GST sales · ${plural(data.sales.b2b.shops, "shop")}`} />
               </Reveal>
             </section>
 
             <section aria-labelledby="sp-coll" className="space-y-3">
               <h2 id="sp-coll" className="text-base font-semibold">Collections</h2>
               <Reveal className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <KpiTile id={`sp-c-${id}-${period.from}-${period.to}`} label="Total collected" value={data.collections.total} full={inr(data.collections.total)} sub={`${data.collections.payments} payments · cash ${inr(data.collections.cash, { decimals: false })} · UPI ${inr(data.collections.upi, { decimals: false })}`} trend={data.series.map((p) => p.c)} />
+                <KpiTile id={`sp-c-${id}-${period.from}-${period.to}`} label="Total collected" value={data.collections.total} full={inr(data.collections.total)} sub={`${plural(data.collections.payments, "payment")} · cash ${inr(data.collections.cash, { decimals: false })} · UPI ${inr(data.collections.upi, { decimals: false })}`} trend={data.series.map((p) => p.c)} />
                 <KpiTile id={`sp-cg-${id}-${period.from}-${period.to}`} label="Against GST bills" value={data.collections.gst} full={inr(data.collections.gst)} />
                 <KpiTile id={`sp-cn-${id}-${period.from}-${period.to}`} label="Against non-GST bills" value={data.collections.nongst} full={inr(data.collections.nongst)} sub={data.collections.not_applied > 0 ? `${inr(data.collections.not_applied, { decimals: false })} not applied to a bill` : undefined} />
-                <KpiTile id={`sp-v-${id}-${period.from}-${period.to}`} label="Shops visited" format="int" value={data.salesmen[0]?.shops_visited ?? 0} full={String(data.salesmen[0]?.shops_visited ?? 0)} sub={`${data.salesmen[0]?.visits ?? 0} visits completed`} />
+                <KpiTile id={`sp-v-${id}-${period.from}-${period.to}`} label="Shops visited" format="int" value={data.salesmen[0]?.shops_visited ?? 0} full={String(data.salesmen[0]?.shops_visited ?? 0)} sub={`${plural(data.salesmen[0]?.visits ?? 0, "visit")} completed`} />
               </Reveal>
               {data.collections.unverified > 0 && <p className="text-xs text-text-2">{inr(data.collections.unverified, { decimals: false })} still with him, not yet verified.</p>}
             </section>
@@ -67,14 +70,14 @@ export default async function SalesmanPerformancePage({ params, searchParams }: 
                 <h2 id="sp-targets" className="text-base font-semibold">Targets <span className="text-xs font-normal text-text-2">as of {shortDate(asOf)}</span></h2>
                 <Card className="grid gap-4 p-5 md:grid-cols-2">
                   <div className="space-y-2">
-                    <TargetBar label="Today's sales" done={progress.daily.sales} target={progress.daily.sales_target} kind="sales" />
-                    <TargetBar label="This week's sales" done={progress.weekly.sales} target={progress.weekly.sales_target} kind="sales" />
-                    <TargetBar label="Month's sales" done={progress.monthly.sales} target={progress.monthly.sales_target} kind="sales" />
+                    <TargetBar label={L.daySales} done={progress.daily.sales} target={progress.daily.sales_target} kind="sales" />
+                    <TargetBar label={L.weekSales} done={progress.weekly.sales} target={progress.weekly.sales_target} kind="sales" />
+                    <TargetBar label={L.monthSales} done={progress.monthly.sales} target={progress.monthly.sales_target} kind="sales" />
                   </div>
                   <div className="space-y-2">
-                    <TargetBar label="Today's collection" done={progress.daily.collection} target={progress.daily.collection_target} kind="collections" />
-                    <TargetBar label="This week's collection" done={progress.weekly.collection} target={progress.weekly.collection_target} kind="collections" />
-                    <TargetBar label="Month's collection" done={progress.monthly.collection} target={progress.monthly.collection_target} kind="collections" />
+                    <TargetBar label={L.dayColl} done={progress.daily.collection} target={progress.daily.collection_target} kind="collections" />
+                    <TargetBar label={L.weekColl} done={progress.weekly.collection} target={progress.weekly.collection_target} kind="collections" />
+                    <TargetBar label={L.monthColl} done={progress.monthly.collection} target={progress.monthly.collection_target} kind="collections" />
                   </div>
                 </Card>
               </section>

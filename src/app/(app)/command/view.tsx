@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { BadgeCheck, Banknote, Building2, FileText, Info, QrCode, Receipt, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
 import { inr } from "@/lib/format";
-import { periodQuery, previousLabel, shortDate, type Period } from "@/lib/periods";
+import { periodQuery, previousLabel, shortDate, targetLabels, type Period } from "@/lib/periods";
 import { Badge, Card, cn } from "@/components/ui";
 import { KpiTile } from "@/components/kpi";
 import { StatCard } from "@/components/stat-card";
@@ -28,6 +28,7 @@ export function CommandView({ data, period, today, progress }: { data: CommandDa
   // targets as of the period's last day (or today, if the period runs on)
   const asOf = period.to < today ? period.to : today;
   const team = data.salesmen.filter((r) => r.id && r.active);
+  const L = targetLabels(asOf, today);
 
   const board: BoardRow[] = data.salesmen.filter((r) => r.id).map((r) => toBoard(r, daysSoFar, progress.get(r.id!)?.monthly));
   const officeRow = data.salesmen.find((r) => !r.id);
@@ -138,14 +139,14 @@ export function CommandView({ data, period, today, progress }: { data: CommandDa
                   {!p ? <p className="text-sm text-text-2">No figures.</p> : (
                     <div className="space-y-3">
                       <div className="space-y-2">
-                        <TargetBar label="Today's sales" done={p.daily.sales} target={p.daily.sales_target} kind="sales" />
-                        <TargetBar label="This week's sales" done={p.weekly.sales} target={p.weekly.sales_target} kind="sales" />
-                        <TargetBar label="Month's sales" done={p.monthly.sales} target={p.monthly.sales_target} kind="sales" />
+                        <TargetBar label={L.daySales} done={p.daily.sales} target={p.daily.sales_target} kind="sales" />
+                        <TargetBar label={L.weekSales} done={p.weekly.sales} target={p.weekly.sales_target} kind="sales" />
+                        <TargetBar label={L.monthSales} done={p.monthly.sales} target={p.monthly.sales_target} kind="sales" />
                       </div>
                       <div className="space-y-2 border-t border-line pt-3">
-                        <TargetBar label="Today's collection" done={p.daily.collection} target={p.daily.collection_target} kind="collections" />
-                        <TargetBar label="This week's collection" done={p.weekly.collection} target={p.weekly.collection_target} kind="collections" />
-                        <TargetBar label="Month's collection" done={p.monthly.collection} target={p.monthly.collection_target} kind="collections" />
+                        <TargetBar label={L.dayColl} done={p.daily.collection} target={p.daily.collection_target} kind="collections" />
+                        <TargetBar label={L.weekColl} done={p.weekly.collection} target={p.weekly.collection_target} kind="collections" />
+                        <TargetBar label={L.monthColl} done={p.monthly.collection} target={p.monthly.collection_target} kind="collections" />
                       </div>
                       {!p.has_target && <p className="text-xs text-text-2">No target set for this month. <Link href="/routes" className="text-primary-text hover:underline">Set targets</Link></p>}
                       {msg && <p className={cn("rounded-[var(--radius-control)] px-3 py-2 text-[13px] font-medium", msg.tone === "green" ? "bg-emerald-50 text-emerald-800" : msg.tone === "blue" ? "bg-primary-soft text-primary-text" : "bg-sunken text-text")}>{msg.text}</p>}

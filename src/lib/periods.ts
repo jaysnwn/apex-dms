@@ -128,3 +128,21 @@ export function weekLabel(first: string, last: string): string {
 export function defaultGrain(days: number): Grain {
   return days <= 45 ? "day" : days <= 190 ? "week" : "month";
 }
+
+// The page heading: the period's name, then its dates unless the name already is them.
+export function periodHeading(p: Period): string {
+  if (p.preset === "custom" || p.preset === "day") return p.label;
+  return `${p.label} · ${p.from === p.to ? shortDate(p.from) : `${shortDate(p.from)} – ${shortDate(p.to)}`}`;
+}
+
+// Target bar names: "Today's" while the period runs on, the day itself for a past period.
+export function targetLabels(asOf: string, today: string) {
+  const live = asOf === today;
+  const day = live ? "Today's" : shortDate(asOf).slice(0, -5);
+  const week = live ? "This week's" : "That week's";
+  const month = live ? "This month's" : `${monthLabel(asOf)}`;
+  return {
+    daySales: live ? `${day} sales` : `Sales on ${day}`, weekSales: `${week} sales`, monthSales: `${month} sales`,
+    dayColl: live ? `${day} collection` : `Collection on ${day}`, weekColl: `${week} collection`, monthColl: `${month} collection`,
+  };
+}
