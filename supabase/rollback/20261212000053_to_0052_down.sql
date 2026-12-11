@@ -1,5 +1,7 @@
 -- Rollback of 0053 (document dates): back to 0052.
 -- Puts save_quotation (as in 0051) and confirm_order (as in 0049) back exactly.
+-- On staging this gives the repository's 3-argument confirm_order, not the
+-- leftover 5-argument one of the unreleased 0042 branch.
 drop function public.save_quotation(uuid, uuid, integer, text, jsonb, uuid, uuid, boolean, date);
 drop function public.confirm_order(uuid, boolean, boolean, date);
 

@@ -16,7 +16,11 @@
 -- Rollback: supabase/rollback/20261212000053_to_0052_down.sql
 -- =============================================================================
 drop function public.save_quotation(uuid, uuid, integer, text, jsonb, uuid, uuid, boolean);
-drop function public.confirm_order(uuid, boolean, boolean);
+-- The repository (and production) have confirm_order(uuid, boolean, boolean) from
+-- 0049. Staging still carries the 5-argument one of the unreleased 0042 branch
+-- (invoice date + reason); whichever is there goes, so exactly one is left.
+drop function if exists public.confirm_order(uuid, boolean, boolean);
+drop function if exists public.confirm_order(uuid, boolean, boolean, date, text);
 
 CREATE OR REPLACE FUNCTION public.save_quotation(p_order_id uuid, p_retailer_id uuid, p_credit_days integer, p_notes text, p_lines jsonb, p_client_uuid uuid DEFAULT NULL::uuid, p_salesman uuid DEFAULT NULL::uuid, p_no_salesman boolean DEFAULT false, p_order_date date DEFAULT NULL::date)
  RETURNS uuid
