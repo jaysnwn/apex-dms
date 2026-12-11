@@ -1,7 +1,7 @@
 -- =============================================================================
--- ROLLBACK of 0050 back to 0049. Run as ONE transaction.
+-- ROLLBACK of 0051 back to 0050. Run as ONE transaction.
 -- Orders and payments keep the salesman they were given (valid data under
--- 0049); only choosing and moving the salesman goes away. Office entries then
+-- 0050); only choosing and moving the salesman goes away. Office entries then
 -- again take the shop's own salesman (orders) and the office person (payments).
 -- =============================================================================
 drop function public.office_entries(date, date);

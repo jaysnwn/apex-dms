@@ -1,4 +1,4 @@
--- Whose target an order or payment counts in (0050)
+-- Whose target an order or payment counts in (0051)
 --
 -- A salesman sometimes takes an order or money at a shop and leaves the office
 -- to enter it (he was late, or his app had a problem). Entered by the office,
@@ -97,7 +97,7 @@ begin
   if p_credit_days is null or p_credit_days < 0 or p_credit_days > 365 then
     raise exception 'Credit period must be 0–365 days' using errcode = 'P0001';
   end if;
-  -- 0050: whose target the order counts in
+  -- 0051: whose target the order counts in
   if v_pick then
     if v_role not in ('super_admin', 'manager') then
       raise exception 'Only a Manager or Super Admin can choose the salesman' using errcode = '42501';
@@ -204,7 +204,7 @@ begin
           or (public.has_role('salesman') and public.can_see_retailer(p_retailer_id))) then
     raise exception 'Not allowed to record payments for this retailer' using errcode = '42501';
   end if;
-  -- 0050: whose collection target the money counts in. A salesman's own
+  -- 0051: whose collection target the money counts in. A salesman's own
   -- collection is his; the office's goes to the shop's salesman unless a
   -- Manager or Super Admin picks another salesman or Office.
   if v_pick then
@@ -411,13 +411,13 @@ begin
   if exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosecdef
                and pg_get_userbyid(p.proowner) <> 'app_definer'
                and p.proname not in (select * from public.platform_definer_allowlist())) then
-    raise exception '0050 check failed: owner-rights function outside the fence';
+    raise exception '0051 check failed: owner-rights function outside the fence';
   end if;
   if (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('save_quotation', 'record_payment')) <> 2 then
-    raise exception '0050 check failed: exactly one save_quotation and one record_payment';
+    raise exception '0051 check failed: exactly one save_quotation and one record_payment';
   end if;
   if exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace
               and proname in ('office_entries', 'shop_salesman', 'is_active_salesman') and prosecdef) then
-    raise exception '0050 check failed: read-only helpers must run with the caller''s permissions';
+    raise exception '0051 check failed: read-only helpers must run with the caller''s permissions';
   end if;
 end $$;
