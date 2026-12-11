@@ -1,8 +1,9 @@
 -- =============================================================================
 -- Choose the date of a quotation and an invoice when making it (0053)
 --
--- Asked by Jay 12 Dec 2026: Super Admin, Manager and Billing may give a
--- quotation or an invoice any date up to today when they make it.
+-- Asked by Jay 12 Dec 2026: everyone except salesmen (Super Admin, Manager,
+-- Billing) may give a quotation or an invoice any date up to today when they
+-- make it.
 --   * save_quotation gets p_order_date (new quotation, or edit of one).
 --   * confirm_order gets p_invoice_date. The number comes from the date's
 --     financial year and the due date follows the date. A salesman's invoice
@@ -77,10 +78,10 @@ begin
       raise exception 'Choose an active salesman' using errcode = 'P0001';
     end if;
   end if;
-  -- 0053: the office may date the quotation (any day up to today)
+  -- 0053: everyone but a salesman may date the quotation (any day up to today)
   if p_order_date is not null and p_order_date <> v_today then
-    if v_role not in ('super_admin', 'manager', 'billing') then
-      raise exception 'Only the office can choose the quotation date' using errcode = '42501';
+    if v_role = 'salesman' then
+      raise exception 'A salesman''s quotation is dated today' using errcode = '42501';
     end if;
     if p_order_date > v_today then
       raise exception 'The quotation date cannot be in the future' using errcode = 'P0001';
@@ -193,12 +194,12 @@ begin
     end if;
   end if;
 
-  -- 0053: the office may date the invoice (any day up to today); a salesman's
-  -- invoice is dated today. The number series and due date follow the date.
+  -- 0053: everyone but a salesman may date the invoice (any day up to today); a
+  -- salesman's invoice is dated today. The number series and due date follow the date.
   v_date := coalesce(p_invoice_date, v_today);
   if v_date <> v_today then
-    if not public.has_role('super_admin', 'manager', 'billing') then
-      raise exception 'Only the office can choose the invoice date' using errcode = '42501';
+    if public.has_role('salesman') then
+      raise exception 'A salesman''s invoice is dated today' using errcode = '42501';
     end if;
     if v_date > v_today then
       raise exception 'The invoice date cannot be in the future' using errcode = 'P0001';
