@@ -62,7 +62,7 @@ export function PeriodBar({ period, today }: { period: Period; today: string }) 
         {MODES.map((o) => {
           const on = mode === o.value;
           return (
-            <button key={o.value} type="button" aria-pressed={on} onClick={() => go(modeQuery(o.value, anchor, today))}
+            <button key={o.value} type="button" aria-pressed={on} onClick={() => go(modeQuery(o.value, o.value === "day" ? today : anchor, today))}
               className={cn("relative h-9 rounded-full px-4 text-[13px] font-medium transition-colors", on ? "text-text" : "text-text-2 hover:text-text")}>
               {on && <m.span layoutId="cc-mode" className="absolute inset-0 rounded-full bg-surface shadow-[var(--shadow-card)]" transition={spring.snappy} />}
               <span className="relative">{o.label}</span>
