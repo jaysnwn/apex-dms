@@ -9,8 +9,8 @@
 --      HSN (sold less returned), purchases and returns; a non-GST brand and
 --      opening balances are left out; shops with / without a GST number apart
 --   4. ca_document_ok: GST documents yes, others no
---   5. other roles: billing / warehouse / salesman can't use the CA functions;
---      Super Admin and Manager can
+--   5. other roles: warehouse / salesman can't use the CA functions; Super
+--      Admin and Manager can (Billing too since 0050: tests/db/u8_gst_send_test.sql)
 -- =============================================================================
 \set ON_ERROR_STOP 1
 select set_config('request.jwt.claim.sub', '', false);
@@ -186,7 +186,7 @@ end $$;
 do $$
 declare u text;
 begin
-  foreach u in array array['00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000005'] loop
+  foreach u in array array['00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000005'] loop
     perform set_config('request.jwt.claim.sub', u, true);
     begin
       perform public.ca_gst_period(current_date, current_date);

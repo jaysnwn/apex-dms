@@ -10,12 +10,12 @@ import { createClient } from "@/lib/supabase/server";
 
 export type RateRow = { rt: number; txval: number; camt: number; samt: number; iamt: number };
 export type GstInvoice = {
-  id: string; no: string; date: string; status: "issued" | "cancelled"; shop: string; city: string | null;
+  id: string; no: string; date: string; status: "issued" | "cancelled"; retailer_id: string; shop: string; city: string | null;
   gstin: string | null; pos: string; igst: boolean; taxable: number; cgst: number; sgst: number; igst_amt: number;
   round_off: number; total: number; cancel_reason: string | null; rates: RateRow[];
 };
 export type GstCreditNote = {
-  id: string; no: string; date: string; status: "issued" | "cancelled"; reason: string | null;
+  id: string; no: string; date: string; status: "issued" | "cancelled"; reason: string | null; retailer_id: string;
   invoice_no: string; invoice_date: string; invoice_total: number; shop: string; gstin: string | null;
   pos: string; igst: boolean; taxable: number; cgst: number; sgst: number; igst_amt: number; total: number; rates: RateRow[];
 };

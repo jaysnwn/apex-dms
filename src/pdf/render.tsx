@@ -3,7 +3,7 @@ import "server-only";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { createClient } from "@/lib/supabase/server";
 import { registerFonts, type Company } from "./base";
-import { InvoicePdf, type InvoicePdfData } from "./invoice";
+import { InvoiceBundlePdf, InvoicePdf, type InvoicePdfData } from "./invoice";
 import { DeliveryNotePdf, PickingPdf, PurchasePdf, ReceiptPdf, type PurchasePdfData } from "./documents";
 import { AccountStatementPdf } from "./account-statement";
 import { SCOPE_LABEL, readPeriod, statementFilename, type StatementScope } from "@/lib/account-statement";
@@ -12,6 +12,7 @@ import { getSession } from "@/lib/auth";
 import { todayIST } from "@/lib/gst";
 
 import type { PdfKind } from "./kinds";
+import type { Tables } from "@/lib/supabase/database.types";
 import { getCompanyLogoFile } from "@/lib/branding";
 import { brandTone } from "@/lib/brand-style";
 import { allRows } from "@/lib/all-rows";
@@ -56,40 +57,26 @@ const INV_LINE_COLS =
   "id, line_no, product_name, sku, hsn_code, unit_code, qty, unit_price, price_mode, discount_pct, taxable_value, gst_rate, cgst, sgst, igst, line_total";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
+type InvoiceRow = Tables<"invoices">;
+type CreditNoteRow = Tables<"credit_notes">;
 
-// Loads data with the caller's permissions (RLS), then renders. Returns null if not visible.
-// The CA portal passes its own client and business: the database has already
-// said (ca_document_ok) that this one document may be shown to the CA.
-export async function renderPdf(kind: PdfKind, id: string, params: URLSearchParams = new URLSearchParams(), opts?: { db: Db; tenantId: string }): Promise<RenderedPdf | null> {
-  registerFonts();
-  const supabase = opts?.db ?? (await createClient());
-  const co = await company(opts?.db, opts?.tenantId);
+// What an invoice PDF prints, loaded with the given client.
+async function invoiceData(supabase: Db, co: Company, inv: InvoiceRow): Promise<InvoicePdfData> {
+  const brandP = brandInfo(supabase, inv.brand_id);
+  const [{ data: lines }, { data: bal }, { data: ord }] = await Promise.all([
+    supabase.from("invoice_lines").select(INV_LINE_COLS).eq("invoice_id", inv.id).order("line_no"),
+    supabase.from("invoice_balances").select("balance").eq("invoice_id", inv.id).maybeSingle(),
+    inv.order_id ? supabase.from("orders").select("notes").eq("id", inv.order_id).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+  // Invoices carried over from Odoo keep their old number in the order note ("Odoo ref: INV/26-27/0045 (S00039)").
+  const previousRef = /^Odoo ref: (\S+)/.exec(ord?.notes ?? "")?.[1] ?? null;
+  return { company: co, invoice: inv, lines: lines ?? [], balance: bal?.balance, brand: await brandP, previousRef } as unknown as InvoicePdfData;
+}
 
-  if (kind === "invoice") {
-    const { data: inv } = await supabase.from("invoices").select("*").eq("id", id).maybeSingle();
-    if (!inv) return null;
-    const brandP = brandInfo(supabase, inv.brand_id);
-    const [{ data: lines }, { data: bal }, { data: ord }] = await Promise.all([
-      supabase.from("invoice_lines").select(INV_LINE_COLS).eq("invoice_id", id).order("line_no"),
-      supabase.from("invoice_balances").select("balance").eq("invoice_id", id).maybeSingle(),
-      inv.order_id ? supabase.from("orders").select("notes").eq("id", inv.order_id).maybeSingle() : Promise.resolve({ data: null }),
-    ]);
-    // Invoices carried over from Odoo keep their old number in the order note ("Odoo ref: INV/26-27/0045 (S00039)").
-    const previousRef = /^Odoo ref: (\S+)/.exec(ord?.notes ?? "")?.[1] ?? null;
-    const data = { company: co, invoice: inv, lines: lines ?? [], balance: bal?.balance, brand: await brandP, previousRef } as InvoicePdfData;
-    const buffer = await renderToBuffer(<InvoicePdf data={data} />);
-    const snap = inv.retailer_snapshot as { shop_name: string; mobile: string };
-    return {
-      buffer,
-      filename: `${safe(inv.invoice_no)}.pdf`,
-      phone: snap.mobile,
-      shareText: `Dear ${snap.shop_name}, your invoice ${inv.invoice_no} for ₹${Number(inv.grand_total).toLocaleString("en-IN")} is due on ${new Date(inv.due_date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}. — ${co.legal_name}`,
-    };
-  }
+// What a credit note PDF prints, and the invoice it is against.
+async function creditNoteData(supabase: Db, co: Company, cn: CreditNoteRow): Promise<{ data: InvoicePdfData; inv: InvoiceRow } | null> {
+  const id = cn.id;
 
-  if (kind === "credit-note") {
-    const { data: cn } = await supabase.from("credit_notes").select("*").eq("id", id).maybeSingle();
-    if (!cn) return null;
     const [{ data: inv }, { data: cls }] = await Promise.all([
       supabase.from("invoices").select("*").eq("id", cn.invoice_id).single(),
       supabase.from("credit_note_lines").select("invoice_line_id, qty, taxable_value, cgst, sgst, igst, line_total").eq("credit_note_id", id),
@@ -125,7 +112,82 @@ export async function renderPdf(kind: PdfKind, id: string, params: URLSearchPara
         cancel_reason: cn.reason,
       },
       lines,
-    } as InvoicePdfData;
+    } as unknown as InvoicePdfData;
+  return { data, inv };
+}
+
+// Loads data with the caller's permissions (RLS), then renders. Returns null if not visible.
+// The CA portal passes its own client and business: the database has already
+// said (ca_document_ok) that this one document may be shown to the CA.
+export async function renderPdf(kind: PdfKind, id: string, params: URLSearchParams = new URLSearchParams(), opts?: { db: Db; tenantId: string }): Promise<RenderedPdf | null> {
+  registerFonts();
+  const supabase = opts?.db ?? (await createClient());
+  const co = await company(opts?.db, opts?.tenantId);
+
+  if (kind === "invoice") {
+    const { data: inv } = await supabase.from("invoices").select("*").eq("id", id).maybeSingle();
+    if (!inv) return null;
+    const data = await invoiceData(supabase, co, inv);
+    const buffer = await renderToBuffer(<InvoicePdf data={data} />);
+    const snap = inv.retailer_snapshot as { shop_name: string; mobile: string };
+    return {
+      buffer,
+      filename: `${safe(inv.invoice_no)}.pdf`,
+      phone: snap.mobile,
+      shareText: `Dear ${snap.shop_name}, your invoice ${inv.invoice_no} for ₹${Number(inv.grand_total).toLocaleString("en-IN")} is due on ${new Date(inv.due_date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}. — ${co.legal_name}`,
+    };
+  }
+
+  // A shop's GST bills of one month in one file: its issued invoices of GST
+  // brands (CONQRETE), then its credit notes of the month. id = the shop,
+  // ?month=2026-11. Loaded with the caller's own access, like every PDF here.
+  if (kind === "gst-month") {
+    const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(params.get("month") ?? "");
+    if (!m) return null;
+    const from = `${m[1]}-${m[2]}-01`;
+    const to = new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).toISOString().slice(0, 10);
+    const [{ data: invs }, { data: cns }, { data: shop }] = await Promise.all([
+      supabase.from("invoices").select("*").eq("retailer_id", id).eq("status", "issued").eq("is_opening", false)
+        .gte("invoice_date", from).lte("invoice_date", to).order("invoice_date").order("invoice_no"),
+      supabase.from("credit_notes").select("*").eq("retailer_id", id).eq("status", "issued")
+        .gte("note_date", from).lte("note_date", to).order("note_date").order("credit_note_no"),
+      supabase.from("retailers").select("shop_name, mobile").eq("id", id).maybeSingle(),
+    ]);
+    const gstBrand = new Map<string, boolean>();
+    const isGst = async (brandId: string | null) => {
+      if (!brandId) return false;
+      if (!gstBrand.has(brandId)) gstBrand.set(brandId, (await brandInfo(supabase, brandId))?.gst ?? false);
+      return gstBrand.get(brandId)!;
+    };
+    const items: InvoicePdfData[] = [];
+    let total = 0;
+    for (const inv of invs ?? []) {
+      if (!(await isGst(inv.brand_id))) continue;
+      items.push(await invoiceData(supabase, co, inv));
+      total += Number(inv.grand_total);
+    }
+    const count = items.length;
+    for (const cn of cns ?? []) {
+      const got = await creditNoteData(supabase, co, cn);
+      if (got && !got.inv.is_opening && (await isGst(cn.brand_id ?? got.inv.brand_id))) items.push(got.data);
+    }
+    if (items.length === 0 || !shop) return null;
+    const monthName = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1)).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+    const buffer = await renderToBuffer(<InvoiceBundlePdf items={items} title={`GST invoices ${monthName} - ${shop.shop_name}`} />);
+    return {
+      buffer,
+      filename: `${safe(`GST invoices ${m[1]}-${m[2]} ${shop.shop_name}`)}.pdf`,
+      phone: shop.mobile ?? undefined,
+      shareText: `Dear ${shop.shop_name}, your GST invoices for ${monthName}: ${count} bill${count === 1 ? "" : "s"}, total ₹${total.toLocaleString("en-IN")}. — ${co.legal_name}`,
+    };
+  }
+
+  if (kind === "credit-note") {
+    const { data: cn } = await supabase.from("credit_notes").select("*").eq("id", id).maybeSingle();
+    if (!cn) return null;
+    const got = await creditNoteData(supabase, co, cn);
+    if (!got) return null;
+    const { data, inv } = got;
     const buffer = await renderToBuffer(<InvoicePdf data={data} />);
     const snap = inv.retailer_snapshot as { shop_name: string; mobile: string };
     return { buffer, filename: `${safe(cn.credit_note_no)}.pdf`, phone: snap.mobile, shareText: `Credit note ${cn.credit_note_no} for ₹${Number(cn.grand_total).toLocaleString("en-IN")} against invoice ${inv.invoice_no}. — ${co.legal_name}` };
