@@ -10,8 +10,8 @@ import { ColumnChart } from "@/components/charts";
 import { SuccessCheck } from "@/components/anim/success-check";
 import { inr } from "@/lib/format";
 import { spring } from "@/lib/motion";
-import { PRESETS, bucketKey, bucketLabel, defaultGrain, shortDate, type Grain, type Period } from "@/lib/periods";
-import type { Point } from "./data";
+import { PRESETS, bucketKey, bucketLabel, defaultGrain, shortDate, weekLabel, type Grain, type Period } from "@/lib/periods";
+import type { Point } from "./data-shapes";
 
 // ---------------------------------------------------------------------------
 // The filter at the top drives every section. While a new period loads, the
@@ -135,15 +135,16 @@ export function Segmented<T extends string>({ value, options, onChange, id, labe
 export function TrendPanel({ series, metric, title, color, days }: { series: Point[]; metric: "sales" | "collections"; title: string; color: string; days: number }) {
   const [grain, setGrain] = useState<Grain>(defaultGrain(days));
   const data = useMemo(() => {
-    const map = new Map<string, { v: number; n: number }>();
+    // first and last day of each bucket inside the period, so a week reads "1–6 Dec"
+    const map = new Map<string, { v: number; n: number; first: string; last: string }>();
     for (const p of series) {
       const k = bucketKey(p.d, grain);
-      const cur = map.get(k) ?? { v: 0, n: 0 };
-      map.set(k, { v: cur.v + (metric === "sales" ? p.s : p.c), n: cur.n + (metric === "sales" ? p.n : p.p) });
+      const cur = map.get(k) ?? { v: 0, n: 0, first: p.d, last: p.d };
+      map.set(k, { v: cur.v + (metric === "sales" ? p.s : p.c), n: cur.n + (metric === "sales" ? p.n : p.p), first: cur.first, last: p.d });
     }
     const noun = metric === "sales" ? "invoice" : "payment";
     return [...map.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => ({
-      label: bucketLabel(k, grain), value: x.v, sub: `${x.n} ${noun}${x.n === 1 ? "" : "s"}`,
+      label: grain === "week" ? weekLabel(x.first, x.last) : bucketLabel(k, grain), value: x.v, sub: `${x.n} ${noun}${x.n === 1 ? "" : "s"}`,
     }));
   }, [series, grain, metric]);
   return (

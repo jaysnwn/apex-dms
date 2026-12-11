@@ -118,6 +118,13 @@ export function bucketLabel(k: string, g: Grain): string {
   if (g === "month") return `${MONTHS[m - 1]} ${String(y).slice(2)}`;
   return `${d} ${MONTHS[m - 1]}`;
 }
+// "1–6 Dec", or "29 Dec – 3 Jan" across a month end.
+export function weekLabel(first: string, last: string): string {
+  const [, fm, fd] = parts(first);
+  const [, lm, ld] = parts(last);
+  if (first === last) return `${fd} ${MONTHS[fm - 1]}`;
+  return fm === lm ? `${fd}–${ld} ${MONTHS[lm - 1]}` : `${fd} ${MONTHS[fm - 1]} – ${ld} ${MONTHS[lm - 1]}`;
+}
 export function defaultGrain(days: number): Grain {
   return days <= 45 ? "day" : days <= 190 ? "week" : "month";
 }
