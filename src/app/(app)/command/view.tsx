@@ -85,8 +85,8 @@ export function CommandView({ data, period, today, progress, office, held, sales
           </dl>
           <div className="mt-auto">
             {office.length > 0 ? (
-              <div className="flex items-center justify-between gap-3 rounded-[var(--radius-control)] bg-amber-50 px-4 py-2.5">
-                <span className="text-[13px] font-medium text-amber-900">Office entries to assign · {office.length}</span>
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[var(--radius-control)] bg-amber-50 px-4 py-2.5">
+                <span className="tabular whitespace-nowrap text-[13px] font-medium text-amber-900">Office entries to assign · {office.length}</span>
                 <OfficeEntriesButton entries={office} salesmen={salesmen} variant="button" />
               </div>
             ) : (
@@ -193,9 +193,9 @@ function SplitCard({ title, count, parts, foot }: { title: string; count: string
           </div>
         ))}
       </dl>
-      <div className="mt-auto flex items-center justify-between gap-3 rounded-[var(--radius-control)] bg-sunken px-4 py-2.5 text-[13px]">
-        <span className="text-text-2">{foot[0]}</span>
-        <span className="tabular font-medium text-text">{foot[1]}</span>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 rounded-[var(--radius-control)] bg-sunken px-4 py-2.5 text-[13px]">
+        <span className="whitespace-nowrap text-text-2">{foot[0]}</span>
+        <span className="tabular whitespace-nowrap font-medium text-text">{foot[1]}</span>
       </div>
     </Card>
   );
