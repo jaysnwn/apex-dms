@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const KINDS: PdfKind[] = ["invoice", "credit-note", "receipt", "statement", "town-statement", "route-statement", "territory-statement", "picking", "purchase-order", "quotation", "delivery-note"];
+const KINDS: PdfKind[] = ["invoice", "credit-note", "receipt", "statement", "town-statement", "route-statement", "territory-statement", "picking", "purchase-order", "quotation", "delivery-note", "gst-month"];
 
 // A territory statement of a few hundred shops takes a few seconds to draw.
 export const maxDuration = 60;

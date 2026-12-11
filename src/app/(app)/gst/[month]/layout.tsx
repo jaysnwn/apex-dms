@@ -5,17 +5,17 @@ import { Alert } from "@/components/ui";
 import { requireRole } from "@/lib/auth";
 import { Tabs } from "@/components/tabs";
 import { build, loadGstMonth, monthLabel, parseMonth } from "@/lib/gst-returns";
-import { GST_TABS } from "../tabs";
+import { GST_ROLES, canDownloadReturns, gstTabsFor } from "../tabs";
 import { MonthForm } from "../month-form";
 
 export const metadata: Metadata = { title: "GST filing" };
 
 const fileLink = "inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-surface px-4 text-sm font-medium hover:bg-slate-50";
 
-// GST filing for the CA: one month of CONQRETE's GST documents (BLUEI is non-GST),
-// the month box, the two downloads and the tabs. Each tab is one list.
+// GST filing: one month of CONQRETE's GST documents (BLUEI is non-GST), the
+// month box, the two downloads (CA and office) and the tabs this role has.
 export default async function GstMonthLayout({ children, params }: { children: React.ReactNode; params: Promise<{ month: string }> }) {
-  await requireRole("ca", "super_admin", "manager");
+  const { profile } = await requireRole(...GST_ROLES);
   const { month: raw } = await params;
   const period = parseMonth(raw);
   if (!period) notFound();
@@ -28,6 +28,8 @@ export default async function GstMonthLayout({ children, params }: { children: R
     "credit-notes": data.credit_notes.length,
     cancelled: b.cancelled.length,
     purchases: data.purchases.length + data.purchase_returns.length,
+    send: new Set([...b.b2b, ...b.b2c, ...b.b2cl].map((i) => i.retailer_id)
+      .concat(data.credit_notes.filter((c) => c.status === "issued").map((c) => c.retailer_id))).size,
   };
 
   return (
@@ -39,12 +41,14 @@ export default async function GstMonthLayout({ children, params }: { children: R
             {monthLabel(period.month)} · CONQRETE · GSTIN <span className="font-mono">{data.company?.gstin ?? "not set"}</span>
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <a href={`/api/gst/${period.month}/xlsx`} download className={fileLink}><FileDown className="size-4" aria-hidden /> Excel</a>
-          <a href={`/api/gst/${period.month}/json`} download className={fileLink}><FileDown className="size-4" aria-hidden /> GSTR-1 file</a>
-        </div>
+        {canDownloadReturns(profile.role) && (
+          <div className="flex flex-wrap gap-2">
+            <a href={`/api/gst/${period.month}/xlsx`} download className={fileLink}><FileDown className="size-4" aria-hidden /> Excel</a>
+            <a href={`/api/gst/${period.month}/json`} download className={fileLink}><FileDown className="size-4" aria-hidden /> GSTR-1 file</a>
+          </div>
+        )}
       </div>
-      <Tabs items={GST_TABS.map((t) => ({ href: `/gst/${period.month}/${t.key}`, label: t.label, count: counts[t.key] }))} />
+      <Tabs items={gstTabsFor(profile.role).map((t) => ({ href: `/gst/${period.month}/${t.key}`, label: t.label, count: counts[t.key] }))} />
       <MonthForm month={period.month} />
       {b.warnings.length > 0 && (
         <div className="mb-4">

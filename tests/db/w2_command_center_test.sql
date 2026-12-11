@@ -1,5 +1,5 @@
 -- =============================================================================
--- Sales & Collections Command Center (0051)
+-- Sales & Collections Command Center (0052)
 --   1. only a Manager / Super Admin may open it
 --   2. every total equals the same total worked out straight from the tables
 --   3. categories: GST + non-GST = total; GST shops are inside GST;

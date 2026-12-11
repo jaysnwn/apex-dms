@@ -11,7 +11,7 @@ import { CommandView } from "./view";
 export const metadata: Metadata = { title: "Command Center" };
 
 // Sales & Collections Command Center: one period (the filter at the top) drives
-// every figure. All totals are added up in the database (command_center, 0051).
+// every figure. All totals are added up in the database (command_center, 0052).
 export default async function CommandCenterPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requireRole("super_admin", "manager");
   const sp = await searchParams;

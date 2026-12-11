@@ -1,6 +1,6 @@
 import { inr } from "@/lib/format";
 
-// What command_center() (migration 0051) returns.
+// What command_center() (migration 0052) returns.
 export type Point = { d: string; s: number; n: number; c: number; p: number };
 export type SalesmanRow = {
   id: string | null; name: string; active: boolean;

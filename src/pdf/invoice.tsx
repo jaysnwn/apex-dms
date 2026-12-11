@@ -49,7 +49,26 @@ export type InvoicePdfData = {
   quotation?: { validUntil: string; salesman?: string | null }; // set for a quotation (estimate, not an invoice)
 };
 
+// One invoice (or credit note / quotation) as a PDF file.
 export function InvoicePdf({ data }: { data: InvoicePdfData }) {
+  return (
+    <Document title={`${data.invoice.invoice_no}`} author={data.company.legal_name}>
+      <InvoicePage data={data} />
+    </Document>
+  );
+}
+
+// Several invoices and credit notes in one file (a shop's GST bills of a month).
+export function InvoiceBundlePdf({ items, title }: { items: InvoicePdfData[]; title: string }) {
+  return (
+    <Document title={title} author={items[0]?.company.legal_name}>
+      {items.map((d, i) => <InvoicePage key={i} data={d} />)}
+    </Document>
+  );
+}
+
+// The pages of one document.
+function InvoicePage({ data }: { data: InvoicePdfData }) {
   const { company, invoice: inv, lines } = data;
   const q = data.quotation;
   const r = inv.retailer_snapshot;
@@ -98,7 +117,6 @@ export function InvoicePdf({ data }: { data: InvoicePdfData }) {
   ];
 
   return (
-    <Document title={`${inv.invoice_no}`} author={company.legal_name}>
       <Page size="A4" style={s.page}>
         <CompanyHeader company={company} showGstin={gstDoc} title={q ? "QUOTATION" : data.title ?? (gstDoc ? "TAX INVOICE" : "INVOICE")} subtitle={q ? (gstDoc ? "Estimate — not a tax invoice" : "Estimate — not an invoice") : "Original for recipient"} />
 
@@ -243,7 +261,6 @@ export function InvoicePdf({ data }: { data: InvoicePdfData }) {
         </View>
         <Footer note={q ? `${inv.invoice_no} · Quotation — not a tax invoice.` : `${inv.invoice_no} · This is a computer generated invoice.`} />
       </Page>
-    </Document>
   );
 }
 

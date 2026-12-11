@@ -1,5 +1,5 @@
 -- =============================================================================
--- Whose target an order or payment counts in (0050)
+-- Whose target an order or payment counts in (0051)
 --
 --   1. office entries go to the shop's salesman (own, else the route's);
 --      a personal customer's go to nobody

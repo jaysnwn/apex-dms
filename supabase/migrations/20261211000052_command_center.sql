@@ -1,4 +1,4 @@
--- Sales & Collections Command Center (0051)
+-- Sales & Collections Command Center (0052)
 --
 -- One read-only function that adds up a period on the server, so the page
 -- never pulls thousands of rows to total them. Office management only
@@ -21,7 +21,7 @@
 --   categories   the GST-shop part of GST bills). Money not applied to any
 --                bill (advance, or given back) is shown apart.
 --   Salesman     sales: the order's salesman; collections: who the payment
---                counts for (0050). Anything else is "Office".
+--                counts for (0051). Anything else is "Office".
 --   Previous     the same number of days just before the period.
 
 create or replace function public.command_center(p_from date, p_to date, p_salesman uuid default null)
@@ -197,6 +197,6 @@ grant execute on function public.command_center(date, date, uuid) to authenticat
 do $$
 begin
   if exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'command_center' and prosecdef) then
-    raise exception '0051 check failed: command_center must run with the caller''s permissions';
+    raise exception '0052 check failed: command_center must run with the caller''s permissions';
   end if;
 end $$;
