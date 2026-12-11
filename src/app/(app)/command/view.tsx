@@ -72,7 +72,7 @@ export function CommandView({ data, period, today, progress }: { data: CommandDa
       <section aria-labelledby="cc-strend" className="space-y-3">
         <h2 id="cc-strend" className="sr-only">Sales trend</h2>
         <div className="grid gap-3 lg:grid-cols-[1fr_340px]">
-        <TrendPanel series={data.series} metric="sales" title="Sales trend" color="var(--blue-600)" days={data.days} />
+        <TrendPanel key={key} series={data.series} metric="sales" title="Sales trend" color="var(--blue-600)" days={data.days} />
         <Card className="grid grid-cols-2 content-start gap-1 p-1.5">
           <Mini label="Compared with before" value={salesChange === null ? "—" : `${salesChange > 0 ? "+" : ""}${salesChange}%`} hint={`${inr(s.prev.total, { decimals: false })} ${prev}`} up={salesChange} />
           <Mini label="Best day" value={best ? inr(best.s, { decimals: false }) : "—"} hint={best ? `${shortDate(best.d)} · ${best.n} invoices` : "no sales yet"} />
@@ -102,7 +102,7 @@ export function CommandView({ data, period, today, progress }: { data: CommandDa
         )}
 
         <div className="grid gap-3 lg:grid-cols-[1fr_340px]">
-          <TrendPanel series={data.series} metric="collections" title="Collection trend" color="var(--amber-600)" days={data.days} />
+          <TrendPanel key={key} series={data.series} metric="collections" title="Collection trend" color="var(--amber-600)" days={data.days} />
           <Card className="p-5">
             <h3 className="mb-1 font-semibold">What the money paid</h3>
             <p className="mb-4 text-xs text-text-2">By the bills each payment was applied to. A payment over several bills is split by the amount applied to each.</p>

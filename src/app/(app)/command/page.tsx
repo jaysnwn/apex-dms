@@ -33,7 +33,7 @@ export default async function CommandCenterPage({ searchParams }: { searchParams
         actions={data ? <span className="self-end text-xs text-text-2">Updated {time(data.generated_at)}</span> : undefined}
       />
       <div className="mb-6">
-        <PeriodFilter period={period} today={today} fyYears={fyYears} />
+        <PeriodFilter key={`${period.from}-${period.to}`} period={period} today={today} fyYears={fyYears} />
       </div>
       {error || !data ? (
         <Alert>{error ?? "Could not load the figures."}</Alert>

@@ -40,7 +40,7 @@ export default async function SalesmanPerformancePage({ params, searchParams }: 
         title={person.full_name as string}
         description={`${periodHeading(period)}${person.is_active ? "" : " · no longer active"}`}
       />
-      <div className="mb-6"><PeriodFilter period={period} today={today} fyYears={[fy, fy - 1, fy - 2, fy - 3]} /></div>
+      <div className="mb-6"><PeriodFilter key={`${period.from}-${period.to}`} period={period} today={today} fyYears={[fy, fy - 1, fy - 2, fy - 3]} /></div>
       {error || !data ? <Alert>{error ?? "Could not load the figures."}</Alert> : (
         <Figures>
           <div className="space-y-8">
@@ -84,8 +84,8 @@ export default async function SalesmanPerformancePage({ params, searchParams }: 
             )}
 
             <section aria-label="Trends" className="grid gap-3 lg:grid-cols-2">
-              <TrendPanel series={data.series} metric="sales" title="His sales" color="var(--blue-600)" days={data.days} />
-              <TrendPanel series={data.series} metric="collections" title="His collections" color="var(--amber-600)" days={data.days} />
+              <TrendPanel key={`${period.from}-${period.to}`} series={data.series} metric="sales" title="His sales" color="var(--blue-600)" days={data.days} />
+              <TrendPanel key={`${period.from}-${period.to}`} series={data.series} metric="collections" title="His collections" color="var(--amber-600)" days={data.days} />
             </section>
 
             <section aria-labelledby="sp-txn" className="space-y-3">

@@ -1,16 +1,20 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePrefs } from "../prefs-provider";
 
 // A number that counts up once per session (anime.js, loaded only when needed).
 // The server renders the final text, so nothing shifts and screen readers get the real value.
+// React always owns the real number; the count runs in a separate span that is shown
+// only while it runs. (Writing the count into React's own text node made the tile keep
+// its old figure when the value changed without a page load, e.g. a new period.)
 export function CountUp({ value, format, id, className }: { value: number; format: "inr" | "inrCompact" | "int"; id: string; className?: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
+  const runRef = useRef<HTMLSpanElement>(null);
+  const [running, setRunning] = useState(false);
   const { reduced } = usePrefs();
 
   useEffect(() => {
-    const el = ref.current;
+    const el = runRef.current;
     if (!el || reduced || !Number.isFinite(value) || value === 0) return;
     const key = `dms_counted_${id}`;
     try {
@@ -19,7 +23,6 @@ export function CountUp({ value, format, id, className }: { value: number; forma
     } catch {
       return;
     }
-    const finalText = el.textContent;
     let cancelled = false;
     let anim: { revert: () => void } | null = null;
     (async () => {
@@ -28,6 +31,8 @@ export function CountUp({ value, format, id, className }: { value: number; forma
       const show = (n: number) =>
         format === "inrCompact" ? fmt.inrCompact(n) : format === "inr" ? fmt.inr(n, { decimals: false }) : Math.round(n).toLocaleString("en-IN");
       const o = { n: 0 };
+      el.textContent = show(0);
+      setRunning(true);
       anim = animate(o, {
         n: value,
         duration: 900,
@@ -36,14 +41,14 @@ export function CountUp({ value, format, id, className }: { value: number; forma
           el.textContent = show(o.n);
         },
         onComplete: () => {
-          el.textContent = finalText;
+          if (!cancelled) setRunning(false);
         },
       });
     })();
     return () => {
       cancelled = true;
       anim?.revert();
-      if (el) el.textContent = finalText;
+      setRunning(false);
     };
   }, [value, format, id, reduced]);
 
@@ -54,8 +59,10 @@ export function CountUp({ value, format, id, className }: { value: number; forma
         ? "₹" + Math.round(value).toLocaleString("en-IN")
         : Math.round(value).toLocaleString("en-IN");
   return (
-    <span ref={ref} className={className}>
-      {text}
+    <span className={className}>
+      {/* the count: React never renders children here, so writing its text is safe */}
+      <span ref={runRef} aria-hidden hidden={!running} />
+      <span hidden={running}>{text}</span>
     </span>
   );
 }
