@@ -1,16 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { createContext, useContext, useMemo, useState, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import * as m from "motion/react-m";
-import { ChevronRight, Medal, Trophy } from "lucide-react";
-import { Button, Card, Input, Select, cn } from "@/components/ui";
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { Button, Card, Input, cn } from "@/components/ui";
+import { Dialog } from "@/components/dialog";
 import { ColumnChart } from "@/components/charts";
 import { SuccessCheck } from "@/components/anim/success-check";
 import { inr } from "@/lib/format";
 import { spring } from "@/lib/motion";
-import { PRESETS, bucketKey, bucketLabel, defaultGrain, shortDate, weekLabel, type Grain, type Period } from "@/lib/periods";
+import { bucketKey, bucketLabel, defaultGrain, modeQuery, navLabel, periodMode, shortDate, stepQuery, weekLabel, type Grain, type Mode, type Period } from "@/lib/periods";
 import type { Point } from "./data-shapes";
 
 // ---------------------------------------------------------------------------
@@ -36,77 +36,70 @@ export function Figures({ children, className }: { children: ReactNode; classNam
   );
 }
 
-type CustomMode = "range" | "day" | "month" | "year";
+const MODES: { value: Mode; label: string; unit: string }[] = [
+  { value: "day", label: "Today", unit: "day" },
+  { value: "week", label: "Week", unit: "week" },
+  { value: "month", label: "Month", unit: "month" },
+  { value: "year", label: "Year", unit: "year" },
+];
 
-export function PeriodFilter({ period, today, fyYears }: { period: Period; today: string; fyYears: number[] }) {
+// Today / Week / Month / Year, arrows to step back and forward, and a calendar
+// for any other dates. Every figure on the page follows it.
+export function PeriodBar({ period, today }: { period: Period; today: string }) {
   const { go, pending } = useContext(Pending);
-  const custom = !PRESETS.some((p) => p.key === period.preset);
-  const [open, setOpen] = useState(custom);
-  const [mode, setMode] = useState<CustomMode>(period.preset === "day" ? "day" : period.preset === "month" ? "month" : period.preset === "year" ? "year" : "range");
+  const mode = periodMode(period);
+  const anchor = period.to < today ? period.to : today;
+  const prev = stepQuery(period, -1, today);
+  const next = stepQuery(period, 1, today);
+  const unit = MODES.find((x) => x.value === mode)?.unit ?? "period";
+  const [open, setOpen] = useState(false);
   const [from, setFrom] = useState(period.from);
   const [to, setTo] = useState(period.to);
-  const [day, setDay] = useState(period.preset === "day" ? period.from : today);
-  const [month, setMonth] = useState(period.from.slice(0, 7));
-  const [year, setYear] = useState(period.preset === "year" ? period.from.slice(0, 4) : String(fyYears[0]));
-
-  function apply() {
-    if (mode === "range") return from && to && from <= to && go(`from=${from}&to=${to}`);
-    if (mode === "day") return day && go(`day=${day}`);
-    if (mode === "month") return month && go(`month=${month}`);
-    return go(`year=${year}`);
-  }
 
   return (
-    <div className="space-y-3">
-      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="group" aria-label="Period">
-        {PRESETS.map((p) => {
-          const on = period.preset === p.key;
+    <div className="flex flex-wrap items-center gap-2">
+      <div role="group" aria-label="Period" className="inline-grid auto-cols-fr grid-flow-col rounded-full bg-sunken p-1">
+        {MODES.map((o) => {
+          const on = mode === o.value;
           return (
-            <button key={p.key} type="button" aria-pressed={on} onClick={() => { setOpen(false); go(`p=${p.key}`); }}
-              className={cn("relative inline-flex h-8 shrink-0 items-center rounded-full border px-3 text-[13px] font-medium whitespace-nowrap transition-colors",
-                on ? "border-transparent text-primary-text" : "border-line bg-surface text-text-2 hover:border-field/60 hover:text-text")}>
-              {on && <m.span layoutId="cc-period" className="absolute inset-0 -z-0 rounded-full bg-primary-soft" transition={spring.snappy} />}
-              <span className="relative">{p.label}</span>
+            <button key={o.value} type="button" aria-pressed={on} onClick={() => go(modeQuery(o.value, anchor, today))}
+              className={cn("relative h-9 rounded-full px-4 text-[13px] font-medium transition-colors", on ? "text-text" : "text-text-2 hover:text-text")}>
+              {on && <m.span layoutId="cc-mode" className="absolute inset-0 rounded-full bg-surface shadow-[var(--shadow-card)]" transition={spring.snappy} />}
+              <span className="relative">{o.label}</span>
             </button>
           );
         })}
-        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-          className={cn("relative inline-flex h-8 shrink-0 items-center rounded-full border px-3 text-[13px] font-medium whitespace-nowrap transition-colors",
-            custom ? "border-transparent bg-primary-soft text-primary-text" : "border-line bg-surface text-text-2 hover:border-field/60 hover:text-text")}>
-          {custom ? period.label : "Choose dates…"}
-        </button>
       </div>
+      <div className="inline-flex h-11 items-center rounded-full border border-line bg-surface px-1 shadow-[var(--shadow-card)]">
+        {mode && (
+          <button type="button" aria-label={`Previous ${unit}`} disabled={!prev || pending} onClick={() => prev && go(prev)}
+            className="grid size-9 place-items-center rounded-full text-text-2 transition-[transform,background-color] hover:bg-sunken hover:text-text active:scale-95 disabled:pointer-events-none disabled:text-text-3">
+            <ChevronLeft className="size-[18px]" aria-hidden />
+          </button>
+        )}
+        <span className={cn("tabular min-w-32 text-center text-sm font-semibold whitespace-nowrap text-text", !mode && "px-3")}>{navLabel(period)}</span>
+        {mode && (
+          <button type="button" aria-label={`Next ${unit}`} disabled={!next || pending} onClick={() => next && go(next)}
+            className="grid size-9 place-items-center rounded-full text-text-2 transition-[transform,background-color] hover:bg-sunken hover:text-text active:scale-95 disabled:pointer-events-none disabled:text-text-3">
+            <ChevronRight className="size-[18px]" aria-hidden />
+          </button>
+        )}
+      </div>
+      <button type="button" aria-label="Choose dates" onClick={() => setOpen(true)}
+        className={cn("grid size-11 place-items-center rounded-full border shadow-[var(--shadow-card)] transition-[transform,background-color] active:scale-95",
+          mode ? "border-line bg-surface text-text hover:bg-sunken" : "border-transparent bg-primary-soft text-primary-text")}>
+        <CalendarDays className="size-5" aria-hidden />
+      </button>
       {open && (
-        <m.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16 }}>
-          <Card className="flex flex-wrap items-end gap-2 p-3">
-            <div className="w-44">
-              <label htmlFor="cc-mode" className="mb-1 block text-xs text-text-2">Show</label>
-              <Select id="cc-mode" value={mode} onChange={(e) => setMode(e.target.value as CustomMode)}>
-                <option value="range">From – to</option>
-                <option value="day">One day</option>
-                <option value="month">One month</option>
-                <option value="year">One financial year</option>
-              </Select>
-            </div>
-            {mode === "range" && (
-              <>
-                <div><label htmlFor="cc-from" className="mb-1 block text-xs text-text-2">From</label><Input id="cc-from" type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></div>
-                <div><label htmlFor="cc-to" className="mb-1 block text-xs text-text-2">To</label><Input id="cc-to" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></div>
-              </>
-            )}
-            {mode === "day" && <div><label htmlFor="cc-day" className="mb-1 block text-xs text-text-2">Day</label><Input id="cc-day" type="date" value={day} onChange={(e) => setDay(e.target.value)} /></div>}
-            {mode === "month" && <div><label htmlFor="cc-month" className="mb-1 block text-xs text-text-2">Month</label><Input id="cc-month" type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></div>}
-            {mode === "year" && (
-              <div className="w-44">
-                <label htmlFor="cc-year" className="mb-1 block text-xs text-text-2">Financial year</label>
-                <Select id="cc-year" value={year} onChange={(e) => setYear(e.target.value)}>
-                  {fyYears.map((y) => <option key={y} value={y}>FY {y}-{String((y + 1) % 100).padStart(2, "0")}</option>)}
-                </Select>
-              </div>
-            )}
-            <Button onClick={apply} disabled={pending || (mode === "range" && (!from || !to || from > to))}>{pending ? "Loading…" : "Show"}</Button>
-          </Card>
-        </m.div>
+        <Dialog title="Choose dates" onClose={() => setOpen(false)}>
+          <div className="grid grid-cols-2 gap-3">
+            <div><label htmlFor="cc-from" className="mb-1 block text-xs text-text-2">From</label><Input id="cc-from" type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></div>
+            <div><label htmlFor="cc-to" className="mb-1 block text-xs text-text-2">To</label><Input id="cc-to" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></div>
+          </div>
+          <div className="mt-4 flex justify-end">
+            <Button disabled={!from || !to || from > to} onClick={() => { setOpen(false); go(`from=${from}&to=${to}`); }}>Show</Button>
+          </div>
+        </Dialog>
       )}
     </div>
   );
@@ -157,97 +150,6 @@ export function TrendPanel({ series, metric, title, color, days }: { series: Poi
       <m.div key={grain} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
         <ColumnChart data={data} label={title} color={color} />
       </m.div>
-    </Card>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Leaderboards. Rows move to their new place when the order changes.
-// ---------------------------------------------------------------------------
-export type BoardRow = {
-  id: string | null; name: string; sales: number; collections: number; invoices: number; customers: number;
-  avgInvoice: number; avgDaily: number; targetPct: number | null; collTargetPct: number | null;
-};
-type SortKey = "sales" | "collections" | "invoices" | "target";
-
-const PLACES = ["1st", "2nd", "3rd"];
-function Place({ i, none }: { i: number; none?: boolean }) {
-  if (none) return <span className="w-8 text-center text-sm text-text-3" aria-label="No place yet">–</span>;
-  if (i > 2) return <span className="tabular w-8 text-center text-sm text-text-2">{i + 1}</span>;
-  const Icon = i === 0 ? Trophy : Medal;
-  return (
-    <span className={cn("inline-flex w-8 flex-col items-center text-[10px] font-semibold", i === 0 ? "text-amber-700" : "text-text-2")} title={`${PLACES[i]} place`}>
-      <Icon className="size-4" aria-hidden />{PLACES[i]}
-    </span>
-  );
-}
-function Initials({ name }: { name: string }) {
-  const t = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
-  return <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-[13px] font-semibold text-primary-text" aria-hidden>{t || "?"}</span>;
-}
-
-export function Leaderboards({ rows, office, query }: { rows: BoardRow[]; office: BoardRow | null; query: string }) {
-  const [board, setBoard] = useState<"sales" | "collections">("sales");
-  const [sort, setSort] = useState<SortKey>("sales");
-  const key: SortKey = sort === "sales" || sort === "collections" ? board : sort;
-  const val = (r: BoardRow) => (key === "sales" ? r.sales : key === "collections" ? r.collections : key === "invoices" ? r.invoices : (board === "sales" ? r.targetPct : r.collTargetPct) ?? -1);
-  const sorted = [...rows].sort((a, b) => val(b) - val(a) || a.name.localeCompare(b.name));
-  const main = (r: BoardRow) => (board === "sales" ? r.sales : r.collections);
-  const max = Math.max(...rows.map(main), 1);
-  return (
-    <Card className="p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <Segmented id="cc-board" label="Leaderboard" value={board} onChange={(v) => { setBoard(v); if (sort === "sales" || sort === "collections") setSort(v); }}
-          options={[{ value: "sales", label: "Sales leaderboard" }, { value: "collections", label: "Collection leaderboard" }]} />
-        <div className="flex items-center gap-2">
-          <label htmlFor="cc-sort" className="text-xs text-text-2">Sort by</label>
-          <Select id="cc-sort" value={key === board ? board : sort} onChange={(e) => setSort(e.target.value as SortKey)} className="h-8 w-auto text-[13px]">
-            <option value={board}>{board === "sales" ? "Highest sales" : "Highest collections"}</option>
-            <option value="invoices">Most invoices</option>
-            <option value="target">Best target achievement</option>
-            {board === "sales" ? <option value="collections">Highest collections</option> : <option value="sales">Highest sales</option>}
-          </Select>
-        </div>
-      </div>
-      {rows.length === 0 ? <p className="py-6 text-center text-sm text-text-2">No salesmen yet.</p> : (
-        <ul className="space-y-1">
-          {sorted.map((r, i) => {
-            const tp = board === "sales" ? r.targetPct : r.collTargetPct;
-            return (
-              <m.li key={r.id ?? "office"} layout transition={spring.snappy}>
-                <Link href={`/command/salesman/${r.id}?${query}`} className="group flex items-center gap-3 rounded-[var(--radius-control)] px-2 py-2.5 transition-colors hover:bg-sunken">
-                  <Place i={i} none={main(r) <= 0} />
-                  <Initials name={r.name} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="truncate font-medium text-text">{r.name}</span>
-                      <span className="tabular shrink-0 font-semibold text-text">{inr(main(r), { decimals: false })}</span>
-                    </div>
-                    <div className="mt-1 h-1.5 rounded-full bg-sunken">
-                      <div className="grow-x h-1.5 rounded-full" style={{ width: `${(main(r) / max) * 100}%`, background: board === "sales" ? "var(--blue-600)" : "var(--amber-600)" }} />
-                    </div>
-                    <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-text-2">
-                      <span>{r.invoices} invoice{r.invoices === 1 ? "" : "s"}</span>
-                      <span>{r.customers} shop{r.customers === 1 ? "" : "s"} billed</span>
-                      <span>avg bill {inr(r.avgInvoice, { decimals: false })}</span>
-                      <span>{inr(r.avgDaily, { decimals: false })}/day</span>
-                      {board === "sales" ? <span>collected {inr(r.collections, { decimals: false })}</span> : <span>sold {inr(r.sales, { decimals: false })}</span>}
-                      {tp !== null && <span className={cn(tp >= 100 && "font-medium text-emerald-700")}>{tp}% of monthly target</span>}
-                    </div>
-                  </div>
-                  <ChevronRight className="size-4 shrink-0 text-text-3 transition-transform group-hover:translate-x-0.5" aria-hidden />
-                </Link>
-              </m.li>
-            );
-          })}
-        </ul>
-      )}
-      {office && (office.sales > 0 || office.collections > 0) && (
-        <p className="mt-3 border-t border-line pt-3 text-xs text-text-2">
-          Office (no salesman): sales {inr(office.sales, { decimals: false })} · collections {inr(office.collections, { decimals: false })}.{" "}
-          <Link href="/payments/office" className="text-primary-text hover:underline">Assign office entries</Link>
-        </p>
-      )}
     </Card>
   );
 }

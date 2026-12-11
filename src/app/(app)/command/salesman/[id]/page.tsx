@@ -8,7 +8,7 @@ import { periodFrom, periodHeading, shortDate, targetLabels } from "@/lib/period
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { KpiTile } from "@/components/kpi";
 import { Reveal } from "@/components/anim/reveal";
-import { CommandArea, Figures, PeriodFilter, TargetBar, TrendPanel } from "../../command-ui";
+import { CommandArea, Figures, PeriodBar, TargetBar, TrendPanel } from "../../command-ui";
 import { loadCommand, loadProgress } from "../../data";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -23,7 +23,6 @@ export default async function SalesmanPerformancePage({ params, searchParams }: 
   const sp = await searchParams;
   const today = todayIST();
   const period = periodFrom(sp, today);
-  const fy = Number(today.slice(0, 4)) - (Number(today.slice(5, 7)) >= 4 ? 0 : 1);
 
   const supabase = await createClient();
   const { data: person } = await supabase.from("tenant_people").select("id, full_name, role, is_active").eq("id", id).maybeSingle();
@@ -40,7 +39,7 @@ export default async function SalesmanPerformancePage({ params, searchParams }: 
         title={person.full_name as string}
         description={`${periodHeading(period)}${person.is_active ? "" : " · no longer active"}`}
       />
-      <div className="mb-6"><PeriodFilter key={`${period.from}-${period.to}`} period={period} today={today} fyYears={[fy, fy - 1, fy - 2, fy - 3]} /></div>
+      <div className="mb-6"><PeriodBar key={`${period.from}-${period.to}`} period={period} today={today} /></div>
       {error || !data ? <Alert>{error ?? "Could not load the figures."}</Alert> : (
         <Figures>
           <div className="space-y-8">

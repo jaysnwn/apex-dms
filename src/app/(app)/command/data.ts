@@ -1,8 +1,8 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import type { CommandData, Progress } from "./data-shapes";
+import type { CommandData, HeldPayment, OfficeEntry, Progress } from "./data-shapes";
 
-export type { CommandData, Point, Progress, SalesmanRow, Txn, Figures } from "./data-shapes";
+export type { CommandData, Point, Progress, SalesmanRow, Txn, Figures, OfficeEntry, HeldPayment } from "./data-shapes";
 export { change, motivation, pct } from "./data-shapes";
 
 const num = (v: unknown) => Number(v ?? 0);
@@ -28,3 +28,32 @@ export async function loadProgress(ids: string[], day: string): Promise<Map<stri
   return out;
 }
 
+
+// Orders and payments the office entered that count in no salesman's target.
+export async function loadOfficeEntries(from: string, to: string): Promise<OfficeEntry[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("office_entries", { p_from: from, p_to: to });
+  return ((data ?? []) as unknown as OfficeEntry[]).map((r) => ({ ...r, amount: num(r.amount) }));
+}
+
+// Payments of the period not yet handed in by the salesman (not verified).
+export async function loadHeldPayments(from: string, to: string): Promise<HeldPayment[]> {
+  const supabase = await createClient();
+  const { data: rows } = await supabase
+    .from("payments")
+    .select("id, receipt_no, payment_date, amount, method, collected_by, retailers(shop_name)")
+    .is("verified_at", null)
+    .in("status", ["received", "cheque_pending"])
+    .gte("payment_date", from)
+    .lte("payment_date", to)
+    .order("payment_date")
+    .limit(200);
+  const ids = [...new Set((rows ?? []).map((r) => r.collected_by as string).filter(Boolean))];
+  const { data: people } = ids.length ? await supabase.from("tenant_people").select("id, full_name").in("id", ids) : { data: [] };
+  const names = new Map((people ?? []).map((p) => [p.id as string, p.full_name as string]));
+  return (rows ?? []).map((r) => ({
+    id: r.id as string, receipt_no: r.receipt_no as string, date: r.payment_date as string, amount: num(r.amount), method: r.method as string,
+    shop: (r.retailers as unknown as { shop_name: string } | null)?.shop_name ?? "",
+    salesman: names.get(r.collected_by as string) ?? "Office",
+  }));
+}

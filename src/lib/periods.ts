@@ -146,3 +146,77 @@ export function targetLabels(asOf: string, today: string) {
     dayColl: live ? `${day} collection` : `Collection on ${day}`, weekColl: `${week} collection`, monthColl: `${month} collection`,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Today / Week / Month / Year with back and forward arrows (Command Center).
+// The current day, week, month or financial year uses its preset, so it ends
+// today and is compared with the same days before; earlier ones use dates.
+// ---------------------------------------------------------------------------
+export type Mode = "day" | "week" | "month" | "year";
+
+const weekStartOf = (d: string) => addDaysIso(d, -((new Date(d + "T00:00:00Z").getUTCDay() + 6) % 7));
+
+export function periodMode(p: Period): Mode | null {
+  switch (p.preset) {
+    case "today": case "yesterday": case "day": return "day";
+    case "this_week": case "last_week": return "week";
+    case "this_month": case "last_month": case "month": return "month";
+    case "this_fy": case "last_fy": case "year": return "year";
+    case "custom": {
+      if (p.from === weekStartOf(p.from) && p.to === addDaysIso(p.from, 6)) return "week";
+      return null;
+    }
+    default: return null;
+  }
+}
+
+// The address of the day, week, month or year that holds `anchor`.
+export function modeQuery(mode: Mode, anchor: string, today: string): string {
+  if (mode === "day") return anchor === today ? "p=today" : `day=${anchor}`;
+  if (mode === "week") {
+    const ws = weekStartOf(anchor);
+    return ws === weekStartOf(today) ? "p=this_week" : `from=${ws}&to=${addDaysIso(ws, 6)}`;
+  }
+  if (mode === "month") return anchor.slice(0, 7) === today.slice(0, 7) ? "p=this_month" : `month=${anchor.slice(0, 7)}`;
+  const fy = fyStartYear(anchor);
+  return fy === fyStartYear(today) ? "p=this_fy" : `year=${fy}`;
+}
+
+// The period before (-1) or after (+1); null when it would start after today.
+export function stepQuery(p: Period, dir: -1 | 1, today: string): string | null {
+  const mode = periodMode(p);
+  if (!mode) return null;
+  const [y, m] = parts(p.from);
+  const anchor =
+    mode === "day" ? addDaysIso(p.from, dir)
+    : mode === "week" ? addDaysIso(weekStartOf(p.from), 7 * dir)
+    : mode === "month" ? iso(y, m + dir, 1)
+    : iso(fyStartYear(p.from) + dir, 4, 1);
+  if (anchor > today) return null;
+  return modeQuery(mode, anchor, today);
+}
+
+// What the arrows show: "11 Dec 2026", "7–13 Dec 2026", "December 2026", "FY 2026-27".
+const LONG_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export function navLabel(p: Period): string {
+  const mode = periodMode(p);
+  const [y, m] = parts(p.from);
+  if (mode === "day") return shortDate(p.from);
+  if (mode === "week") {
+    const end = addDaysIso(weekStartOf(p.from), 6);
+    return `${weekLabel(weekStartOf(p.from), end)} ${end.slice(0, 4)}`;
+  }
+  if (mode === "month") return `${LONG_MONTHS[m - 1]} ${y}`;
+  if (mode === "year") return fyLabel(fyStartYear(p.from));
+  return p.label;
+}
+
+// The badge beside a total: "vs Nov", "vs last week", "vs the day before".
+export function compareLabel(p: Period, prevFrom: string): string {
+  const mode = periodMode(p);
+  if (mode === "day") return "vs the day before";
+  if (mode === "week") return "vs the week before";
+  if (mode === "month") return `vs ${MONTHS[parts(prevFrom)[1] - 1]}`;
+  if (mode === "year") return "vs the year before";
+  return "vs the period before";
+}

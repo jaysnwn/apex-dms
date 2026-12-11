@@ -1,4 +1,5 @@
 import { inr } from "@/lib/format";
+import { bucketKey, bucketLabel, defaultGrain, weekLabel } from "@/lib/periods";
 
 // What command_center() (migration 0052) returns.
 export type Point = { d: string; s: number; n: number; c: number; p: number };
@@ -63,3 +64,28 @@ export function motivation(name: string, p: Progress | undefined, rank: number |
   }
   return null;
 }
+
+// The period's days grouped for a chart: a point a day, a week or a month
+// (by the period's length), only up to today.
+export type Bar = { label: string; value: number; sub: string };
+export function buckets(series: Point[], days: number, today: string, metric: "sales" | "collections"): Bar[] {
+  const grain = defaultGrain(days);
+  const map = new Map<string, { v: number; n: number; first: string; last: string }>();
+  for (const p of series) {
+    if (p.d > today) continue;
+    const k = bucketKey(p.d, grain);
+    const cur = map.get(k) ?? { v: 0, n: 0, first: p.d, last: p.d };
+    map.set(k, { v: cur.v + (metric === "sales" ? p.s : p.c), n: cur.n + (metric === "sales" ? p.n : p.p), first: cur.first, last: p.d });
+  }
+  const noun = metric === "sales" ? "invoice" : "payment";
+  return [...map.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => ({
+    label: grain === "week" ? weekLabel(x.first, x.last) : bucketLabel(k, grain), value: x.v, sub: `${x.n} ${noun}${x.n === 1 ? "" : "s"}`,
+  }));
+}
+
+// An office entry (office_entries, migration 0051) and a payment still with a salesman.
+export type OfficeEntry = {
+  kind: "order" | "payment"; id: string; doc_no: string; doc_date: string; shop_name: string; city: string | null;
+  amount: number; status: string; entered_by: string | null; suggested: string | null;
+};
+export type HeldPayment = { id: string; receipt_no: string; date: string; amount: number; method: string; shop: string; salesman: string };

@@ -1,284 +1,220 @@
 import Link from "next/link";
-import { BadgeCheck, Banknote, Building2, FileText, Info, QrCode, Receipt, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { Lightbulb, Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { inr } from "@/lib/format";
-import { periodQuery, previousLabel, shortDate, targetLabels, type Period } from "@/lib/periods";
-import { Badge, Card, cn } from "@/components/ui";
-import { KpiTile } from "@/components/kpi";
-import { StatCard } from "@/components/stat-card";
+import { compareLabel, periodQuery, shortDate, type Period } from "@/lib/periods";
+import type { SalesmanOption } from "@/lib/salesman";
+import { Card, cn } from "@/components/ui";
 import { Reveal } from "@/components/anim/reveal";
-import { Leaderboards, TargetBar, TrendPanel, type BoardRow } from "./command-ui";
-import { change, motivation, pct, type CommandData, type Progress, type SalesmanRow } from "./data-shapes";
+import { CountUp } from "@/components/anim/count-up";
+import { DayChart, HeldCashButton, OfficeEntriesButton, TargetRing, TrendLine } from "./cards";
+import { buckets, change, pct, type CommandData, type HeldPayment, type OfficeEntry, type Progress } from "./data-shapes";
 
-// The Command Center's sections for one period. Pure layout: the page loads the figures.
-export function CommandView({ data, period, today, progress }: { data: CommandData; period: Period; today: string; progress: Map<string, Progress> }) {
+const money = (n: number) => inr(n, { decimals: false });
+const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
+const lift = "transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-[var(--shadow-raised)]";
+
+// The page for one period: two big totals, three small cards, the day-by-day
+// chart and the salesmen. Pure layout: the page loads the figures.
+export function CommandView({ data, period, today, progress, office, held, salesmen }: {
+  data: CommandData; period: Period; today: string; progress: Map<string, Progress>;
+  office: OfficeEntry[]; held: HeldPayment[]; salesmen: SalesmanOption[];
+}) {
   const s = data.sales, c = data.collections;
   const key = `${period.from}-${period.to}`;
   const daysSoFar = Math.max(data.days_so_far, 1);
-  const prev = previousLabel(period);
-  const salesChange = change(s.total, s.prev.total);
-  const collChange = change(c.total, c.prev.total);
-
-  // best / weakest day of the period so far
-  const past = data.series.filter((p) => p.d <= today);
-  const withSales = past.filter((p) => p.s > 0);
-  const best = withSales.reduce<(typeof past)[number] | null>((b, p) => (!b || p.s > b.s ? p : b), null);
-  const worst = withSales.length > 1 ? withSales.reduce<(typeof past)[number] | null>((b, p) => (!b || p.s < b.s ? p : b), null) : null;
-  const bestColl = past.filter((p) => p.c > 0).reduce<(typeof past)[number] | null>((b, p) => (!b || p.c > b.c ? p : b), null);
-
-  // targets as of the period's last day (or today, if the period runs on)
-  const asOf = period.to < today ? period.to : today;
-  const team = data.salesmen.filter((r) => r.id && r.active);
-  const L = targetLabels(asOf, today);
-
-  const board: BoardRow[] = data.salesmen.filter((r) => r.id).map((r) => toBoard(r, daysSoFar, progress.get(r.id!)?.monthly));
-  const officeRow = data.salesmen.find((r) => !r.id);
-  const office = officeRow ? toBoard(officeRow, daysSoFar) : null;
-  const leader = [...board].sort((a, b) => b.sales - a.sales)[0];
+  const vs = compareLabel(period, data.prev_from);
   const query = periodQuery(period);
+  const salesBars = buckets(data.series, data.days, today, "sales");
+  const collBars = buckets(data.series, data.days, today, "collections");
+  const oneDay = data.days === 1;
+
+  const best = data.series.filter((p) => p.d <= today && p.s > 0).reduce<(typeof data.series)[number] | null>((b, p) => (!b || p.s > b.s ? p : b), null);
+  const heldTotal = held.reduce((t, p) => t + p.amount, 0);
+
+  const team = data.salesmen
+    .filter((r) => r.id && (r.active || r.sales > 0 || r.collections > 0))
+    .sort((a, b) => b.sales - a.sales || a.name.localeCompare(b.name));
+  const officeRow = data.salesmen.find((r) => !r.id);
 
   return (
-    <div className="space-y-8">
-      {/* 1 · Sales overview */}
-      <section aria-labelledby="cc-sales" className="space-y-3">
-        <SectionTitle id="cc-sales" title="Sales" note="Invoice totals with GST · cancelled bills and old-system balances left out" />
-        <Reveal className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <KpiTile id={`cc-s-${key}`} label="Total sales" value={s.total} full={inr(s.total)} sub={trendText(salesChange)} trend={data.series.map((p) => p.s)} />
-          <KpiTile id={`cc-sn-${key}`} label="Sales invoices" format="int" value={s.invoices} full={String(s.invoices)} sub={`${s.customers} shop${s.customers === 1 ? "" : "s"} billed`} />
-          <KpiTile id={`cc-sa-${key}`} label="Average invoice" value={s.invoices ? s.total / s.invoices : 0} full={inr(s.invoices ? s.total / s.invoices : 0)} sub={`${inr(s.total / daysSoFar, { decimals: false })} a day on average`} />
-          <KpiTile id={`cc-sr-${key}`} label="Returns" value={s.returns} full={inr(s.returns)} sub={s.returns_count ? `${s.returns_count} credit note${s.returns_count === 1 ? "" : "s"} · net ${inr(s.total - s.returns, { decimals: false })}` : "No returns"} />
-        </Reveal>
+    <div className="space-y-5">
+      {/* Sales and collections */}
+      <Reveal className="grid gap-5 lg:grid-cols-2">
+        <Hero
+          name="Sales" color="var(--blue-600)" id={`cc-hs-${key}`} value={s.total} ch={change(s.total, s.prev.total)} vs={vs}
+          meta={[plural(s.invoices, "invoice"), plural(s.customers, "shop"), !oneDay && `${money(s.total / daysSoFar)} a day`]}
+          points={salesBars}
+        />
+        <Hero
+          name="Collections" color="var(--amber-600)" id={`cc-hc-${key}`} value={c.total} ch={change(c.total, c.prev.total)} vs={vs}
+          meta={[plural(c.payments, "payment"), plural(c.shops, "shop"), held.length > 0 && `${plural(held.length, "payment")} not yet handed in`]}
+          points={collBars}
+          extra={heldTotal > 0 && <HeldCashButton amount={heldTotal} payments={held} />}
+        />
+      </Reveal>
 
-        {/* 2 · Three sales categories */}
-        <div className="grid gap-3 lg:grid-cols-3">
-          <CategoryCard title="Sales with GST" tag="A" icon={Receipt} amount={s.gst.total} rows={[
-            ["Invoices", String(s.gst.invoices)],
-            ["GST charged", inr(s.gst.tax)],
-            ["Average invoice", inr(s.gst.invoices ? s.gst.total / s.gst.invoices : 0, { decimals: false })],
-          ]} />
-          <CategoryCard title="Sales without GST" tag="B" icon={FileText} amount={s.nongst.total} rows={[
-            ["Invoices", String(s.nongst.invoices)],
-            ["Average invoice", inr(s.nongst.invoices ? s.nongst.total / s.nongst.invoices : 0, { decimals: false })],
-          ]} />
-          <CategoryCard title="GST sales to GST-registered shops" tag="C" icon={Building2} amount={s.b2b.total} subset rows={[
-            ["Invoices", String(s.b2b.invoices)],
-            ["GST-registered shops billed", String(s.b2b.shops)],
-            ["GST charged", inr(s.b2b.tax)],
-          ]} />
-        </div>
-        <p className="flex items-start gap-1.5 text-xs text-text-2"><Info className="mt-px size-3.5 shrink-0" aria-hidden />A + B = total sales. C is the part of A billed to shops whose GST number is on the invoice; it is not added again.</p>
-      </section>
-
-      {/* 3 · Sales trend */}
-      <section aria-labelledby="cc-strend" className="space-y-3">
-        <h2 id="cc-strend" className="sr-only">Sales trend</h2>
-        <div className="grid gap-3 lg:grid-cols-[1fr_340px]">
-        <TrendPanel key={key} series={data.series} metric="sales" title="Sales trend" color="var(--blue-600)" days={data.days} />
-        <Card className="grid grid-cols-2 content-start gap-1 p-1.5">
-          <Mini label="Compared with before" value={salesChange === null ? "—" : `${salesChange > 0 ? "+" : ""}${salesChange}%`} hint={`${inr(s.prev.total, { decimals: false })} ${prev}`} up={salesChange} />
-          <Mini label="Best day" value={best ? inr(best.s, { decimals: false }) : "—"} hint={best ? `${shortDate(best.d)} · ${best.n} invoices` : "no sales yet"} />
-          <Mini label="Lowest day with sales" value={worst ? inr(worst.s, { decimals: false }) : "—"} hint={worst ? shortDate(worst.d) : "—"} />
-          <Mini label="Average a day" value={inr(s.total / daysSoFar, { decimals: false })} hint={`over ${daysSoFar} day${daysSoFar === 1 ? "" : "s"}`} />
-          <Mini label="Active customers" value={String(s.customers)} hint="shops billed" />
-          <Mini label="Invoices" value={String(s.invoices)} hint={`${s.prev.invoices} ${prev}`} />
-        </Card>
-        </div>
-      </section>
-
-      {/* 4 · Collections */}
-      <section aria-labelledby="cc-coll" className="space-y-3">
-        <SectionTitle id="cc-coll" title="Collections" note="Money received (cash and UPI), by payment date · cancelled payments left out" />
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
-        <KpiTile id={`cc-c-${key}`} label="Total collection" value={c.total} full={inr(c.total)} sub={trendText(collChange)} trend={data.series.map((p) => p.c)} />
-        <Reveal className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-          <StatCard label="Cash" value={inr(c.cash, { decimals: false })} icon={Banknote} hint={share(c.cash, c.total)} />
-          <StatCard label="UPI" value={inr(c.upi, { decimals: false })} icon={QrCode} hint={share(c.upi, c.total)} />
-          <StatCard label="Payments received" value={String(c.payments)} icon={BadgeCheck} hint={`from ${c.shops} shop${c.shops === 1 ? "" : "s"}`} />
-          <StatCard label="Average a day" value={inr(c.total / daysSoFar, { decimals: false })} icon={TrendingUp} hint={bestColl ? `best ${shortDate(bestColl.d).slice(0, -5)}: ${inr(bestColl.c, { decimals: false })}` : undefined} />
-        </Reveal>
-        </div>
-        {c.other > 0 && <p className="text-xs text-text-2">Also {inr(c.other, { decimals: false })} by other methods (from before cash/UPI only).</p>}
-        {c.unverified > 0 && (
-          <p className="text-xs text-text-2">{inr(c.unverified, { decimals: false })} of this is still with salesmen, not yet verified. <Link href="/payments/verify" className="text-primary-text hover:underline">Verify collections</Link></p>
-        )}
-
-        <div className="grid gap-3 lg:grid-cols-[1fr_340px]">
-          <TrendPanel key={key} series={data.series} metric="collections" title="Collection trend" color="var(--amber-600)" days={data.days} />
-          <Card className="p-5">
-            <h3 className="mb-1 font-semibold">What the money paid</h3>
-            <p className="mb-4 text-xs text-text-2">By the bills each payment was applied to. A payment over several bills is split by the amount applied to each.</p>
-            <SplitRow label="GST bills" value={c.gst} total={c.total} color="var(--blue-600)" />
-            <SplitRow label="of which GST-registered shops" value={c.b2b} total={c.total} color="var(--blue-400)" indent />
-            <SplitRow label="Non-GST bills" value={c.nongst} total={c.total} color="var(--amber-600)" />
-            <SplitRow label="Not applied to a bill (advance or given back)" value={c.not_applied} total={c.total} color="var(--neutral-500)" />
-          </Card>
-        </div>
-      </section>
-
-      {/* 6–7 · Leaderboards */}
-      <section aria-labelledby="cc-team" className="space-y-3">
-        <SectionTitle id="cc-team" title="Salesman performance" note="Sales: the order's salesman · collections: the salesman each payment counts for" />
-        <Leaderboards rows={board} office={office} query={query} />
-      </section>
-
-      {/* 8 · Targets */}
-      <section aria-labelledby="cc-targets" className="space-y-3">
-        <SectionTitle id="cc-targets" title="Targets & achievements" note={`As of ${shortDate(asOf)}`} />
-        {team.length === 0 ? <Card className="p-5 text-sm text-text-2">No active salesmen.</Card> : (
-          <Reveal className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {team.map((r) => {
-              const p = progress.get(r.id!);
-              const rank = board.findIndex((b) => b.id === r.id) >= 0 ? [...board].sort((a, b) => b.sales - a.sales).findIndex((b) => b.id === r.id) + 1 : null;
-              const msg = motivation(r.name, p, rank, asOf === today);
-              const monthHit = !!p && p.monthly.sales_target > 0 && p.monthly.sales >= p.monthly.sales_target;
-              return (
-                <Card key={r.id} className={cn("p-4", monthHit && "border-emerald-200")}>
-                  <div className="mb-3 flex items-center justify-between gap-2">
-                    <Link href={`/command/salesman/${r.id}?${query}`} className="truncate font-semibold hover:underline">{r.name}</Link>
-                    {leader && leader.id === r.id && leader.sales > 0 && <Badge tone="blue">Leading sales</Badge>}
-                  </div>
-                  {!p ? <p className="text-sm text-text-2">No figures.</p> : (
-                    <div className="space-y-3">
-                      <div className="space-y-2">
-                        <TargetBar label={L.daySales} done={p.daily.sales} target={p.daily.sales_target} kind="sales" />
-                        <TargetBar label={L.weekSales} done={p.weekly.sales} target={p.weekly.sales_target} kind="sales" />
-                        <TargetBar label={L.monthSales} done={p.monthly.sales} target={p.monthly.sales_target} kind="sales" />
-                      </div>
-                      <div className="space-y-2 border-t border-line pt-3">
-                        <TargetBar label={L.dayColl} done={p.daily.collection} target={p.daily.collection_target} kind="collections" />
-                        <TargetBar label={L.weekColl} done={p.weekly.collection} target={p.weekly.collection_target} kind="collections" />
-                        <TargetBar label={L.monthColl} done={p.monthly.collection} target={p.monthly.collection_target} kind="collections" />
-                      </div>
-                      {!p.has_target && <p className="text-xs text-text-2">No target set for this month. <Link href="/routes" className="text-primary-text hover:underline">Set targets</Link></p>}
-                      {msg && <p className={cn("rounded-[var(--radius-control)] px-3 py-2 text-[13px] font-medium", msg.tone === "green" ? "bg-emerald-50 text-emerald-800" : msg.tone === "blue" ? "bg-primary-soft text-primary-text" : "bg-sunken text-text")}>{msg.text}</p>}
-                    </div>
-                  )}
-                </Card>
-              );
-            })}
-          </Reveal>
-        )}
-      </section>
-
-      {/* 9 · Detail table */}
-      <section aria-labelledby="cc-detail" className="space-y-3">
-        <SectionTitle id="cc-detail" title="Salesman details" note="Open a salesman for his invoices and payments" />
-        <Card className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium text-slate-500">
-              <tr>
-                <th className="px-4 py-2.5">Salesman</th>
-                <th className="px-3 py-2.5 text-right">Sales</th>
-                <th className="hidden px-3 py-2.5 text-right md:table-cell">GST</th>
-                <th className="hidden px-3 py-2.5 text-right md:table-cell">Non-GST</th>
-                <th className="px-3 py-2.5 text-right">Collected</th>
-                <th className="hidden px-3 py-2.5 text-right sm:table-cell">Invoices</th>
-                <th className="hidden px-3 py-2.5 text-right lg:table-cell">Shops billed</th>
-                <th className="hidden px-4 py-2.5 text-right lg:table-cell">Visits</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {data.salesmen.map((r) => (
-                <tr key={r.id ?? "office"} className="hover:bg-slate-50">
-                  <td className="px-4 py-2.5 font-medium">{r.id ? <Link href={`/command/salesman/${r.id}?${query}`} className="hover:underline">{r.name}</Link> : <span className="text-text-2">Office (no salesman)</span>}</td>
-                  <td className="tabular px-3 py-2.5 text-right">{inr(r.sales, { decimals: false })}</td>
-                  <td className="tabular hidden px-3 py-2.5 text-right md:table-cell">{inr(r.gst, { decimals: false })}</td>
-                  <td className="tabular hidden px-3 py-2.5 text-right md:table-cell">{inr(r.nongst, { decimals: false })}</td>
-                  <td className="tabular px-3 py-2.5 text-right">{inr(r.collections, { decimals: false })}</td>
-                  <td className="tabular hidden px-3 py-2.5 text-right sm:table-cell">{r.invoices}</td>
-                  <td className="tabular hidden px-3 py-2.5 text-right lg:table-cell">{r.customers}</td>
-                  <td className="tabular hidden px-4 py-2.5 text-right lg:table-cell">{r.visits ?? "—"}</td>
-                </tr>
-              ))}
-              <tr className="border-t border-slate-200 bg-slate-50 font-semibold">
-                <td className="px-4 py-2.5">Total</td>
-                <td className="tabular px-3 py-2.5 text-right">{inr(s.total, { decimals: false })}</td>
-                <td className="tabular hidden px-3 py-2.5 text-right md:table-cell">{inr(s.gst.total, { decimals: false })}</td>
-                <td className="tabular hidden px-3 py-2.5 text-right md:table-cell">{inr(s.nongst.total, { decimals: false })}</td>
-                <td className="tabular px-3 py-2.5 text-right">{inr(c.total, { decimals: false })}</td>
-                <td className="tabular hidden px-3 py-2.5 text-right sm:table-cell">{s.invoices}</td>
-                <td className="tabular hidden px-3 py-2.5 text-right lg:table-cell">{s.customers}</td>
-                <td className="hidden px-4 py-2.5 lg:table-cell" />
-              </tr>
-            </tbody>
-          </table>
-        </Card>
-      </section>
-    </div>
-  );
-}
-
-function toBoard(r: SalesmanRow, days: number, monthly?: { sales_target: number; sales: number; collection_target: number; collection: number }): BoardRow {
-  return {
-    id: r.id, name: r.name, sales: r.sales, collections: r.collections, invoices: r.invoices, customers: r.customers,
-    avgInvoice: r.invoices ? r.sales / r.invoices : 0, avgDaily: r.sales / days,
-    targetPct: monthly ? pct(monthly.sales, monthly.sales_target) : null,
-    collTargetPct: monthly ? pct(monthly.collection, monthly.collection_target) : null,
-  };
-}
-
-// Short enough to sit beside the trend line; the full comparison is in the strip below.
-function trendText(ch: number | null) {
-  if (ch === null) return "nothing before to compare";
-  return `${ch > 0 ? "▲" : ch < 0 ? "▼" : "="} ${Math.abs(ch)}% vs before`;
-}
-function share(part: number, total: number) {
-  return total > 0 ? `${Math.round((part / total) * 100)}% of collection` : undefined;
-}
-
-function SectionTitle({ id, title, note }: { id: string; title: string; note?: string }) {
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <h2 id={id} className="text-base font-semibold text-text">{title}</h2>
-      {note && <span className="text-xs text-text-2">{note}</span>}
-    </div>
-  );
-}
-
-function CategoryCard({ title, tag, icon: Icon, amount, rows, subset }: { title: string; tag: string; icon: LucideIcon; amount: number; rows: [string, string][]; subset?: boolean }) {
-  return (
-    <Card className="p-4 transition-[border-color,box-shadow] duration-[160ms] hover:border-field/40 hover:shadow-[var(--shadow-raised)]">
-      <div className="flex items-start gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sunken text-text-2"><Icon className="size-[18px]" aria-hidden /></span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 text-[13px] text-text-2">
-            <span className="tabular rounded bg-sunken px-1.5 text-[11px] font-semibold text-text">{tag}</span>{title}
+      {/* Breakdowns and highlights */}
+      <Reveal className="grid gap-5 md:grid-cols-3">
+        <SplitCard
+          title="GST and non-GST" count={plural(s.invoices, "bill")}
+          parts={[
+            { label: `With GST · ${plural(s.gst.invoices, "bill")}`, value: s.gst.total, color: "var(--blue-600)" },
+            { label: `Without GST · ${plural(s.nongst.invoices, "bill")}`, value: s.nongst.total, color: "var(--blue-200)" },
+          ]}
+          foot={[`To GST-registered shops (${s.b2b.shops})`, `${money(s.b2b.total)} of GST sales`]}
+        />
+        <SplitCard
+          title="How shops paid" count={plural(c.payments, "payment")}
+          parts={[
+            { label: `Cash · ${share(c.cash, c.total)}`, value: c.cash, color: "var(--amber-600)" },
+            { label: `UPI · ${share(c.upi, c.total)}`, value: c.upi, color: "var(--amber-200)" },
+            ...(c.other > 0 ? [{ label: `Other · ${share(c.other, c.total)}`, value: c.other, color: "var(--neutral-300)" }] : []),
+          ]}
+          foot={["Paid against GST bills", money(c.gst)]}
+        />
+        <Card className={cn("flex h-full flex-col gap-4 p-5 sm:p-6", lift)}>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-semibold text-text">Highlights</h2>
+            <Lightbulb className="size-5 text-text-3" aria-hidden />
           </div>
-          <div className="tabular text-[22px] leading-snug font-semibold tracking-[-0.015em] text-text">{inr(amount, { decimals: false })}</div>
-          {subset && <div className="text-xs text-text-2">Part of A</div>}
-        </div>
+          <dl className="space-y-2.5 text-sm">
+            {!oneDay && <Line label="Best day" value={best ? `${shortDate(best.d).slice(0, -5)} · ${money(best.s)}` : "No sales yet"} />}
+            <Line label="Returns" value={s.returns_count ? `${money(s.returns)} · ${plural(s.returns_count, "note")}` : "None"} />
+            <Line label="Average bill" value={s.invoices ? money(s.total / s.invoices) : "—"} />
+          </dl>
+          <div className="mt-auto">
+            {office.length > 0 ? (
+              <div className="flex items-center justify-between gap-3 rounded-[var(--radius-control)] bg-amber-50 px-4 py-2.5">
+                <span className="text-[13px] font-medium text-amber-900">Office entries to assign · {office.length}</span>
+                <OfficeEntriesButton entries={office} salesmen={salesmen} variant="button" />
+              </div>
+            ) : (
+              <p className="rounded-[var(--radius-control)] bg-sunken px-4 py-2.5 text-[13px] text-text-2">Every entry counts for a salesman</p>
+            )}
+          </div>
+        </Card>
+      </Reveal>
+
+      {/* Day by day and the salesmen */}
+      <div className="grid gap-5 lg:grid-cols-12">
+        {!oneDay && (
+          <Card className="rise p-5 sm:p-6 lg:col-span-7">
+            <DayChart sales={salesBars} collections={collBars} />
+          </Card>
+        )}
+        <Card className={cn("rise flex flex-col p-5 sm:p-6", oneDay ? "lg:col-span-12" : "lg:col-span-5")}>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="font-semibold text-text">Salesmen</h2>
+            <span className="text-xs text-text-2">Sales · ring = month target</span>
+          </div>
+          {team.length === 0 ? <p className="py-6 text-center text-sm text-text-2">No salesmen yet.</p> : (
+            <ul className={cn("divide-y divide-line", oneDay && "lg:grid lg:grid-cols-2 lg:gap-x-8 lg:divide-y-0")}>
+              {team.map((r, i) => {
+                const m = progress.get(r.id!)?.monthly;
+                return (
+                  <li key={r.id}>
+                    <Link href={`/command/salesman/${r.id}?${query}`} className="-mx-2 flex items-center gap-3 rounded-[var(--radius-control)] px-2 py-3 transition-colors hover:bg-sunken">
+                      <span className="tabular grid size-6 shrink-0 place-items-center rounded-full bg-sunken text-[11px] font-semibold text-text-2" aria-label={r.sales > 0 ? `Place ${i + 1}` : "No place yet"}>{r.sales > 0 ? i + 1 : "–"}</span>
+                      <Initials name={r.name} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium text-text">{r.name}</span>
+                        <span className="tabular block truncate text-xs text-text-2">{plural(r.invoices, "bill")} · collected {money(r.collections)}</span>
+                      </span>
+                      <span className="tabular shrink-0 font-semibold text-text">{money(r.sales)}</span>
+                      <TargetRing pct={m ? pct(m.sales, m.sales_target) : null} />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {officeRow && (officeRow.sales > 0 || officeRow.collections > 0) && (
+            <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-3">
+              <span className="tabular text-[13px] text-text-2">Office (no salesman): {money(officeRow.sales)} sales{officeRow.collections > 0 ? ` · ${money(officeRow.collections)} collected` : ""}</span>
+              {office.length > 0 && <OfficeEntriesButton entries={office} salesmen={salesmen} variant="link" />}
+            </div>
+          )}
+        </Card>
       </div>
-      <dl className="mt-3 space-y-1 border-t border-line pt-3 text-[13px]">
-        {rows.map(([k, v]) => (
-          <div key={k} className="flex justify-between gap-2"><dt className="text-text-2">{k}</dt><dd className="tabular font-medium text-text">{v}</dd></div>
-        ))}
-      </dl>
+    </div>
+  );
+}
+
+function Hero({ name, color, id, value, ch, vs, meta, points, extra }: {
+  name: string; color: string; id: string; value: number; ch: number | null; vs: string;
+  meta: (string | false)[]; points: ReturnType<typeof buckets>; extra?: ReactNode;
+}) {
+  return (
+    <Card className={cn("flex h-full flex-col p-5 sm:p-6", lift)}>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 font-semibold text-text"><span className="size-2.5 rounded-full" style={{ background: color }} aria-hidden />{name}</h2>
+        <ChangeBadge ch={ch} vs={vs} />
+      </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <CountUp id={id} value={value} format="inr" className="tabular text-[34px] leading-[1.15] font-semibold tracking-[-0.03em] text-text sm:text-[40px]" />
+        {extra}
+      </div>
+      <p className="tabular mt-1 text-sm text-text-2">{meta.filter(Boolean).join(" · ")}</p>
+      <div className="mt-auto pt-2"><TrendLine points={points} color={color} label={name} /></div>
     </Card>
   );
 }
 
-function Mini({ label, value, hint, up }: { label: string; value: string; hint?: string; up?: number | null }) {
-  const Icon = up === undefined || up === null || up === 0 ? null : up > 0 ? TrendingUp : TrendingDown;
+function ChangeBadge({ ch, vs }: { ch: number | null; vs: string }) {
+  if (ch === null) return <span className="rounded-full bg-sunken px-2.5 py-1 text-xs font-medium text-text-2">Nothing before to compare</span>;
+  const Icon = ch > 0 ? TrendingUp : ch < 0 ? TrendingDown : Minus;
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 rounded-[var(--radius-control)] px-3 py-2.5">
-      <span className="truncate text-xs text-text-2">{label}</span>
-      <span className="tabular flex items-center gap-1 truncate text-[15px] font-semibold text-text">
-        {Icon && <Icon className={cn("size-4", up! > 0 ? "text-emerald-600" : "text-red-600")} aria-hidden />}{value}
-      </span>
-      {hint && <span className="truncate text-xs text-text-3">{hint}</span>}
-    </div>
+    <span className={cn("tabular inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold",
+      ch > 0 ? "bg-emerald-50 text-emerald-800" : ch < 0 ? "bg-red-50 text-red-800" : "bg-sunken text-text-2")}>
+      <Icon className="size-3.5" aria-hidden />{ch === 0 ? `Same ${vs.replace(/^vs /, "as ")}` : `${Math.abs(ch)}% ${vs}`}
+    </span>
   );
 }
 
-function SplitRow({ label, value, total, color, indent }: { label: string; value: number; total: number; color: string; indent?: boolean }) {
-  const w = total > 0 ? Math.max((value / total) * 100, 0) : 0;
+function SplitCard({ title, count, parts, foot }: { title: string; count: string; parts: { label: string; value: number; color: string }[]; foot: [string, string] }) {
+  const total = parts.reduce((t, p) => t + p.value, 0);
   return (
-    <div className={cn("mb-3", indent && "ml-4")}>
-      <div className="mb-1 flex justify-between gap-2 text-[13px]">
-        <span className="text-text-2">{label}</span>
-        <span className="tabular font-medium text-text">{inr(value, { decimals: false })}</span>
+    <Card className={cn("flex h-full flex-col gap-4 p-5 sm:p-6", lift)}>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-semibold text-text">{title}</h2>
+        <span className="tabular text-xs text-text-2">{count}</span>
       </div>
-      <div className="h-1.5 rounded-full bg-sunken"><div className="grow-x h-1.5 rounded-full" style={{ width: `${w}%`, background: color }} /></div>
+      <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-sunken" aria-hidden>
+        {total > 0 && parts.filter((p) => p.value > 0).map((p) => (
+          <div key={p.label} className="grow-x h-full rounded-full" style={{ width: `${(p.value / total) * 100}%`, background: p.color }} />
+        ))}
+      </div>
+      <dl className="space-y-2.5 text-sm">
+        {parts.map((p) => (
+          <div key={p.label} className="flex items-center justify-between gap-3">
+            <dt className="flex min-w-0 items-center gap-2 text-text"><span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: p.color }} aria-hidden /><span className="truncate">{p.label}</span></dt>
+            <dd className="tabular shrink-0 font-semibold text-text">{money(p.value)}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-auto flex items-center justify-between gap-3 rounded-[var(--radius-control)] bg-sunken px-4 py-2.5 text-[13px]">
+        <span className="text-text-2">{foot[0]}</span>
+        <span className="tabular font-medium text-text">{foot[1]}</span>
+      </div>
+    </Card>
+  );
+}
+
+function Line({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <dt className="text-text-2">{label}</dt>
+      <dd className="tabular font-semibold text-text">{value}</dd>
     </div>
   );
 }
 
+function Initials({ name }: { name: string }) {
+  const t = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
+  return <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-soft text-[13px] font-semibold text-primary-text" aria-hidden>{t || "?"}</span>;
+}
+
+function share(part: number, total: number) {
+  return total > 0 ? `${Math.round((part / total) * 100)}%` : "0%";
+}
