@@ -134,8 +134,7 @@ export default async function GstTabPage({ params }: { params: Promise<{ month: 
         // written by shareOnWhatsApp; read for this business only).
         const [{ data: shops }, { data: links }, { data: people }] = await Promise.all([
           supabase.from("retailers").select("id, mobile").in("id", ids),
-          createAdminClient().from("share_links").select("path, created_at, created_by")
-            .eq("tenant_id", tenant.id).like("path", `${tenant.id}/gst-month/%/GST_invoices_${period.month}_%`),
+          sentLinks(tenant.id, period.month),
           supabase.from("tenant_people").select("id, full_name"),
         ]);
         for (const r of shops ?? []) if (rows.has(r.id)) rows.get(r.id)!.mobile = r.mobile;
@@ -245,5 +244,19 @@ export default async function GstTabPage({ params }: { params: Promise<{ month: 
           )}
         </>
       );
+  }
+}
+
+// When each shop's month was opened in WhatsApp (share_links holds the saved
+// links; read with the server key, for this business only). Optional: without
+// the key (branch previews have none) the list still shows, without "sent on".
+async function sentLinks(tenantId: string, month: string): Promise<{ data: { path: string; created_at: string; created_by: string | null }[] }> {
+  try {
+    const { data } = await createAdminClient().from("share_links").select("path, created_at, created_by")
+      .eq("tenant_id", tenantId).like("path", `${tenantId}/gst-month/%/GST_invoices_${month}_%`);
+    return { data: data ?? [] };
+  } catch (e) {
+    console.warn("GST send: could not read share links", (e as Error).message);
+    return { data: [] };
   }
 }
