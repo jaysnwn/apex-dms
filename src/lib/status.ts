@@ -22,6 +22,37 @@ export const PURCHASE_STATUS: S = {
   cancelled: { label: "Cancelled", tone: "slate" },
 };
 
+// Supply chain purchase orders (0055).
+export const SUPPLY_ORDER_STATUS: S = {
+  draft: { label: "Draft", tone: "slate" },
+  pending_approval: { label: "Waiting for approval", tone: "amber" },
+  approved: { label: "Approved", tone: "blue" },
+  ordered: { label: "Ordered", tone: "blue" },
+  in_production: { label: "In production", tone: "blue" },
+  ready: { label: "Ready to ship", tone: "blue" },
+  partly_received: { label: "Partly received", tone: "amber" },
+  received: { label: "Received", tone: "green" },
+  closed: { label: "Closed", tone: "slate" },
+  cancelled: { label: "Cancelled", tone: "slate" },
+};
+
+export const CURRENCY_LABEL: Record<string, string> = { CNY: "RMB", USD: "USD", INR: "INR" };
+export const CURRENCY_SIGN: Record<string, string> = { CNY: "¥", USD: "$", INR: "₹" };
+
+export const WAREHOUSE_PURPOSE: Record<string, string> = {
+  receiving: "Receiving",
+  qc_hold: "QC hold",
+  rejected: "Rejected",
+  production: "Packing / production",
+};
+
+export const ITEM_TYPE: Record<string, string> = {
+  finished: "Finished good",
+  component: "Imported unit / component",
+  packaging: "Packaging",
+  consumable: "Consumable",
+};
+
 export const SUPPLIER_PAYMENT_STATUS: S = {
   paid: { label: "Paid", tone: "green" },
   cancelled: { label: "Cancelled", tone: "slate" },

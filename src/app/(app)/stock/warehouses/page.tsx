@@ -7,6 +7,8 @@ import { addLocation, saveWarehouse } from "../actions";
 import { brandScope, getBrandContext } from "@/lib/brand";
 import { BrandBadge } from "@/components/brand-badge";
 import { warehouseOr } from "@/lib/warehouse-scope";
+import { getBusinessSettings } from "@/lib/business";
+import { WAREHOUSE_PURPOSE } from "@/lib/status";
 
 export const metadata: Metadata = { title: "Warehouses" };
 
@@ -17,8 +19,9 @@ export default async function WarehousesPage() {
   const ctx = await getBrandContext();
   const scope = await brandScope();
   const brandOf = new Map(ctx.brands.map((b) => [b.id, b]));
+  const { supplyChain } = await getBusinessSettings();
   const [{ data: warehouses }, { data: locations }] = await Promise.all([
-    supabase.from("warehouses").select("id, name, address, is_active, brand_id").or(warehouseOr(scope)).order("name"),
+    supabase.from("warehouses").select("id, name, address, is_active, brand_id, purpose, site").or(warehouseOr(scope)).order("name"),
     supabase.from("warehouse_locations").select("id, warehouse_id, code, description").order("code"),
   ]);
 
@@ -33,6 +36,12 @@ export default async function WarehousesPage() {
                 <div>
                   <h2 className="flex items-center gap-2 font-semibold">{w.name} {w.brand_id ? <BrandBadge name={brandOf.get(w.brand_id)?.name ?? ""} code={brandOf.get(w.brand_id)?.code} /> : <BrandBadge name="All brands" />}</h2>
                   {w.address && <p className="text-sm text-slate-500">{w.address}</p>}
+                  {supplyChain && (w.site || w.purpose) && (
+                    <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+                      {w.site && <>Site {w.site}</>}
+                      {w.purpose ? <Badge tone={w.purpose === "rejected" ? "red" : w.purpose === "qc_hold" ? "amber" : "blue"}>{WAREHOUSE_PURPOSE[w.purpose]}</Badge> : <Badge tone="green">Saleable stock</Badge>}
+                    </p>
+                  )}
                 </div>
                 {w.is_active ? <Badge tone="green">Active</Badge> : <Badge>Inactive</Badge>}
               </div>
@@ -59,6 +68,7 @@ export default async function WarehousesPage() {
                       <div className="space-y-2">
                         <Input name="name" defaultValue={w.name} required aria-label="Name" />
                         <Input name="address" defaultValue={w.address ?? ""} placeholder="Address" aria-label="Address" />
+                        {supplyChain && <SupplyFields site={w.site} purpose={w.purpose} />}
                         <Select name="is_active" defaultValue={String(w.is_active)} aria-label="Status">
                           <option value="true">Active</option>
                           <option value="false">Inactive</option>
@@ -101,10 +111,31 @@ export default async function WarehousesPage() {
                 <Label htmlFor="wh-address" hint="optional">Address</Label>
                 <Input id="wh-address" name="address" />
               </div>
+              {supplyChain && <SupplyFields site={null} purpose={null} labelled />}
             </div>
           </ActionForm>
         </Card>
       )}
     </div>
+  );
+}
+
+// Where the supply chain is on: the site a warehouse belongs to, and what its stock is for.
+function SupplyFields({ site, purpose, labelled }: { site: string | null; purpose: string | null; labelled?: boolean }) {
+  return (
+    <>
+      <input type="hidden" name="supply_fields" value="1" />
+      <div>
+        {labelled && <Label htmlFor="wh-site" hint="e.g. Delhi, Sangamner">Site</Label>}
+        <Input id={labelled ? "wh-site" : undefined} name="site" defaultValue={site ?? ""} placeholder="Site, e.g. Delhi" aria-label={labelled ? undefined : "Site"} maxLength={60} />
+      </div>
+      <div>
+        {labelled && <Label htmlFor="wh-purpose">Stock here is</Label>}
+        <Select id={labelled ? "wh-purpose" : undefined} name="purpose" defaultValue={purpose ?? "saleable"} aria-label={labelled ? undefined : "Stock here is"}>
+          <option value="saleable">Saleable stock</option>
+          {Object.entries(WAREHOUSE_PURPOSE).map(([k, v]) => <option key={k} value={k}>{v} (not for sale)</option>)}
+        </Select>
+      </div>
+    </>
   );
 }

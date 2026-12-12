@@ -224,15 +224,31 @@ const supplierSchema = z.object({
   bank_details: z.string().optional(),
   notes: z.string().optional(),
   is_active: z.string().optional(),
+  // supply chain details (sent where it is switched on)
+  supply_fields: z.literal("1").optional(),
+  supplier_kind: z.enum(["china", "packaging", "freight", "customs", "transport", "other"]).optional().or(z.literal("")),
+  country: z.string().max(60).optional(),
+  currency: z.enum(["INR", "CNY", "USD"]).optional().or(z.literal("")),
+  local_name: z.string().max(120).optional(),
+  wechat: z.string().max(80).optional(),
+  website: z.string().max(200).optional(),
+  moq: z.string().max(120).optional(),
+  categories: z.string().max(300).optional(),
+  rating: z.coerce.number().int().min(1).max(5).optional().or(z.literal("")),
 });
 
 export async function saveSupplier(_: FormResult, formData: FormData): Promise<FormResult> {
   await requireRole(...OFFICE);
   const parsed = supplierSchema.safeParse(formObject(formData));
   if (!parsed.success) return { error: zodMessage(parsed.error) };
-  const { id, is_active, ...v } = parsed.data;
+  const { id, is_active, supply_fields, supplier_kind, country, currency, local_name, wechat, website, moq, categories, rating, ...v } = parsed.data;
   const row = {
     ...v,
+    ...(supply_fields ? {
+      supplier_kind: supplier_kind || null, country: country?.trim() || null, currency: currency || null,
+      local_name: local_name?.trim() || null, wechat: wechat?.trim() || null, website: website?.trim() || null,
+      moq: moq?.trim() || null, categories: categories?.trim() || null, rating: rating === "" || rating == null ? null : rating,
+    } : {}),
     gstin: v.gstin ?? null,
     state_code: v.gstin ? v.gstin.slice(0, 2) : v.state_code || null,
     contact_name: v.contact_name ?? null,

@@ -178,6 +178,10 @@ const warehouseSchema = z.object({
   name: z.string().min(2, "Enter a warehouse name").max(80),
   address: z.string().max(300).optional(),
   is_active: z.enum(["true", "false"]).optional(),
+  // supply chain only (sent where it is switched on)
+  supply_fields: z.literal("1").optional(),
+  purpose: z.enum(["saleable", "receiving", "qc_hold", "rejected", "production"]).optional(),
+  site: z.string().max(60).optional(),
 });
 
 export async function saveWarehouse(_prev: FormResult, formData: FormData): Promise<FormResult> {
@@ -190,7 +194,10 @@ export async function saveWarehouse(_prev: FormResult, formData: FormData): Prom
   // The fields a warehouse always has. A new warehouse also needs its brand,
   // which is added on the insert itself so that the database contract can
   // check it; an existing warehouse does not change brand.
-  const row = { name: v.name, address: v.address ?? null, is_active: v.is_active !== "false" };
+  const row = {
+    name: v.name, address: v.address ?? null, is_active: v.is_active !== "false",
+    ...(v.supply_fields ? { purpose: !v.purpose || v.purpose === "saleable" ? null : v.purpose, site: v.site?.trim() || null } : {}),
+  };
   const supabase = await createClient();
   let error;
   if (id) {
