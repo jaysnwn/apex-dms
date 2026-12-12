@@ -4,6 +4,7 @@ import { IDLE_COOKIE, IDLE_LIMIT_MS, KEEP_COOKIE, OWNER_COOKIE, TENANT_COOKIE, U
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./env";
 import type { Database } from "./database";
 import { REQUEST_START_HEADER } from "@/lib/timing";
+import { hostApp } from "@/lib/app-hosts";
 
 const PUBLIC_PATHS = ["/login", "/auth", "/d", "/sw.js", "/manifest.webmanifest", "/icons", "/api/cron"]; // /api/cron checks CRON_SECRET itself
 // Pages that decide or change the business themselves.
@@ -48,6 +49,8 @@ export async function updateSession(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
   const isPublic = under(path, PUBLIC_PATHS);
+  // A business's own address (dms.conqrete.co.in): sign-in and business choice go to that business.
+  const app = hostApp(request.headers.get("host"));
   const isServerAction = request.method === "POST" && request.headers.has("next-action");
 
   // Every redirect must carry the cookies set above (a refreshed session),
@@ -89,15 +92,22 @@ export async function updateSession(request: NextRequest) {
   // itself calls requireRole(), which redirects in a way Next.js handles.
   if (!userId && !isPublic && !isServerAction) {
     const url = request.nextUrl.clone();
-    url.pathname = "/login";
+    url.pathname = app ? `/login/${app.slug}` : "/login";
     url.search = path && path !== "/" ? `?next=${encodeURIComponent(path)}` : "";
+    return redirectTo(url);
+  }
+
+  // On a business's own address, the general sign-in page is that business's.
+  if (!userId && app && path === "/login") {
+    const url = request.nextUrl.clone();
+    url.pathname = `/login/${app.slug}`;
     return redirectTo(url);
   }
 
   // Signed in already: a business's own sign-in page opens that business.
   if (userId && (path === "/login" || path.startsWith("/login/"))) {
     const url = request.nextUrl.clone();
-    const slug = path.startsWith("/login/") ? path.slice("/login/".length).split("/")[0] : "";
+    const slug = path.startsWith("/login/") ? path.slice("/login/".length).split("/")[0] : (app?.slug ?? "");
     url.pathname = slug ? `/o/${slug}` : "/dashboard";
     url.search = "";
     return redirectTo(url);
@@ -108,7 +118,7 @@ export async function updateSession(request: NextRequest) {
   const chosen = request.cookies.get(TENANT_COOKIE)?.value;
   if (userId && request.method === "GET" && !isPublic && !under(path, TENANT_PATHS) && !(chosen && UUID_RE.test(chosen))) {
     const url = request.nextUrl.clone();
-    url.pathname = "/o";
+    url.pathname = app ? `/o/${app.slug}` : "/o";
     url.search = `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
     return redirectTo(url);
   }
