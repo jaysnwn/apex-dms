@@ -33,7 +33,7 @@ export type BillingProps = {
   brands: Brand[];
   defaultBrandId?: string;
   presetRetailer?: PickerRetailer;
-  initial?: { orderId: string; orderNo: string; retailer: PickerRetailer; creditDays: number; notes: string; lines: BuilderLine[]; salesmanId?: string | null };
+  initial?: { orderId: string; orderNo: string; retailer: PickerRetailer; creditDays: number; notes: string; lines: BuilderLine[]; salesmanId?: string | null; orderDate?: string };
   salesmen?: SalesmanOption[];
   initialCatalogue?: { brandId: string; products: PickerProduct[]; categories: { id: string; name: string }[] };
 };
@@ -90,6 +90,8 @@ export function BillingScreen({ role, companyState, maxSalesmanDiscount, billing
   // salesman; a Manager / Super Admin may choose another one or Office.
   const [salesman, setSalesman] = useState(initial ? (initial.salesmanId ?? OFFICE) : "");
   const [salesmanPicked, setSalesmanPicked] = useState(false);
+  // Super Admin, Manager and Billing may date the quotation (any day up to today).
+  const [orderDate, setOrderDate] = useState(initial?.orderDate ?? todayIST());
   const shopOfSalesman = useRef(initial?.retailer.id ?? null);
   const [error, setError] = useState<{ message: string; hint?: string } | null>(null);
   // Auto-save: once there is a retailer and a product, the cart is saved as a real
@@ -166,6 +168,8 @@ export function BillingScreen({ role, companyState, maxSalesmanDiscount, billing
   const totalQty = lines.reduce((t, l) => t + (l.qty || 0), 0);
   const today = todayIST();
   const due = addDays(today, days || 0);
+  // sent only when someone changed it (an opened quotation keeps its own date)
+  const dateChoice = isOffice && orderDate && orderDate <= today && orderDate !== (initial?.orderDate ?? today) ? orderDate : undefined;
   const shortLines = lines.filter((l) => l.qty > (byId.get(l.product.id)?.available ?? l.product.available));
   const shortInfo = shortLines.map((l) => ({ id: l.product.id, name: l.product.name, need: l.qty, have: byId.get(l.product.id)?.available ?? l.product.available }));
   // Bring every short line down to what is in stock (lines with nothing in stock are removed).
@@ -228,7 +232,7 @@ export function BillingScreen({ role, companyState, maxSalesmanDiscount, billing
   }
   // ---- saving ----------------------------------------------------------------
   const payloadLines = lines.map((l) => ({ product_id: l.product.id, qty: l.qty, discount_pct: effDisc(l), unit_price: isMgr && l.price !== null ? l.price : null }));
-  const sig = retailer && lines.length ? JSON.stringify([retailer.id, days, notes, payloadLines, salesmanChoice ?? null]) : null;
+  const sig = retailer && lines.length ? JSON.stringify([retailer.id, days, notes, payloadLines, salesmanChoice ?? null, dateChoice ?? null]) : null;
   const sigRef = useRef(sig);
   sigRef.current = sig;
   // What was last saved. Opening an existing quotation counts as saved, so it isn't
@@ -247,7 +251,7 @@ export function BillingScreen({ role, companyState, maxSalesmanDiscount, billing
       const map = Object.fromEntries(Object.entries(savedRef.current).map(([b, v]) => [b, v.orderId]));
       let res: SaveResult;
       try {
-        res = await saveOrder({ orderIds: map, retailerId: retailer.id, creditDays: days, notes, lines: payloadLines, clientUuid: clientKey, confirm: false, salesman: salesmanChoice });
+        res = await saveOrder({ orderIds: map, retailerId: retailer.id, creditDays: days, notes, lines: payloadLines, clientUuid: clientKey, confirm: false, salesman: salesmanChoice, orderDate: dateChoice });
       } catch {
         // No connection: say so and try again a few times on its own.
         const n = (retries.current += 1);
@@ -281,7 +285,7 @@ export function BillingScreen({ role, companyState, maxSalesmanDiscount, billing
     inFlight.current = run;
     try { return await run; } finally { inFlight.current = null; }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the cart of this render; sig changes whenever it does
-  }, [sig, retailer, days, notes, clientKey, salesmanChoice]);
+  }, [sig, retailer, days, notes, clientKey, salesmanChoice, dateChoice]);
 
   // Auto-save shortly after the last change.
   useEffect(() => {
@@ -415,8 +419,16 @@ export function BillingScreen({ role, companyState, maxSalesmanDiscount, billing
             </div>
 
             <dl className="grid content-start grid-cols-[auto_1fr] items-center gap-x-6 gap-y-3 text-sm">
-              <dt className="text-[13px] font-medium text-text">Quotation date</dt>
-              <dd className="tabular text-text">{fmtDate(today)} <span className="text-text-3">· today</span></dd>
+              <dt className="text-[13px] font-medium text-text">{isOffice ? <label htmlFor="qdate">Quotation date</label> : "Quotation date"}</dt>
+              <dd className="tabular text-text">
+                {isOffice ? (
+                  <span className="flex flex-wrap items-center gap-2">
+                    <Input id="qdate" type="date" value={orderDate} max={today} required className="h-9 w-auto"
+                      onChange={(e) => setOrderDate(e.target.value && e.target.value <= today ? e.target.value : today)} />
+                    {orderDate === today ? <span className="text-text-3">today</span> : <button type="button" onClick={() => setOrderDate(today)} className="text-[13px] font-medium text-primary-text hover:underline">Use today</button>}
+                  </span>
+                ) : <>{fmtDate(today)} <span className="text-text-3">· today</span></>}
+              </dd>
 
               <dt className="text-[13px] font-medium text-text"><label htmlFor="terms">Payment terms</label></dt>
               <dd className="flex flex-wrap items-center gap-2">

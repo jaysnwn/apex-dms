@@ -27,6 +27,7 @@ export default async function EditOrderPage({ params }: { params: Promise<{ id: 
           notes: data.order.notes ?? "",
           lines: data.builderLines,
           salesmanId: (data.order.salesman_id as string | null) ?? null,
+          orderDate: data.order.order_date as string,
         }}
       />
     </>

@@ -5186,7 +5186,12 @@ export type Database = {
         Returns: undefined;
       };
       confirm_order: {
-        Args: { p_order_id: string; p_override_credit?: boolean; p_override_stock?: boolean };
+        Args: {
+          p_invoice_date?: string;
+          p_order_id: string;
+          p_override_credit?: boolean;
+          p_override_stock?: boolean;
+        };
         Returns: string;
       };
       create_credit_note: {
@@ -5733,6 +5738,7 @@ export type Database = {
           p_lines: Json;
           p_no_salesman?: boolean;
           p_notes: string;
+          p_order_date?: string;
           p_order_id: string;
           p_retailer_id: string;
           p_salesman?: string;
