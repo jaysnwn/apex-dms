@@ -20,6 +20,7 @@ export const ROLE_LABELS: Record<AppRole, string> = {
 
 export type ModuleKey =
   | "dashboard"
+  | "command"
   | "products"
   | "stock"
   | "purchases"
@@ -53,6 +54,8 @@ const ALL: AppRole[] = [...STAFF];
 export const MODULES: ModuleDef[] = [
   { key: "dashboard", label: "Dashboard", href: "/dashboard", milestone: "M0", ready: true, roles: ALL, group: "main",
     description: "Today at a glance." },
+  { key: "command", label: "Command Center", href: "/command", milestone: "M6", ready: true, roles: ["super_admin", "manager"], group: "main",
+    description: "Sales, collections, salesman leaderboards and targets for any period." },
   { key: "products", label: "Products", href: "/products", milestone: "M1", ready: true, roles: ALL, group: "main",
     description: "Catalogue with photos, prices, GST, barcode search." },
   { key: "stock", label: "Inventory", href: "/stock", milestone: "M1", ready: true,

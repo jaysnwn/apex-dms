@@ -19,7 +19,8 @@ function niceMax(v: number) {
 }
 
 // Column chart over time (one series). Hover shows the exact value.
-export function ColumnChart({ data, height = 200, label = "Sales", color = "var(--blue-600)" }: { data: { label: string; value: number }[]; height?: number; label?: string; color?: string }) {
+// `sub` (optional) adds a second line to the hover note, e.g. "12 invoices".
+export function ColumnChart({ data, height = 200, label = "Sales", color = "var(--blue-600)" }: { data: { label: string; value: number; sub?: string }[]; height?: number; label?: string; color?: string }) {
   const [hover, setHover] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const { reduced } = usePrefs();
@@ -44,7 +45,8 @@ export function ColumnChart({ data, height = 200, label = "Sales", color = "var(
   const innerW = W - padL - 8, innerH = H - padB - padT;
   const slot = innerW / Math.max(data.length, 1);
   const bw = Math.min(24, slot * 0.7);
-  const ticks = [0, max / 2, max];
+  // nothing to show: a single zero line (halves of the placeholder scale would read 0 / 1 / 1)
+  const ticks = data.some((d) => d.value > 0) ? [0, max / 2, max] : [0];
   return (
     <div className="relative">
       <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`${label} chart`}>
@@ -63,7 +65,7 @@ export function ColumnChart({ data, height = 200, label = "Sales", color = "var(
           const y = padT + innerH - h;
           const r = Math.min(4, h);
           return (
-            <g key={i} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
+            <g key={i} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onClick={() => setHover((h) => (h === i ? null : i))}>
               <rect x={padL + i * slot} y={padT} width={slot} height={innerH} fill="transparent" />
               {h > 0 && (
                 <path
@@ -82,8 +84,9 @@ export function ColumnChart({ data, height = 200, label = "Sales", color = "var(
         })}
       </svg>
       {hover !== null && data[hover] && (
-        <div className="pointer-events-none absolute top-0 rounded-md bg-neutral-900 px-2 py-1 text-xs text-on-fill shadow-[var(--shadow-raised)]" style={{ left: `${((padL + hover * slot + slot / 2) / W) * 100}%`, transform: "translateX(-50%)" }}>
+        <div className="pointer-events-none absolute top-0 rounded-md whitespace-nowrap bg-neutral-900 px-2 py-1 text-xs text-on-fill shadow-[var(--shadow-raised)]" style={{ left: `${((padL + hover * slot + slot / 2) / W) * 100}%`, transform: "translateX(-50%)" }}>
           {data[hover].label}: <span className="tabular font-semibold">{money(data[hover].value)}</span>
+          {data[hover].sub && <span className="block text-on-fill/75">{data[hover].sub}</span>}
         </div>
       )}
     </div>

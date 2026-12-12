@@ -44,11 +44,12 @@ export function ActionTile({
 
 // Month KPI: label, big figure (counts up once), optional trend line.
 export function KpiTile({
-  id, label, value, full, sub, href, trend,
+  id, label, value, full, sub, href, trend, format = "inrCompact",
 }: {
   id: string;
   label: string;
   value: number;
+  format?: "inrCompact" | "int";
   full: string;
   sub?: string;
   href?: string;
@@ -58,7 +59,7 @@ export function KpiTile({
     <div className="flex h-full flex-col gap-1.5 rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-[160ms] hover:border-field/40">
       <div className="text-[13px] text-text-2">{label}</div>
       <div title={full}>
-        <CountUp id={id} value={value} format="inrCompact" className="tabular block text-[28px] leading-tight font-semibold tracking-[-0.025em] whitespace-nowrap text-text" />
+        <CountUp id={id} value={value} format={format} className="tabular block text-[28px] leading-tight font-semibold tracking-[-0.025em] whitespace-nowrap text-text" />
         <span className="sr-only">{full}</span>
       </div>
       <div className="mt-auto flex items-end justify-between gap-3">

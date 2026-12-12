@@ -1,5 +1,5 @@
 import {
-  Activity, BarChart3, FileSpreadsheet, Boxes, LayoutDashboard, Package, PackagePlus, Receipt, Route, ScrollText,
+  Activity, BarChart3, Gauge, FileSpreadsheet, Boxes, LayoutDashboard, Package, PackagePlus, Receipt, Route, ScrollText,
   Settings, ShoppingCart, Store, Truck, Upload, Users, Wallet, type LucideIcon,
 } from "lucide-react";
 import type { AppRole, ModuleDef, ModuleKey } from "@/lib/roles";
@@ -12,6 +12,7 @@ const starts = (base: string) => (p: string) => p === base || p.startsWith(base 
 
 const ITEMS: (Omit<NavItem, "match"> & { match?: NavItem["match"]; group: string | null })[] = [
   { key: "dashboard", module: "dashboard", label: "Dashboard", short: "Home", href: "/dashboard", icon: LayoutDashboard, group: null },
+  { key: "command", module: "command", label: "Command Center", short: "Command", href: "/command", icon: Gauge, group: null, match: starts("/command") },
   // One menu item for all of Sales. It opens /sales: four boxes (New sale,
   // Quotations, Pending for dispatch, Invoices), which then show as tabs.
   { key: "sales", module: "sales", label: "Sales", href: "/sales", icon: ShoppingCart, group: null, match: starts("/sales") },

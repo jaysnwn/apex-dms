@@ -16,6 +16,7 @@ export const SCREENS = [
   "/gst", "/gst/[month]/[tab]", "/import",
   "/m", "/m/collect", "/m/collections", "/m/expenses", "/m/incentive", "/m/more", "/m/notifications", "/m/order", "/m/orders", "/m/orders/[id]", "/m/orders/[id]/edit",
   "/m/outlets", "/m/outlets/[id]", "/m/outlets/new", "/m/route", "/m/routes", "/m/routes/[id]",
+  "/command", "/command/salesman/[id]",
   "/payments", "/payments/[id]", "/payments/new", "/payments/office", "/payments/outstanding", "/payments/promises", "/payments/verify",
   "/products", "/products/[id]", "/products/[id]/edit", "/products/new", "/products/settings",
   "/purchases", "/purchases/[id]", "/purchases/[id]/edit", "/purchases/bills", "/purchases/new", "/purchases/orders",
