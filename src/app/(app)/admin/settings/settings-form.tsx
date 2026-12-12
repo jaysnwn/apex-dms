@@ -88,8 +88,8 @@ export function SettingsForm({ settings }: { settings: CompanySettings }) {
         <Input id="salesman_max_discount" name="salesman_max_discount" type="number" min={0} max={100} step="0.5" defaultValue={settings.salesman_max_discount} required />
       </div>
       <fieldset className="rounded-xl bg-sunken p-3 text-sm sm:col-span-2">
-        <legend className="sr-only">Payment methods</legend>
-        <b>Customers pay by</b><span className="block text-xs text-text-2">Only these show when you record a payment. Choose at least one.</span>
+        <legend className="sr-only">Customers pay by</legend>
+        <b aria-hidden="true">Customers pay by</b><span className="block text-xs text-text-2">Only these show when you record a payment. Choose at least one.</span>
         <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
           {ALL_PAYMENT_METHODS.map((m) => (
             <label key={m} className="flex items-center gap-2">
