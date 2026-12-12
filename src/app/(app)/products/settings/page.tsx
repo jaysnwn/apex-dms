@@ -42,7 +42,7 @@ export default async function ProductSettingsPage() {
               <input type="hidden" name="kind" value="brands" />
               <div className="grid grid-cols-[1fr_96px] gap-2">
                 <Input name="name" placeholder="Brand name" required />
-                <Input name="code" placeholder="Code" required maxLength={2} className="uppercase" aria-label="Short code" />
+                <Input name="code" placeholder="Code" required maxLength={4} className="uppercase" aria-label="Short code" />
               </div>
             </ActionForm>
           )}

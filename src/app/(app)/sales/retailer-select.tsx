@@ -8,6 +8,7 @@ import { inr } from "@/lib/format";
 import { GST_STATES } from "@/lib/states";
 import { quickCreateRetailer, searchRetailers, updateRetailerBilling, type PickerRetailer } from "./actions";
 import { tenantKey } from "@/lib/supabase/client";
+import { termsFor, type Terms } from "@/lib/business-shared";
 
 // recent shops on this device, per business (tenant)
 const RECENT_KEY = "dms.recentRetailers";
@@ -33,7 +34,8 @@ export const RetailerSelect = forwardRef<HTMLInputElement, {
   onChange: (r: PickerRetailer | null) => void;
   canEditDetails?: boolean;
   companyState?: string;
-}>(function RetailerSelect({ value, onChange, canEditDetails = false, companyState = "27" }, ref) {
+  terms?: Terms;
+}>(function RetailerSelect({ value, onChange, canEditDetails = false, companyState = "27", terms = termsFor(null) }, ref) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<PickerRetailer[]>([]);
   const [recent, setRecent] = useState<PickerRetailer[]>([]);
@@ -104,7 +106,7 @@ export const RetailerSelect = forwardRef<HTMLInputElement, {
             placeholder="Search retailer: shop, owner, mobile or GSTIN" className="h-12 pl-10 text-base" autoComplete="off" />
         </div>
         <Button className="h-12 bg-primary hover:bg-primary-hover" onClick={() => setCreating(true)}>
-          <UserPlus className="size-4" /> <span className="hidden sm:inline">Add New Retailer</span>
+          <UserPlus className="size-4" /> <span className="hidden sm:inline">Add New {terms.one}</span>
         </Button>
       </div>
       {!open && recent.length > 0 && (
@@ -121,7 +123,7 @@ export const RetailerSelect = forwardRef<HTMLInputElement, {
         <ul className="absolute z-30 mt-1 max-h-80 w-full overflow-auto rounded-xl border border-slate-200 bg-surface py-1 shadow-lg">
           {results.length === 0 ? (
             <li className="px-3 py-3 text-sm text-slate-500">
-              No retailer found. <button className="font-semibold text-primary-text underline" onClick={() => setCreating(true)}>+ Add New Retailer</button>
+              No {terms.oneLower} found. <button className="font-semibold text-primary-text underline" onClick={() => setCreating(true)}>+ Add New {terms.one}</button>
             </li>
           ) : results.map((r, i) => (
             <li key={r.id}>
@@ -139,13 +141,13 @@ export const RetailerSelect = forwardRef<HTMLInputElement, {
           </li>
         </ul>
       )}
-      {creating && <QuickRetailerDialog initialName={/^[0-9]{10}$/.test(q.trim()) ? "" : q} initialMobile={/^[0-9]{10}$/.test(q.trim()) ? q.trim() : ""} companyState={companyState}
+      {creating && <QuickRetailerDialog initialName={/^[0-9]{10}$/.test(q.trim()) ? "" : q} initialMobile={/^[0-9]{10}$/.test(q.trim()) ? q.trim() : ""} companyState={companyState} terms={terms}
         onClose={() => setCreating(false)} onCreated={(r) => { rememberRetailer(r); onChange(r); setCreating(false); setOpen(false); }} />}
     </div>
   );
 });
 
-function QuickRetailerDialog({ initialName, initialMobile, companyState, onClose, onCreated }: { initialName: string; initialMobile: string; companyState: string; onClose: () => void; onCreated: (r: PickerRetailer) => void }) {
+function QuickRetailerDialog({ initialName, initialMobile, companyState, terms, onClose, onCreated }: { initialName: string; initialMobile: string; companyState: string; terms: Terms; onClose: () => void; onCreated: (r: PickerRetailer) => void }) {
   const [form, setForm] = useState({ shop_name: initialName, mobile: initialMobile, owner_name: "", gstin: "", billing_address: "", billing_city: "", billing_pincode: "", billing_state_code: companyState });
   const [more, setMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -166,7 +168,7 @@ function QuickRetailerDialog({ initialName, initialMobile, companyState, onClose
   return (
     <Dialog title="Add new retailer" onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); save(false); }} className="grid gap-3 sm:grid-cols-2">
-        <div className="sm:col-span-2"><Label htmlFor="qr-shop">Retailer / shop name</Label><Input id="qr-shop" value={form.shop_name} onChange={set("shop_name")} autoFocus required /></div>
+        <div className="sm:col-span-2"><Label htmlFor="qr-shop">{terms.one} / shop name</Label><Input id="qr-shop" value={form.shop_name} onChange={set("shop_name")} autoFocus required /></div>
         <div className="sm:col-span-2"><Label htmlFor="qr-mobile">Mobile number</Label><Input id="qr-mobile" value={form.mobile} onChange={set("mobile")} inputMode="tel" maxLength={14} required /></div>
         {!more ? (
           <button type="button" onClick={() => setMore(true)} className="text-left text-sm font-medium text-primary-text hover:underline sm:col-span-2">+ GSTIN, address and contact person (optional — can be added later)</button>

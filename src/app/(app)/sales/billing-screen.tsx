@@ -21,12 +21,14 @@ import { OFFICE, type SalesmanOption } from "@/lib/salesman";
 import { askConfirm } from "@/components/confirm";
 import { DocSteps } from "./doc-steps";
 import { tenantKey } from "@/lib/supabase/client";
+import { termsFor, type Terms } from "@/lib/business-shared";
 
 export type BuilderLine = { product: PickerProduct; qty: number; discount: number; price: number | null };
 type Brand = { id: string; name: string; code: string };
 
 export type BillingProps = {
   role: string;
+  terms?: Terms; // what this business calls its customers
   companyState: string;
   maxSalesmanDiscount: number;
   billingMaxDiscount: number;
@@ -57,7 +59,7 @@ function matches(p: PickerProduct, q: string) {
   return norm(q).split(/\s+/).filter(Boolean).every((w) => hay.includes(w) || compact.includes(w));
 }
 
-export function BillingScreen({ role, companyState, maxSalesmanDiscount, billingMaxDiscount, brands, defaultBrandId, presetRetailer, initial, initialCatalogue, salesmen = [] }: BillingProps) {
+export function BillingScreen({ role, terms = termsFor(null), companyState, maxSalesmanDiscount, billingMaxDiscount, brands, defaultBrandId, presetRetailer, initial, initialCatalogue, salesmen = [] }: BillingProps) {
   const router = useRouter();
   const isOffice = role === "super_admin" || role === "manager" || role === "billing";
   const isMgr = role === "super_admin" || role === "manager";
@@ -406,10 +408,10 @@ export function BillingScreen({ role, companyState, maxSalesmanDiscount, billing
           <div className="grid gap-x-10 gap-y-4 lg:grid-cols-[1.25fr_1fr]">
             <div>
               <div className="mb-1.5 flex items-center justify-between">
-                <span className="text-[13px] font-medium text-text">Retailer</span>
+                <span className="text-[13px] font-medium text-text">{terms.one}</span>
                 <Kbd>F4</Kbd>
               </div>
-              <RetailerSelect ref={retailerRef} value={retailer} onChange={chooseRetailer} canEditDetails={isOffice} companyState={companyState} />
+              <RetailerSelect ref={retailerRef} value={retailer} onChange={chooseRetailer} canEditDetails={isOffice} companyState={companyState} terms={terms} />
               {missing.length > 0 && (
                 <div className="mt-2"><Alert tone="amber">A GST invoice to this shop needs its <b>{missing.join(" and ")}</b>. <button type="button" onClick={() => setEditingDetails(true)} className="font-semibold underline underline-offset-2">Add now</button></Alert></div>
               )}

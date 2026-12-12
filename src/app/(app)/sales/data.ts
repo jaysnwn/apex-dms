@@ -4,11 +4,12 @@ import { createClient } from "@/lib/supabase/server";
 import { getBrandContext } from "@/lib/brand";
 import type { BuilderLine } from "./order-builder";
 import type { PickerRetailer } from "./actions";
+import { termsFor } from "@/lib/business-shared";
 
 export async function builderOptions() {
   const supabase = await createClient();
   const [{ data: co }, ctx, { data: people }] = await Promise.all([
-    supabase.from("company_settings").select("state_code, salesman_max_discount, billing_max_discount").single(),
+    supabase.from("company_settings").select("state_code, salesman_max_discount, billing_max_discount, customer_term").single(),
     getBrandContext(),
     activeSalesmen(),
   ]);
@@ -19,6 +20,7 @@ export async function builderOptions() {
     brands: ctx.brands.map((b) => ({ id: b.id, name: b.name, code: b.code })),
     defaultBrandId: ctx.current?.id,
     salesmen: people ?? [],
+    terms: termsFor(co?.customer_term === "distributor" ? "distributor" : "retailer"),
   };
 }
 

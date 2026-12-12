@@ -146,6 +146,7 @@ export type Database = {
           address: string | null;
           bank_details: string | null;
           billing_max_discount: number;
+          customer_term: string | null;
           doc_prefix: string;
           email: string | null;
           expense_claim_days: number;
@@ -157,6 +158,7 @@ export type Database = {
           legal_name: string;
           live_location_minutes: number;
           logo_path: string | null;
+          payment_methods: Database["public"]["Enums"]["payment_method"][] | null;
           phone: string | null;
           reorder_cover_days: number;
           reorder_lead_days: number;
@@ -171,6 +173,7 @@ export type Database = {
           address?: string | null;
           bank_details?: string | null;
           billing_max_discount?: number;
+          customer_term?: string | null;
           doc_prefix?: string;
           email?: string | null;
           expense_claim_days?: number;
@@ -182,6 +185,7 @@ export type Database = {
           legal_name: string;
           live_location_minutes?: number;
           logo_path?: string | null;
+          payment_methods?: Database["public"]["Enums"]["payment_method"][] | null;
           phone?: string | null;
           reorder_cover_days?: number;
           reorder_lead_days?: number;
@@ -195,6 +199,7 @@ export type Database = {
           address?: string | null;
           bank_details?: string | null;
           billing_max_discount?: number;
+          customer_term?: string | null;
           doc_prefix?: string;
           email?: string | null;
           expense_claim_days?: number;
@@ -206,6 +211,7 @@ export type Database = {
           legal_name?: string;
           live_location_minutes?: number;
           logo_path?: string | null;
+          payment_methods?: Database["public"]["Enums"]["payment_method"][] | null;
           phone?: string | null;
           reorder_cover_days?: number;
           reorder_lead_days?: number;

@@ -13,6 +13,7 @@ import { ClassifyButton } from "./[id]/classify-button";
 import { searchSource, searchWords } from "@/lib/search-words";
 import { allRows } from "@/lib/all-rows";
 import { required } from "@/lib/required";
+import { getBusinessSettings } from "@/lib/business";
 
 
 const STATUS_TONE = { active: "green", on_hold: "amber", blocked: "red", inactive: "slate" } as const;
@@ -24,6 +25,7 @@ export type RetailerListParams = { q?: string; route?: string; salesman?: string
 export async function RetailerList({ personal, sp }: { personal: boolean; sp: RetailerListParams }) {
   const { profile } = await requireRole();
   const supabase = await createClient();
+  const { terms } = await getBusinessSettings();
   const role = profile.role;
   const canCreate = role !== "warehouse";
   const isOffice = role === "super_admin" || role === "manager" || role === "billing";
@@ -55,7 +57,7 @@ export async function RetailerList({ personal, sp }: { personal: boolean; sp: Re
   return (
     <>
       <PageHeader
-        title="Retailers"
+        title={terms.many}
         description={personal
           ? `${list.length} personal customer${list.length === 1 ? "" : "s"}`
           : `${list.length} retailer${list.length === 1 ? "" : "s"}${role === "salesman" ? " on your routes" : ""}`}
@@ -75,7 +77,7 @@ export async function RetailerList({ personal, sp }: { personal: boolean; sp: Re
         }
       />
       <Tabs items={[
-        { href: "/retailers", label: "Retailers", exact: true },
+        { href: "/retailers", label: terms.many, exact: true },
         { href: "/retailers/personal", label: "Personal", exact: true, count: personalIds.length },
       ]} />
 
@@ -118,7 +120,7 @@ export async function RetailerList({ personal, sp }: { personal: boolean; sp: Re
           <table className="w-full text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium text-slate-500">
               <tr>
-                <th className="px-4 py-2.5">Retailer</th>
+                <th className="px-4 py-2.5">{terms.one}</th>
                 <th className="px-3 py-2.5">Mobile</th>
                 <th className="hidden px-3 py-2.5 md:table-cell">Route · Salesman</th>
                 <th className="hidden px-3 py-2.5 lg:table-cell">Credit</th>

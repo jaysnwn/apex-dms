@@ -288,7 +288,7 @@ export async function gstWorkbook(d: GstPeriodData, b: GstBuild, month: string):
   const s = wb.addWorksheet("Summary");
   s.columns = [{ width: 44 }, { width: 10 }, { width: 16 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 16 }];
   s.addRow([`${d.company?.legal_name ?? ""} — GST ${monthLabel(month)}`]).font = { bold: true, size: 13 };
-  s.addRow([`GSTIN ${d.company?.gstin ?? "not set"} · CONQRETE documents only (BLUEI is non-GST)`]);
+  s.addRow([`GSTIN ${d.company?.gstin ?? "not set"} · GST brands' documents only (non-GST brands are left out)`]);
   s.addRow([]);
   s.addRow(["", "Count", "Taxable value", "CGST", "SGST", "IGST", "Total"]).font = { bold: true };
   const line = (label: string, t: Totals) => s.addRow([label, t.count, t.taxable, t.cgst, t.sgst, t.igst, t.total]);

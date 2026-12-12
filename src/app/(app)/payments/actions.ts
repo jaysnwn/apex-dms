@@ -5,6 +5,8 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { required } from "@/lib/required";
 import { flushPushLater } from "@/lib/push";
+import { getBusinessSettings } from "@/lib/business";
+import { PAYMENT_METHOD } from "@/lib/status";
 
 export type OpenInvoice = {
   invoice_id: string;
@@ -60,7 +62,8 @@ export async function recordPayment(input: {
   salesman?: string;
 }): Promise<{ id?: string; error?: string }> {
   await requireRole("super_admin", "manager", "billing", "salesman");
-  if (input.method !== "cash" && input.method !== "upi") return { error: "Shops pay by cash or UPI only." };
+  const { paymentMethods } = await getBusinessSettings();
+  if (!paymentMethods.includes(input.method)) return { error: `This business takes payments by ${paymentMethods.map((m) => PAYMENT_METHOD[m]).join(", ")} only.` };
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("record_payment", {
     p_retailer_id: input.retailerId,
