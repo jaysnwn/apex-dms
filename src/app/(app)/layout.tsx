@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { DeviceGuard } from "@/components/device-guard";
 import { ErrorListener } from "@/components/error-listener";
 import { Shell } from "@/components/shell";
 import { requireRole } from "@/lib/auth";
@@ -31,6 +32,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       customers={business.terms.many}
     >
       <ErrorListener />
+      <DeviceGuard />
       {children}
     </Shell>
   );

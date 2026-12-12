@@ -64,7 +64,7 @@ export async function updateSession(request: NextRequest) {
   if (userId && !isPublic) {
     const seen = Number(request.cookies.get(IDLE_COOKIE)?.value ?? 0);
     const now = Date.now();
-    // A salesman's phone stays signed in until he signs out (KEEP_COOKIE).
+    // The login's device in use stays signed in until they sign out (KEEP_COOKIE, every role since 0056).
     const keep = request.cookies.get(KEEP_COOKIE)?.value === userId;
     if (seen && now - seen > IDLE_LIMIT_MS && !keep) {
       await supabase.auth.signOut();

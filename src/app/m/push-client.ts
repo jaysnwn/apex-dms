@@ -87,13 +87,5 @@ export async function refreshPush(): Promise<void> {
   }
 }
 
-// A short name for this phone, shown on the other phone's "signed in elsewhere" question.
-export function deviceLabel(): string {
-  if (typeof navigator === "undefined") return "Phone";
-  const ua = navigator.userAgent;
-  const os = /Android/i.test(ua) ? "Android" : /iPhone|iPad|iPod/i.test(ua) ? "iPhone" : /Windows/i.test(ua) ? "Windows PC" : /Mac OS X/i.test(ua) ? "Mac" : /Linux/i.test(ua) ? "Linux PC" : "Device";
-  const model = ua.match(/Android [\d.]+; ([^;)]+?)(?: Build|\))/i)?.[1]?.trim();
-  const browser = /EdgA?\//.test(ua) ? "Edge" : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /FxiOS|Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "browser";
-  const name = model && model !== "K" ? `${model} (${os})` : os;
-  return `${name} · ${browser}`.slice(0, 120);
-}
+// A short name for this phone (shared with the office app since 0056).
+export { deviceLabel } from "@/lib/device";

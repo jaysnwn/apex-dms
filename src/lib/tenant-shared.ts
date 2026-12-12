@@ -18,13 +18,15 @@ export const TENANT_HEADER = "x-tenant-id";
 // for access, which the database decides from the session token itself.
 export const OWNER_COOKIE = "dms_uid";
 
-// Signed out after this long without any request (salesmen: overnight).
+// Signed out after this long without any request, unless this browser is the
+// login's device in use (KEEP_COOKIE) — since 0056 that is every login's.
 export const IDLE_COOKIE = "dms_seen";
 export const IDLE_LIMIT_MS = 12 * 60 * 60 * 1000;
 
-// A salesman's phone stays signed in until he signs out (or signs in on another
-// phone): set once the phone is his phone in use (device_check), it turns the
-// idle sign-out off for this browser. Office logins keep the 12-hour rule.
+// A login's device in use stays signed in until the person signs out (or the
+// login is taken over on another device): set once device_check says "ok", it
+// turns the idle sign-out off for this browser. Salesmen since 0049, every
+// role (office, warehouse, CA) since 0056.
 export const KEEP_COOKIE = "dms_keep";
 
 // APEX TRADING CO. (tenant 1). Used only to move offline data saved on phones

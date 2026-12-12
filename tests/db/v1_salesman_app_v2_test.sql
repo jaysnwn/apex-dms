@@ -308,7 +308,7 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002
 select set_config('request.jwt.claims', '{"session_id":"sess-M"}', false);
 set role authenticated;
 do $$ begin
-  assert public.device_check('Manager PC') ->> 'status' = 'ok', 'office staff are not held to one device';
+  assert public.device_check('Manager PC') ->> 'status' = 'ok', 'manager''s first device is taken without asking';
   assert public.device_reset('00000000-0000-0000-0000-000000000005') = 1, 'manager ends the phone';
 end $$;
 reset role;
