@@ -5,7 +5,10 @@ import { requireRole } from "@/lib/auth";
 import { date, dateTime, inr, qty } from "@/lib/format";
 import { ORDER_STATUS } from "@/lib/status";
 import { Alert, Badge, cn } from "@/components/ui";
-import { builderOptions, loadOrder } from "../../data";
+import { activeSalesmen, builderOptions, loadOrder } from "../../data";
+import { ChangeSalesmanButton } from "@/components/change-salesman-button";
+import { setSalesSalesman } from "../../../payments/actions";
+import { salesmanName } from "@/lib/salesman";
 import { OrderActions } from "./order-actions";
 import { InvoiceDraft } from "./invoice-draft";
 import { DocSteps } from "../../doc-steps";
@@ -55,6 +58,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   }
 
   // ---- Step 1: the quotation ----
+  const { data: salesmen } = isOffice ? await activeSalesmen() : { data: [] };
   return (
     <div className="space-y-4 pb-6">
       {saved && (
@@ -66,6 +70,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       {isQuote && (
         <div className="flex flex-wrap items-start gap-3">
           <OrderActions orderId={id} canInvoice={isOffice} canEdit={isOffice || order.created_by === user.id} />
+          {isManager && (
+            <ChangeSalesmanButton action={setSalesSalesman} kind="order" id={id} current={order.salesman_id ?? null} salesmen={salesmen}
+              note="Once invoiced, it counts in this salesman's sales target. It shows in his app." />
+          )}
           <DocSteps at={0} className="ml-auto hidden md:flex" />
         </div>
       )}
@@ -94,6 +102,12 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               <dd className="text-text">{order.credit_days === 0 ? "Immediate payment" : `${order.credit_days} days`}</dd>
               <dt className="text-[13px] font-medium text-text">Due date</dt>
               <dd className="text-xs text-text-2">Set when invoiced · <span className="tabular">{date(new Date(Date.now() + order.credit_days * 864e5).toISOString())}</span> if invoiced today</dd>
+              {isOffice && (
+                <>
+                  <dt className="text-[13px] font-medium text-text">Salesman</dt>
+                  <dd className="text-text">{salesmanName(order.salesman_id, salesmen)}</dd>
+                </>
+              )}
             </dl>
           </div>
         </div>

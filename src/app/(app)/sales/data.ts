@@ -7,9 +7,10 @@ import type { PickerRetailer } from "./actions";
 
 export async function builderOptions() {
   const supabase = await createClient();
-  const [{ data: co }, ctx] = await Promise.all([
+  const [{ data: co }, ctx, { data: people }] = await Promise.all([
     supabase.from("company_settings").select("state_code, salesman_max_discount, billing_max_discount").single(),
     getBrandContext(),
+    activeSalesmen(),
   ]);
   return {
     companyState: (co?.state_code as string) ?? "27",
@@ -17,7 +18,15 @@ export async function builderOptions() {
     billingMaxDiscount: Number(co?.billing_max_discount ?? 10),
     brands: ctx.brands.map((b) => ({ id: b.id, name: b.name, code: b.code })),
     defaultBrandId: ctx.current?.id,
+    salesmen: people ?? [],
   };
+}
+
+// Working salesmen of this business, for "whose target does this count in".
+export async function activeSalesmen() {
+  const supabase = await createClient();
+  const { data } = await supabase.from("tenant_people").select("id, full_name").eq("role", "salesman").eq("is_active", true).order("full_name");
+  return { data: (data ?? []).map((p) => ({ id: p.id as string, name: (p.full_name as string | null) ?? "Salesman" })) };
 }
 
 // Load an order with everything the builder / order page needs.

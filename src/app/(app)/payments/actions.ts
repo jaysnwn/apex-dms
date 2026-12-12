@@ -56,6 +56,8 @@ export async function recordPayment(input: {
   allocations?: { invoice_id: string; amount: number }[] | null;
   visitId?: string | null;
   clientUuid?: string;
+  // Manager / Super Admin only: whose collection target it counts in ("office" = nobody).
+  salesman?: string;
 }): Promise<{ id?: string; error?: string }> {
   await requireRole("super_admin", "manager", "billing", "salesman");
   if (input.method !== "cash" && input.method !== "upi") return { error: "Shops pay by cash or UPI only." };
@@ -72,6 +74,7 @@ export async function recordPayment(input: {
     p_allocations: input.allocations && input.allocations.length ? input.allocations : null,
     p_visit_id: input.visitId ?? null,
     p_client_uuid: input.clientUuid ?? null,
+    ...(input.salesman ? (input.salesman === "office" ? { p_no_salesman: true } : { p_salesman: input.salesman }) : {}),
   });
   if (error) return { error: error.message };
   await flushPushLater();
@@ -193,5 +196,23 @@ export async function changePaymentDate(paymentId: string, date: string, reason:
   if (error) return { error: error.message };
   revalidatePath("/payments");
   revalidatePath(`/payments/${paymentId}`);
+  return { ok: true };
+}
+
+// Whose target an order or payment counts in (Manager / Super Admin). null = Office.
+export async function setSalesSalesman(kind: "order" | "payment", id: string, salesmanId: string | null, reason: string): Promise<{ ok?: boolean; error?: string }> {
+  await requireRole("super_admin", "manager");
+  if (!reason.trim()) return { error: "Enter the reason." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_sales_salesman", {
+    p_kind: kind, p_id: id, p_salesman: salesmanId as string, p_reason: reason.trim(),
+  });
+  if (error) return { error: error.message };
+  await flushPushLater();
+  revalidatePath("/payments");
+  revalidatePath("/payments/office");
+  revalidatePath("/sales/quotations");
+  revalidatePath("/dashboard");
+  revalidatePath(kind === "payment" ? `/payments/${id}` : `/sales/orders/${id}`);
   return { ok: true };
 }
