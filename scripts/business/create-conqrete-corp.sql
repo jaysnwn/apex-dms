@@ -50,7 +50,7 @@ values ('cc300000-0000-4000-8000-000000000001', 'CONQRETE Sangamner', 'Plot No 8
 
 -- Owners: Super Admin of the new business, with access to its brand.
 -- (Edit this list for production.)
-with owners(email) as (values ('qa.admin@staging.dms.test'), ('apex.admin@staging.dms.test')),
+with owners(email) as (values ('apex.admin@staging.dms.test')),
      people as (select p.id from public.profiles p join owners o on lower(p.email) = lower(o.email))
 insert into public.tenant_members (tenant_id, user_id, role, is_active)
 select 'cc000000-0000-4000-8000-0000000000cc', id, 'super_admin', true from people;
