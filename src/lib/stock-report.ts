@@ -9,6 +9,8 @@ import { StockReportPdf, type StockReportData } from "@/pdf/stock-report";
 import { brandTone } from "@/lib/brand-style";
 import { fetchAll } from "@/lib/reports";
 import { getCompanyLogoFile } from "@/lib/branding";
+import { cachedFile } from "@/lib/file-cache";
+import { fetchMedia } from "@/lib/media";
 import { warehouseOr } from "@/lib/warehouse-scope";
 
 type Opts = { brandId: string; warehouseId?: string | null; withValue: boolean; userName: string };
@@ -53,8 +55,8 @@ export async function stockReportPdf(o: Opts) {
   registerFonts();
   let logo: StockReportData["brand"]["logo"] = null;
   if (d.brand.logo_path && /\.(png|jpe?g)$/i.test(d.brand.logo_path)) {
-    const { data: blob } = await d.supabase.storage.from("product-images").download(d.brand.logo_path);
-    if (blob) logo = { data: Buffer.from(await blob.arrayBuffer()), format: /\.png$/i.test(d.brand.logo_path) ? "png" : "jpg" };
+    const file = await cachedFile(`product-images/${d.brand.logo_path}`, () => fetchMedia("product-images", d.brand.logo_path as string));
+    if (file) logo = { data: file, format: /\.png$/i.test(d.brand.logo_path) ? "png" : "jpg" };
   }
   const byCat = new Map<string, Item[]>();
   for (const it of d.items) byCat.set(it.category, [...(byCat.get(it.category) ?? []), it]);

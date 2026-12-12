@@ -2,7 +2,7 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import { addDays, todayIST } from "@/lib/gst";
-import { signProductImages } from "@/lib/images";
+import { productImageUrls } from "@/lib/images";
 import { toShops, toSummary, type IncentiveShop, type IncentiveSummary } from "@/lib/incentive";
 import { allRows } from "@/lib/all-rows";
 
@@ -204,7 +204,7 @@ export async function getCatalogue(supabase: SupabaseServer): Promise<{ items: C
     supabase.from("company_settings").select("salesman_max_discount").maybeSingle(),
   ]);
   const sMap = new Map((stock ?? []).map((s) => [s.product_id as string, Number(s.available)]));
-  const urls = await signProductImages(supabase, (rows ?? []).map((r) => r.image_path));
+  const urls = await productImageUrls((rows ?? []).map((r) => r.image_path), 600);
   return {
     items: (rows ?? []).map((r) => ({
       id: r.id, name: r.name, sku: r.sku, brand_id: r.brand_id, brand_name: r.brand_name, category: r.category_name, unit_code: r.unit_code,

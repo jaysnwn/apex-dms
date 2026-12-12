@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ImagePlus, Trash2 } from "lucide-react";
-import { createClient, tenantStoragePath } from "@/lib/supabase/client";
+import { uploadMedia } from "@/lib/media-client";
 import { setCompanyLogo } from "./actions";
 
 // The business's logo: in the app's menu, on the salesman app, on the
@@ -20,9 +20,8 @@ export function CompanyLogoUpload({ url }: { url: string | null }) {
     if (!/^image\/(png|jpeg)$/.test(file.type)) return setMsg({ error: "Use a PNG (best, with a transparent background) or a JPG." });
     if (file.size > 2 * 1024 * 1024) return setMsg({ error: "The logo must be under 2 MB." });
     setBusy(true); setMsg({});
-    const path = tenantStoragePath(`logo-${Date.now()}.${file.type === "image/png" ? "png" : "jpg"}`);
-    const { error: up } = await createClient().storage.from("branding").upload(path, file, { contentType: file.type, cacheControl: "31536000" });
-    if (up) { setBusy(false); return setMsg({ error: up.message }); }
+    let path: string;
+    try { path = await uploadMedia("company-logo", file); } catch (e) { setBusy(false); return setMsg({ error: (e as Error).message }); }
     const r = await setCompanyLogo(path);
     setBusy(false);
     setMsg(r);

@@ -4,7 +4,7 @@ import { askConfirm } from "@/components/confirm";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ImagePlus, Star, Trash2 } from "lucide-react";
-import { createClient, tenantStoragePath } from "@/lib/supabase/client";
+import { uploadMedia } from "@/lib/media-client";
 import { Alert, Button, cn } from "@/components/ui";
 import { addProductImage, removeProductImage, setPrimaryImage } from "../actions";
 
@@ -39,14 +39,11 @@ export function PhotoManager({ productId, photos, canEdit }: { productId: string
     if (!files?.length) return;
     setBusy(true);
     setError(null);
-    const supabase = createClient();
     try {
       for (const file of Array.from(files)) {
         if (!file.type.startsWith("image/")) throw new Error(`${file.name} is not an image`);
         const blob = await shrink(file);
-        const path = tenantStoragePath(`${productId}/${crypto.randomUUID()}.jpg`);
-        const { error: upErr } = await supabase.storage.from("product-images").upload(path, blob, { contentType: "image/jpeg" });
-        if (upErr) throw new Error(upErr.message);
+        const path = await uploadMedia("product-photo", blob, { target: productId });
         const res = await addProductImage(productId, path);
         if (res.error) throw new Error(res.error);
       }

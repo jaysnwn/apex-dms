@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { LOGO_BUCKET, LOGO_PATH_RE } from "@/lib/branding";
+import { removeMedia } from "@/lib/media";
 import { ALL_PAYMENT_METHODS, DEFAULT_PAYMENT_METHODS } from "@/lib/business-shared";
 
 export type SettingsState = { ok?: string; error?: string };
@@ -66,7 +67,7 @@ export async function saveSettings(_prev: SettingsState, formData: FormData): Pr
   return { ok: "Company details saved." };
 }
 
-// The business's logo (uploaded from the browser to branding/<business>/logo-….png).
+// The business's logo (uploaded from the browser to Cloudinary, branding/<business>/logo-….png).
 // Shown in the app, on the business's sign-in page and on every document.
 export async function setCompanyLogo(path: string | null): Promise<SettingsState> {
   const { tenant } = await requireRole("super_admin");
@@ -75,7 +76,7 @@ export async function setCompanyLogo(path: string | null): Promise<SettingsState
   const { data: old } = await supabase.from("company_settings").select("logo_path").eq("tenant_id", tenant.id).single();
   const { error } = await supabase.from("company_settings").update({ logo_path: path }).eq("tenant_id", tenant.id);
   if (error) return { error: error.message };
-  if (old?.logo_path && old.logo_path !== path) await supabase.storage.from(LOGO_BUCKET).remove([old.logo_path as string]);
+  if (old?.logo_path && old.logo_path !== path) await removeMedia(LOGO_BUCKET, old.logo_path as string);
   revalidatePath("/", "layout");
   return { ok: path ? "Logo saved." : "Logo removed." };
 }

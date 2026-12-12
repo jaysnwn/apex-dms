@@ -95,8 +95,12 @@ Fill in from **Project Settings → API Keys**:
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon / publishable key | safe in the browser |
 | `NEXT_PUBLIC_APP_URL` | the app's public address, e.g. `https://apex.yourdomain.in` | optional; used for short WhatsApp links `…/d/k3Xa9QpL` |
 | `SUPABASE_SERVICE_ROLE_KEY` | service_role / secret key | **server only — never commit**. Needed for creating users and WhatsApp document links |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary → Settings → API Keys | photos and logos (product photos, logos, visit photos, expense receipts, delivery proofs) |
+| `CLOUDINARY_API_KEY` | same place | |
+| `CLOUDINARY_API_SECRET` | same place | **server only — never commit** |
+| `CLOUDINARY_FOLDER` | `apex-dms` for Production, `dms-staging` for Preview | top folder on Cloudinary, so staging and live never mix |
 
-Add the same three variables in **Vercel → Project → Settings → Environment Variables**.
+Add the same variables in **Vercel → Project → Settings → Environment Variables**. Invoices, payments and receipts stay in Supabase Storage; uploaded photos and logos go to Cloudinary (see `src/lib/media.ts`). In Cloudinary → Settings → Security, tick **Allow delivery of PDF and ZIP files** so PDF expense receipts open.
 
 ### 4. Create the first Super Administrator
 

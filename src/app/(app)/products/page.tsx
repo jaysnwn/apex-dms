@@ -6,7 +6,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { brandScope, getBrandContext, pageBrand } from "@/lib/brand";
 import { BrandFilter } from "@/components/brand-filter";
-import { signProductImages } from "@/lib/images";
+import { productImageUrls } from "@/lib/images";
 import { inr, qty } from "@/lib/format";
 import { Badge, Card, PageHeader, cn } from "@/components/ui";
 import { SearchBar } from "@/components/search-bar";
@@ -71,7 +71,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       default: return a.name.localeCompare(b.name);
     }
   });
-  const images = await signProductImages(supabase, visible.slice(0, 300).map((p) => p.image_path));
+  const images = await productImageUrls(visible.slice(0, 300).map((p) => p.image_path), 400);
 
   const href = (patch: Partial<Sp>) => {
     const next = new URLSearchParams();

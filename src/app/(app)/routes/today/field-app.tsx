@@ -10,7 +10,8 @@ import { Dialog } from "@/components/dialog";
 import { date, inr, time } from "@/lib/format";
 import { GEO_STATUS, VISIT_STATUS } from "@/lib/status";
 import { addDays } from "@/lib/gst";
-import { createClient, currentTenantId, currentUserId, tenantKey, tenantStoragePath } from "@/lib/supabase/client";
+import { currentTenantId, currentUserId, tenantKey } from "@/lib/supabase/client";
+import { uploadMedia } from "@/lib/media-client";
 import { APEX_TENANT_ID } from "@/lib/tenant-shared";
 import { fieldToday, pingLocation, saveShopLocation, saveVisit, setLocationSharing, type FieldDay, type FieldVisit, type VisitUpdate } from "../actions";
 import { recordPayment } from "../../payments/actions";
@@ -533,13 +534,9 @@ function CloseDialog({ visit, mode, today, online, onClose, onSave }: {
             if (photo) {
               const small = await shrinkImage(photo);
               if (small.size > 8 * 1024 * 1024) { setBusy(false); return setError("Photo is larger than 8 MB."); }
-              const sb = createClient();
-              const me = currentUserId();
-              if (!me) { setBusy(false); return setError("Your session has ended. Sign in again."); }
-              const path = tenantStoragePath(`${me}/${crypto.randomUUID()}.jpg`);
-              const { error: upErr } = await sb.storage.from("visit-photos").upload(path, small, { contentType: small.type });
-              if (upErr) { setBusy(false); return setError(`Photo upload failed: ${upErr.message}`); }
-              photoPath = path;
+              if (!currentUserId()) { setBusy(false); return setError("Your session has ended. Sign in again."); }
+              try { photoPath = await uploadMedia("visit-photo", small); }
+              catch (e) { setBusy(false); return setError(`Photo upload failed: ${(e as Error).message}`); }
             }
             await onSave(mode === "missed" ? { reason: reason === "Other" ? other.trim() : reason, remarks } : mode === "reschedule" ? { reason: other.trim(), newDate } : { remarks, photoPath });
             setBusy(false);

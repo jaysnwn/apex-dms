@@ -1,0 +1,51 @@
+# Copies existing photos, logos, visit photos, expense receipts and delivery
+# proofs from Supabase Storage to Cloudinary (scripts/media/move-to-cloudinary.mjs).
+# Run by hand, once per database, before the Cloudinary code goes live there.
+# Nothing is deleted from Supabase. Safe to run again.
+#
+# Secrets: PROD_SUPABASE_URL, PROD_SERVICE_ROLE_KEY (already set),
+#          STAGING_SUPABASE_URL, STAGING_SERVICE_ROLE_KEY (for staging),
+#          CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET.
+name: Move files to Cloudinary
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Which database
+        type: choice
+        options: [production, staging]
+        default: production
+      dry_run:
+        description: Only list the files, copy nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: move-media-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  move:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Install the Supabase client only
+        run: npm install --no-save --no-audit --no-fund @supabase/supabase-js@2
+      - name: Copy files
+        env:
+          SUPABASE_URL: ${{ inputs.target == 'production' && secrets.PROD_SUPABASE_URL || secrets.STAGING_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ inputs.target == 'production' && secrets.PROD_SERVICE_ROLE_KEY || secrets.STAGING_SERVICE_ROLE_KEY }}
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          CLOUDINARY_FOLDER: ${{ inputs.target == 'production' && 'apex-dms' || 'dms-staging' }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+        run: node scripts/media/move-to-cloudinary.mjs

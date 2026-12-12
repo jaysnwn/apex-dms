@@ -7,7 +7,7 @@ import Link from "next/link";
 import { Camera, ClipboardList, PackageCheck, Truck } from "lucide-react";
 import { Alert, Badge, Button, Card, Input, Label, Select, cn } from "@/components/ui";
 import { Dialog } from "@/components/dialog";
-import { createClient, tenantStoragePath } from "@/lib/supabase/client";
+import { uploadMedia } from "@/lib/media-client";
 import { date, dateTime, inr, qty } from "@/lib/format";
 import { confirmDelivery, dispatchInvoice } from "./actions";
 import { shrinkImage } from "@/lib/image";
@@ -234,10 +234,9 @@ function DeliveryDialog({ row, onClose }: { row: DispatchedRow; onClose: () => v
         <Button className="bg-primary hover:bg-primary-hover" disabled={pending} onClick={() => start(async () => {
           let path: string | null = null;
           if (file) {
-            path = tenantStoragePath(`${row.id}/${crypto.randomUUID()}-${file.name.replace(/[^\w.]+/g, "_")}`);
             const small = await shrinkImage(file);
-            const { error: upErr } = await createClient().storage.from("delivery-proofs").upload(path, small, { contentType: small.type });
-            if (upErr) { setError(`Photo upload failed: ${upErr.message}`); return; }
+            try { path = await uploadMedia("delivery-proof", small, { target: row.id }); }
+            catch (e) { setError(`Photo upload failed: ${(e as Error).message}`); return; }
           }
           const res = await confirmDelivery(row.id, remarks, path);
           if (res.error) setError(res.error); else { onClose(); router.refresh(); }

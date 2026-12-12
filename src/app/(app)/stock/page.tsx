@@ -15,7 +15,7 @@ import { SearchBar } from "@/components/search-bar";
 import { Chip } from "@/components/chip";
 import { StatCard } from "@/components/stat-card";
 import { BrandBadge } from "@/components/brand-badge";
-import { signProductImages } from "@/lib/images";
+import { productImageUrls } from "@/lib/images";
 import { searchWords } from "@/lib/search-words";
 
 export const metadata: Metadata = { title: "Inventory" };
@@ -65,7 +65,7 @@ export default async function InventoryDashboard({ searchParams }: { searchParam
   if (sp.stock === "low") rows = rows.filter((r) => isLow(r.id));
   else if (sp.stock === "out") rows = rows.filter((r) => isOut(r.id));
   else if (sp.stock === "available") rows = rows.filter((r) => !isOut(r.id));
-  const images = await signProductImages(supabase, rows.slice(0, 200).map((r) => r.image_path));
+  const images = await productImageUrls(rows.slice(0, 200).map((r) => r.image_path), 400);
 
   const href = (patch: Record<string, string | undefined>) => {
     const next = new URLSearchParams();
