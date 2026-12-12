@@ -11,6 +11,7 @@ import { searchSource, searchWords } from "@/lib/search-words";
 import { getBrandContext, pageBrand } from "@/lib/brand";
 import { BrandFilter } from "@/components/brand-filter";
 import { QuickViewRow } from "./quick-view-row";
+import { getBusinessSettings } from "@/lib/business";
 
 export const metadata: Metadata = { title: "Invoices" };
 
@@ -27,6 +28,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   await requireRole("super_admin", "manager", "billing", "salesman", "warehouse");
   const sp = await searchParams;
   const supabase = await createClient();
+  const { terms } = await getBusinessSettings();
   const [ctx, picked] = await Promise.all([getBrandContext(), pageBrand(sp.brand)]);
 
   const words = searchWords(sp.q);
@@ -86,7 +88,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium text-slate-500">
             <tr>
-              <th className="w-10"><span className="sr-only">Items</span></th><th className="px-4 py-2.5">Invoice</th><th className="px-3 py-2.5">Retailer</th><th className="px-3 py-2.5">Due</th>
+              <th className="w-10"><span className="sr-only">Items</span></th><th className="px-4 py-2.5">Invoice</th><th className="px-3 py-2.5">{terms.one}</th><th className="px-3 py-2.5">Due</th>
               <th className="hidden px-3 py-2.5 md:table-cell">Delivery</th><th className="px-3 py-2.5 text-right">Amount</th><th className="px-4 py-2.5 text-right">Balance</th>
             </tr>
           </thead>

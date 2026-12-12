@@ -193,7 +193,7 @@ const masterSchema = z.object({
   kind: z.enum(["brands", "categories"]),
   id: z.string().guid().optional(),
   name: z.string().trim().min(2, "Enter a name").max(60),
-  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2}$/, "Short code is exactly 2 letters or digits, e.g. CQ").optional(),
+  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,4}$/, "Short code is 2 to 4 letters or digits, e.g. CQ").optional(),
   brand_id: z.string().guid().optional(),
   is_active: z.enum(["true", "false"]).optional(),
 });

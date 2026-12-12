@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/auth";
 import { modulesFor, ROLE_LABELS, ROLES } from "@/lib/roles";
 import { getTenantContext } from "@/lib/tenant";
 import { getCompanyLogoUrl } from "@/lib/branding";
+import { getBusinessSettings } from "@/lib/business";
 import { headers } from "next/headers";
 import { REQUEST_START_HEADER, stopwatch } from "@/lib/timing";
 
@@ -14,7 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Every role has the shell; each page decides who may open it (the CA: GST filing only).
   const { profile, tenant } = await requireRole(...ROLES);
   sw.mark("auth");
-  const [{ open }, logoUrl] = await Promise.all([getTenantContext(), getCompanyLogoUrl()]);
+  const [{ open }, logoUrl, business] = await Promise.all([getTenantContext(), getCompanyLogoUrl(), getBusinessSettings()]);
   sw.mark("brands");
   sw.done();
 
@@ -27,6 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       orgName={tenant.display_name}
       logoUrl={logoUrl}
       canSwitchOrg={open.length > 1}
+      customers={business.terms.many}
     >
       <ErrorListener />
       {children}

@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "GST filing" };
 
 const fileLink = "inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-surface px-4 text-sm font-medium hover:bg-slate-50";
 
-// GST filing: one month of CONQRETE's GST documents (BLUEI is non-GST), the
+// GST filing: one month of the GST brands' documents (non-GST brands are left out), the
 // month box, the two downloads (CA and office) and the tabs this role has.
 export default async function GstMonthLayout({ children, params }: { children: React.ReactNode; params: Promise<{ month: string }> }) {
   const { profile } = await requireRole(...GST_ROLES);
@@ -38,7 +38,7 @@ export default async function GstMonthLayout({ children, params }: { children: R
         <div>
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">GST filing</h1>
           <p className="mt-1 text-sm text-text-2">
-            {monthLabel(period.month)} · CONQRETE · GSTIN <span className="font-mono">{data.company?.gstin ?? "not set"}</span>
+            {monthLabel(period.month)} · GST brands only · GSTIN <span className="font-mono">{data.company?.gstin ?? "not set"}</span>
           </p>
         </div>
         {canDownloadReturns(profile.role) && (

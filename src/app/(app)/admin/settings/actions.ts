@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { LOGO_BUCKET, LOGO_PATH_RE } from "@/lib/branding";
+import { ALL_PAYMENT_METHODS, DEFAULT_PAYMENT_METHODS } from "@/lib/business-shared";
 
 export type SettingsState = { ok?: string; error?: string };
 
@@ -35,6 +36,7 @@ const schema = z.object({
   geofence_radius_m: z.coerce.number().int().min(20, "Shop radius is 20–5000 m").max(5000, "Shop radius is 20–5000 m"),
   gps_min_accuracy_m: z.coerce.number().int().min(5, "GPS accuracy is 5–2000 m").max(2000, "GPS accuracy is 5–2000 m"),
   live_location_minutes: z.coerce.number().int().min(2).max(120),
+  customer_term: z.enum(["retailer", "distributor"]),
 });
 
 export async function saveSettings(_prev: SettingsState, formData: FormData): Promise<SettingsState> {
@@ -42,7 +44,16 @@ export async function saveSettings(_prev: SettingsState, formData: FormData): Pr
   const parsed = schema.safeParse({ ...Object.fromEntries(formData), salesman_can_invoice: formData.getAll("salesman_can_invoice").includes("on") ? "on" : "off" });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
-  const data = parsed.data;
+  const picked = formData.getAll("payment_methods").map(String);
+  const methods = ALL_PAYMENT_METHODS.filter((m) => picked.includes(m));
+  if (!methods.length) return { error: "Choose at least one way customers pay." };
+  // The standard choices (cash + UPI, retailers) are saved as "not set", exactly as a business that never chose.
+  const isDefault = methods.length === DEFAULT_PAYMENT_METHODS.length && DEFAULT_PAYMENT_METHODS.every((m) => methods.includes(m));
+  const data = {
+    ...parsed.data,
+    customer_term: parsed.data.customer_term === "retailer" ? null : parsed.data.customer_term,
+    payment_methods: isDefault ? null : methods,
+  };
   if (data.gstin && data.gstin.slice(0, 2) !== data.state_code) {
     return { error: "The first two digits of the GSTIN must match the state code." };
   }
@@ -51,7 +62,7 @@ export async function saveSettings(_prev: SettingsState, formData: FormData): Pr
   const { error } = await supabase.from("company_settings").update(data).eq("tenant_id", tenant.id);
   if (error) return { error: error.message };
 
-  revalidatePath("/admin/settings");
+  revalidatePath("/", "layout");
   return { ok: "Company details saved." };
 }
 

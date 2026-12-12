@@ -30,6 +30,7 @@ type Props = {
   orgName: string;
   logoUrl?: string | null;
   canSwitchOrg: boolean;
+  customers?: string; // menu word for customers: "Retailers" or "Distributors"
   children: ReactNode;
 };
 
@@ -48,11 +49,11 @@ function isTyping(e: KeyboardEvent) {
 const COLLAPSE_KEY = "dms_nav_collapsed";
 const pageTitle = () => document.title.replace(/\s·\s[^·]+$/, "").trim();
 
-export function Shell({ modules, role, userName, roleLabel, orgName, logoUrl, canSwitchOrg, children }: Props) {
+export function Shell({ modules, role, userName, roleLabel, orgName, logoUrl, canSwitchOrg, customers, children }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const { theme, setTheme } = usePrefs();
-  const groups = useMemo(() => navFor(modules), [modules]);
+  const groups = useMemo(() => navFor(modules, customers), [modules, customers]);
   const tabs = useMemo(() => tabsFor(role, groups), [role, groups]);
   const allowed = useMemo(() => new Set(modules.map((x) => x.key)), [modules]);
   const actions = useMemo(() => {

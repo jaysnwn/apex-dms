@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Banknote, Smartphone } from "lucide-react";
+import { Banknote, Building2, CreditCard, Smartphone } from "lucide-react";
 import { Alert, Badge, Button, Card, Input, Label, Textarea, cn } from "@/components/ui";
 import { RetailerSelect } from "../sales/retailer-select";
 import { shopSalesman, type PickerRetailer } from "../sales/actions";
@@ -12,11 +12,14 @@ import { date, inr } from "@/lib/format";
 import { DUE_STATUS } from "@/lib/status";
 import { todayIST } from "@/lib/gst";
 import { openInvoices, recordPayment, type OpenInvoice } from "./actions";
+import { DEFAULT_PAYMENT_METHODS, termsFor, type PaymentMethod, type Terms } from "@/lib/business-shared";
 
-// Shops pay only in cash or by UPI.
+// The methods this business's customers pay by (Admin -> Company; Apex: cash and UPI).
 const METHODS = [
   { key: "cash", label: "Cash", icon: Banknote },
   { key: "upi", label: "UPI", icon: Smartphone },
+  { key: "bank_transfer", label: "Bank transfer", icon: Building2 },
+  { key: "cheque", label: "Cheque", icon: CreditCard },
 ] as const;
 
 export function PaymentForm({
@@ -27,6 +30,8 @@ export function PaymentForm({
   compact,
   salesmen,
   canChooseSalesman = false,
+  methods = DEFAULT_PAYMENT_METHODS,
+  terms = termsFor(null),
 }: {
   initialRetailer?: PickerRetailer | null;
   focusInvoice?: string;
@@ -36,12 +41,15 @@ export function PaymentForm({
   // Office staff see whose collection target it counts in; a Manager / Super Admin may change it.
   salesmen?: SalesmanOption[];
   canChooseSalesman?: boolean;
+  methods?: PaymentMethod[];
+  terms?: Terms;
 }) {
   const router = useRouter();
   const [retailer, setRetailer] = useState<PickerRetailer | null>(initialRetailer ?? null);
   const [invoices, setInvoices] = useState<OpenInvoice[] | null>(null);
   const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState<(typeof METHODS)[number]["key"]>("cash");
+  const shown = METHODS.filter((m) => methods.includes(m.key));
+  const [method, setMethod] = useState<PaymentMethod>(shown[0]?.key ?? "cash");
   const [reference, setReference] = useState("");
   const [payDate, setPayDate] = useState(todayIST());
   const [notes, setNotes] = useState("");
@@ -100,9 +108,9 @@ export function PaymentForm({
 
   function submit() {
     setError(null);
-    if (!retailer) return setError("Choose a retailer.");
+    if (!retailer) return setError(`Choose a ${terms.oneLower}.`);
     if (!(amt > 0)) return setError("Enter the amount received.");
-    if (method !== "cash" && !reference.trim()) return setError("Enter the UPI reference number.");
+    if (method !== "cash" && !reference.trim()) return setError(method === "cheque" ? "Enter the cheque number." : method === "upi" ? "Enter the UPI reference number." : "Enter the UTR / reference number.");
     if (mode === "manual" && manualSum > amt + 0.001) return setError("Allocations add up to more than the amount received.");
     start(async () => {
       const res = await recordPayment({
@@ -130,15 +138,15 @@ export function PaymentForm({
       <div className="space-y-6">
         {!initialRetailer && (
           <Card className="p-5">
-            <h2 className="mb-3 font-semibold">Retailer</h2>
-            <RetailerSelect value={retailer} onChange={setRetailer} />
+            <h2 className="mb-3 font-semibold">{terms.one}</h2>
+            <RetailerSelect value={retailer} onChange={setRetailer} terms={terms} />
           </Card>
         )}
 
         <Card className="p-5">
           <h2 className="mb-3 font-semibold">Payment</h2>
-          <div className="mb-4 grid grid-cols-2 gap-2">
-            {METHODS.map((m) => (
+          <div className={cn("mb-4 grid grid-cols-2 gap-2", shown.length > 2 && "sm:grid-cols-4")}>
+            {shown.map((m) => (
               <button key={m.key} type="button" onClick={() => setMethod(m.key)}
                 className={cn("flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium", method === m.key ? "border-emerald-600 bg-emerald-50 text-emerald-800 ring-2 ring-emerald-600/20" : "border-slate-300 bg-surface hover:border-slate-400")}>
                 <m.icon className="size-4" /> {m.label}
@@ -161,7 +169,7 @@ export function PaymentForm({
             </div>
             {method !== "cash" && (
               <div>
-                <Label htmlFor="ref">UPI reference</Label>
+                <Label htmlFor="ref">{method === "cheque" ? "Cheque number" : method === "upi" ? "UPI reference" : "UTR / reference"}</Label>
                 <Input id="ref" value={reference} onChange={(e) => setReference(e.target.value)} />
               </div>
             )}
@@ -190,7 +198,7 @@ export function PaymentForm({
             </div>
           </div>
           {!retailer ? (
-            <p className="text-sm text-slate-500">Choose a retailer to see unpaid invoices.</p>
+            <p className="text-sm text-slate-500">Choose a {terms.oneLower} to see unpaid invoices.</p>
           ) : invoices === null ? (
             <p className="text-sm text-slate-500">Loading…</p>
           ) : invoices.length === 0 ? (

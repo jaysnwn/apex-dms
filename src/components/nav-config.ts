@@ -33,12 +33,13 @@ const ITEMS: (Omit<NavItem, "match"> & { match?: NavItem["match"]; group: string
   { key: "health", module: "health", label: "System health", href: "/admin/health", icon: Activity, group: "Settings" },
 ];
 
-export function navFor(modules: ModuleDef[]): NavGroup[] {
+// customers = what this business calls its customers ("Retailers", or "Distributors"; Admin -> Company).
+export function navFor(modules: ModuleDef[], customers = "Retailers"): NavGroup[] {
   const allowed = new Set(modules.map((m) => m.key));
   const groups: NavGroup[] = [];
   for (const it of ITEMS) {
     if (!allowed.has(it.module)) continue;
-    const item: NavItem = { ...it, match: it.match ?? starts(it.href) };
+    const item: NavItem = { ...it, ...(it.key === "retailers" ? { label: customers } : {}), match: it.match ?? starts(it.href) };
     let g = groups.find((x) => x.label === it.group);
     if (!g) groups.push((g = { label: it.group, items: [] }));
     g.items.push(item);

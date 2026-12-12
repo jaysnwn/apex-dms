@@ -2,7 +2,9 @@
 
 import { useActionState } from "react";
 import { saveSettings, type SettingsState } from "./actions";
-import { Alert, Button, Input, Label, Textarea } from "@/components/ui";
+import { Alert, Button, Input, Label, Select, Textarea } from "@/components/ui";
+import { ALL_PAYMENT_METHODS, paymentMethodsFrom } from "@/lib/business-shared";
+import { PAYMENT_METHOD } from "@/lib/status";
 
 export type CompanySettings = {
   legal_name: string;
@@ -23,10 +25,13 @@ export type CompanySettings = {
   geofence_radius_m: number;
   gps_min_accuracy_m: number;
   live_location_minutes: number;
+  payment_methods: string[] | null;
+  customer_term: string | null;
 };
 
 export function SettingsForm({ settings }: { settings: CompanySettings }) {
   const [state, action, pending] = useActionState<SettingsState, FormData>(saveSettings, {});
+  const methods = paymentMethodsFrom(settings.payment_methods);
 
   return (
     <form action={action} className="grid gap-4 sm:grid-cols-2">
@@ -66,7 +71,13 @@ export function SettingsForm({ settings }: { settings: CompanySettings }) {
         <Label htmlFor="doc_prefix" hint="orders, receipts, purchases">Document prefix</Label>
         <Input id="doc_prefix" name="doc_prefix" defaultValue={settings.doc_prefix} maxLength={6} required className="uppercase" />
       </div>
-      <div className="hidden sm:block" />
+      <div>
+        <Label htmlFor="customer_term" hint="menu, lists and forms">Your customers are</Label>
+        <Select id="customer_term" name="customer_term" defaultValue={settings.customer_term === "distributor" ? "distributor" : "retailer"}>
+          <option value="retailer">Retailers</option>
+          <option value="distributor">Distributors</option>
+        </Select>
+      </div>
       <div className="border-t border-slate-100 pt-4 sm:col-span-2"><h3 className="font-semibold">Billing and stock rules</h3><p className="text-xs text-slate-500">Super Admin and Managers can give any discount and change prices; these limits apply to the other roles.</p></div>
       <div>
         <Label htmlFor="billing_max_discount" hint="%">Max discount — billing staff</Label>
@@ -76,6 +87,18 @@ export function SettingsForm({ settings }: { settings: CompanySettings }) {
         <Label htmlFor="salesman_max_discount" hint="%">Max discount — salesmen</Label>
         <Input id="salesman_max_discount" name="salesman_max_discount" type="number" min={0} max={100} step="0.5" defaultValue={settings.salesman_max_discount} required />
       </div>
+      <fieldset className="rounded-xl bg-sunken p-3 text-sm sm:col-span-2">
+        <legend className="sr-only">Customers pay by</legend>
+        <b aria-hidden="true">Customers pay by</b><span className="block text-xs text-text-2">Only these show when you record a payment. Choose at least one.</span>
+        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+          {ALL_PAYMENT_METHODS.map((m) => (
+            <label key={m} className="flex items-center gap-2">
+              <input type="checkbox" name="payment_methods" value={m} defaultChecked={methods.includes(m)} className="size-5" />
+              {PAYMENT_METHOD[m]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <label className="flex items-start gap-3 rounded-xl bg-sunken p-3 text-sm sm:col-span-2">
         <input type="hidden" name="salesman_can_invoice" value="off" />
         <input type="checkbox" name="salesman_can_invoice" value="on" defaultChecked={settings.salesman_can_invoice !== false} className="mt-0.5 size-5" />

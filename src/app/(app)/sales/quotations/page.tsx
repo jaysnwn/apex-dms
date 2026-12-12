@@ -8,6 +8,7 @@ import { ORDER_STATUS } from "@/lib/status";
 import { Alert, Badge, Card } from "@/components/ui";
 import { Chip } from "@/components/chip";
 import { SearchBar } from "@/components/search-bar";
+import { getBusinessSettings } from "@/lib/business";
 
 export const metadata: Metadata = { title: "Quotations" };
 
@@ -15,6 +16,7 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
   const { profile } = await requireRole("super_admin", "manager", "billing", "salesman");
   const sp = await searchParams;
   const supabase = await createClient();
+  const { terms } = await getBusinessSettings();
   let query = supabase
     .from("orders")
     .select("id, order_no, retailer_id, status, grand_total, created_at, credit_days, salesman_id")
@@ -50,7 +52,7 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
       <Card className="relative overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium text-slate-500">
-            <tr><th className="px-4 py-2.5">Order</th><th className="px-3 py-2.5">Retailer</th><th className="hidden px-3 py-2.5 sm:table-cell">Salesman</th><th className="px-3 py-2.5">Status</th><th className="px-4 py-2.5 text-right">Amount</th>{isOffice && <th className="px-4 py-2.5"><span className="sr-only">Next step</span></th>}</tr>
+            <tr><th className="px-4 py-2.5">Order</th><th className="px-3 py-2.5">{terms.one}</th><th className="hidden px-3 py-2.5 sm:table-cell">Salesman</th><th className="px-3 py-2.5">Status</th><th className="px-4 py-2.5 text-right">Amount</th>{isOffice && <th className="px-4 py-2.5"><span className="sr-only">Next step</span></th>}</tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {(orders ?? []).length === 0 && <tr><td colSpan={isOffice ? 6 : 5}><EmptyState art="receipt" title="No quotations" action={{ href: "/sales/new", label: "New sale" }} /></td></tr>}

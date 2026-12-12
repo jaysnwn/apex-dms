@@ -109,10 +109,11 @@ if [ "$FAILS" = 0 ]; then
   awk -F'|' '$5 > 0 {print "  rows added by the upgrade: " $1 " +" $5}' "$WORK/rows.txt"
 
   Q -f "$HERE/ownership.sql" > "$WORK/own.txt"
-  NOT_APEX=$(grep -v '^tables:' "$WORK/own.txt" | paste -sd, - || true)
+  NOT_APEX=$(grep -v '^tables:\|^info:' "$WORK/own.txt" | paste -sd, - || true)
   STAMPED=$(grep '^tables:' "$WORK/own.txt" | cut -d: -f2)
   if [ -z "$NOT_APEX" ]; then pass "Every row in all $STAMPED business tables belongs to APEX TRADING CO."
   else fail "Every row belongs to APEX TRADING CO."; echo "  not Apex: $NOT_APEX"; fi
+  grep '^info:' "$WORK/own.txt" | sed 's/^info: /  /' || true
 
   TEN=$(Q -c "select count(*) from public.tenants")
   # Every membership is Apex's. A person removed from the business (Users ->
