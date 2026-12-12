@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getBrandContext } from "@/lib/brand";
-import { signProductImages } from "@/lib/images";
+import { productImageUrls } from "@/lib/images";
 import { Badge, Card, Input, Label, PageHeader, Select } from "@/components/ui";
 import { ActionForm } from "@/components/action-form";
 import { BrandBadge } from "@/components/brand-badge";
@@ -27,7 +27,7 @@ export default async function ProductSettingsPage() {
   ]);
   const useCount = new Map<string, number>();
   for (const u of used ?? []) if (u.category_id) useCount.set(u.category_id, (useCount.get(u.category_id) ?? 0) + 1);
-  const logos = await signProductImages(supabase, (brands ?? []).map((b) => b.logo_path));
+  const logos = await productImageUrls((brands ?? []).map((b) => b.logo_path), 300);
   const visibleBrands = (brands ?? []).filter((b) => isAdmin || ctx.brands.some((x) => x.id === b.id));
 
   return (

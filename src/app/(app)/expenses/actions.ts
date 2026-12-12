@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { ExpenseDetail, ExpenseEvent, ExpenseRow, ReimbursementRef } from "@/lib/expense-labels";
 import { flushPushLater } from "@/lib/push";
+import { privateMediaLinks } from "@/lib/media";
 
 // Every action below goes through a database function that re-checks the role,
 // the expense's state and the amounts. These checks are only for friendly messages.
@@ -183,8 +184,8 @@ export async function getExpenseDetail(id: string): Promise<Result<{ detail: Exp
   const { data: names } = people.length ? await supabase.from("tenant_people").select("id, full_name").in("id", people) : { data: [] };
   const nm = new Map((names ?? []).map((n) => [n.id as string, n.full_name as string]));
   const paths = [e.receipt_path, ...(lines ?? []).map((l) => (l.reimbursements as unknown as { proof_path: string | null } | null)?.proof_path)].filter(Boolean) as string[];
-  const { data: signed } = paths.length ? await supabase.storage.from("expense-receipts").createSignedUrls(paths, 3600) : { data: [] };
-  const url = new Map((signed ?? []).filter((s) => s.signedUrl).map((s) => [s.path as string, s.signedUrl as string]));
+  // links valid 1 hour, made only for paths this person's own query returned
+  const url = privateMediaLinks("expense-receipts", paths);
   const events: ExpenseEvent[] = (ev ?? []).map((x) => ({ ...x, performer: x.performed_by ? nm.get(x.performed_by) ?? null : null }) as ExpenseEvent);
   const payments: ReimbursementRef[] = (lines ?? []).map((l) => {
     const r = l.reimbursements as unknown as Omit<ReimbursementRef, "line_amount" | "proof_url"> & { proof_path: string | null };

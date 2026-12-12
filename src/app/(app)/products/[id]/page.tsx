@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { signProductImages } from "@/lib/images";
+import { productImageUrls } from "@/lib/images";
 import { dateTime, inr, qty, txnLabel } from "@/lib/format";
 import { Badge, Card, PageHeader, cn } from "@/components/ui";
 import { LinkButton } from "@/components/chip";
@@ -51,7 +51,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   const { data: people } = await supabase.from("tenant_people").select("id, full_name");
   const nameMap = new Map((people ?? []).map((u) => [u.id as string, u.full_name as string]));
 
-  const urls = await signProductImages(supabase, (images.data ?? []).map((i) => i.storage_path));
+  const urls = await productImageUrls((images.data ?? []).map((i) => i.storage_path), 1200);
   const photos = (images.data ?? []).map((i) => ({ id: i.id as string, is_primary: i.is_primary as boolean, url: urls.get(i.storage_path) }));
   const s = stock.data;
 

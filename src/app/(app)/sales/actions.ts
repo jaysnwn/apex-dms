@@ -6,7 +6,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { dbError } from "@/lib/actions";
 import { normaliseMobile } from "@/lib/format";
-import { signProductImages } from "@/lib/images";
+import { productImageUrls } from "@/lib/images";
 import { searchSource, searchWords } from "@/lib/search-words";
 import { brandKey } from "@/lib/brand-key";
 import type { WriteOffReason } from "@/lib/write-off";
@@ -326,7 +326,7 @@ async function toPicker(supabase: Awaited<ReturnType<typeof createClient>>, rows
     stock.push(...((data ?? []) as { product_id: string; available: number }[]));
   }
   const sMap = new Map(stock.map((s) => [s.product_id, Number(s.available)]));
-  const urls = withImages ? await signProductImages(supabase, rows.map((r) => r.image_path as string | null)) : new Map<string, string>();
+  const urls = withImages ? await productImageUrls(rows.map((r) => r.image_path as string | null), 400) : new Map<string, string>();
   return rows.map((r) => ({
     id: r.id as string, name: r.name as string, sku: r.sku as string, brand_id: r.brand_id as string, brand_name: r.brand_name as string,
     unit_code: r.unit_code as string, retailer_price: Number(r.retailer_price), retailer_price_mode: r.retailer_price_mode as "inclusive" | "exclusive",

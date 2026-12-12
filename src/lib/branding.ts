@@ -2,18 +2,18 @@ import "server-only";
 
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
-import { SUPABASE_URL } from "@/lib/supabase/env";
 import { cachedFile } from "@/lib/file-cache";
+import { fetchMedia, mediaUrl } from "@/lib/media";
 
-// Each business's own logo (Admin → Company). The file sits in the public
-// "branding" bucket, in that business's folder: a logo is printed on every
-// invoice and shown on the business's sign-in page, so it is not secret.
+// Each business's own logo (Admin → Company). The file sits on Cloudinary
+// (lib/media, "branding"), in that business's folder: a logo is printed on
+// every invoice and shown on the business's sign-in page, so it is not secret.
 export const LOGO_BUCKET = "branding";
 export const LOGO_PATH_RE = /^[0-9a-f-]{36}\/logo-[0-9]+\.(png|jpg)$/;
 
 export function logoUrl(path: string | null | undefined): string | null {
   if (!path || !LOGO_PATH_RE.test(path)) return null;
-  return `${SUPABASE_URL}/storage/v1/object/public/${LOGO_BUCKET}/${path}`;
+  return mediaUrl(LOGO_BUCKET, path, { width: 600 });
 }
 
 // The current business's logo address, once per request (null = none set).
@@ -40,10 +40,7 @@ export async function getCompanyLogoFile(db?: Awaited<ReturnType<typeof createCl
   const { data } = await q.limit(1).maybeSingle();
   const path = data?.logo_path as string | null | undefined;
   if (!path || !LOGO_PATH_RE.test(path)) return null;
-  const file = await cachedFile(`${LOGO_BUCKET}/${path}`, async () => {
-    const { data: blob } = await supabase.storage.from(LOGO_BUCKET).download(path);
-    return blob ? Buffer.from(await blob.arrayBuffer()) : null;
-  });
+  const file = await cachedFile(`${LOGO_BUCKET}/${path}`, () => fetchMedia(LOGO_BUCKET, path));
   if (!file) return null;
   return { data: file, format: path.endsWith(".png") ? "png" : "jpg" };
 }

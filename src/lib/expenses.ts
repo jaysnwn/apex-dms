@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { safeSearch } from "@/lib/format";
+import { privateMediaLinks } from "@/lib/media";
 import { EMPTY_SUMMARY, type ExpenseCategory, type ExpenseRow, type ExpenseSummary } from "@/lib/expense-labels";
 
 export type ExpenseFilters = {
@@ -84,11 +85,9 @@ export async function loadExpenseOptions(sb: SupabaseClient) {
   };
 }
 
-export async function signedReceipts(sb: SupabaseClient, paths: (string | null)[]) {
-  const list = [...new Set(paths.filter(Boolean))] as string[];
-  if (!list.length) return new Map<string, string>();
-  const { data } = await sb.storage.from("expense-receipts").createSignedUrls(list, 3600);
-  return new Map((data ?? []).filter((s) => s.signedUrl).map((s) => [s.path as string, s.signedUrl as string]));
+// Links (valid 1 hour) to receipts the caller's own query returned.
+export async function signedReceipts(paths: (string | null)[]) {
+  return privateMediaLinks("expense-receipts", paths);
 }
 
 export function monthRange(month: string) {

@@ -14,6 +14,7 @@ import { todayIST } from "@/lib/gst";
 import type { PdfKind } from "./kinds";
 import type { Tables } from "@/lib/supabase/database.types";
 import { getCompanyLogoFile } from "@/lib/branding";
+import { fetchMedia } from "@/lib/media";
 import { brandTone } from "@/lib/brand-style";
 import { allRows } from "@/lib/all-rows";
 import { cachedFile } from "@/lib/file-cache";
@@ -44,10 +45,7 @@ async function brandInfo(supabase: Awaited<ReturnType<typeof createClient>>, bra
   let logo: { data: Buffer; format: "png" | "jpg" } | null = null;
   if (b.logo_path && /\.(png|jpe?g)$/i.test(b.logo_path)) {
     const path = b.logo_path as string;
-    const data = await cachedFile(`product-images/${path}`, async () => {
-      const { data: blob } = await supabase.storage.from("product-images").download(path);
-      return blob ? Buffer.from(await blob.arrayBuffer()) : null;
-    });
+    const data = await cachedFile(`product-images/${path}`, () => fetchMedia("product-images", path));
     if (data) logo = { data, format: /\.png$/i.test(path) ? "png" : "jpg" };
   }
   return { name: b.name, color: brandTone(b.code).hex, logo, gst: (taxed ?? 0) > 0 };

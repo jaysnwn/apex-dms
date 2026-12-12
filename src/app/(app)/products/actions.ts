@@ -5,6 +5,7 @@ import { z } from "zod";
 import { isTenantPath } from "@/lib/tenant-shared";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { removeMedia, uploadFromServer } from "@/lib/media";
 import { dbError, formObject, zodMessage } from "@/lib/actions";
 import type { FormResult } from "@/components/action-form";
 
@@ -106,7 +107,7 @@ export async function saveProduct(_prev: FormResult, formData: FormData): Promis
     }
     const ext = photo.type === "image/png" ? "png" : photo.type === "image/webp" ? "webp" : "jpg";
     const path = `${tenant.id}/${created.id}/${crypto.randomUUID()}.${ext}`;
-    const { error: upErr } = await supabase.storage.from("product-images").upload(path, photo, { contentType: photo.type });
+    const { error: upErr } = await uploadFromServer("product-images", path, photo);
     if (!upErr) await supabase.from("product_images").insert({ product_id: created.id, storage_path: path, is_primary: true, sort_order: 0 });
   }
 
@@ -129,7 +130,7 @@ export async function saveProduct(_prev: FormResult, formData: FormData): Promis
   return { ok: "Product created.", redirectTo: `/products/${created.id}` };
 }
 
-// ---------- Photos (file itself is uploaded from the browser to Storage) ----------
+// ---------- Photos (file itself is uploaded from the browser to Cloudinary) ----------
 
 export async function addProductImage(productId: string, storagePath: string) {
   const { tenant } = await requireRole("super_admin", "manager");
@@ -171,7 +172,7 @@ export async function removeProductImage(productId: string, imageId: string) {
   if (!img) return { error: "Photo not found." };
   const { error } = await supabase.from("product_images").delete().eq("id", imageId);
   if (error) return { error: dbError(error) };
-  await supabase.storage.from("product-images").remove([img.storage_path]);
+  await removeMedia("product-images", img.storage_path);
   if (img.is_primary) {
     const { data: next } = await supabase
       .from("product_images")
@@ -235,7 +236,7 @@ export async function saveMaster(_prev: FormResult, formData: FormData): Promise
   return { ok: id ? "Saved." : `${name} added.`, resetForm: !id };
 }
 
-// Brand logo for stock reports (uploaded from the browser to product-images/brands/...).
+// Brand logo for stock reports (uploaded from the browser to Cloudinary, product-images/<business>/brands/...).
 export async function setBrandLogo(brandId: string, path: string | null) {
   const { tenant } = await requireRole("super_admin");
   if (path && !path.startsWith(`${tenant.id}/brands/${brandId}/`)) return { error: "Wrong file location." };
@@ -243,7 +244,7 @@ export async function setBrandLogo(brandId: string, path: string | null) {
   const { data: old } = await supabase.from("brands").select("logo_path").eq("id", brandId).single();
   const { error } = await supabase.from("brands").update({ logo_path: path }).eq("id", brandId);
   if (error) return { error: dbError(error) };
-  if (old?.logo_path && old.logo_path !== path) await supabase.storage.from("product-images").remove([old.logo_path]);
+  if (old?.logo_path && old.logo_path !== path) await removeMedia("product-images", old.logo_path);
   revalidatePath("/products/settings");
   return { ok: true };
 }

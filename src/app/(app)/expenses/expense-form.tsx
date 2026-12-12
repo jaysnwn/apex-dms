@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Camera, FileText, X } from "lucide-react";
 import { Alert, Button, Card, Input, Label, Select, Textarea, cn } from "@/components/ui";
-import { createClient, tenantStoragePath } from "@/lib/supabase/client";
+import { uploadMedia } from "@/lib/media-client";
 import { todayIST } from "@/lib/gst";
 import { EXPENSE_PAYMENT_METHOD, type ExpenseCategory, type ExpenseRow } from "@/lib/expense-labels";
 import { saveExpense } from "./actions";
@@ -20,14 +20,17 @@ export type FormOptions = {
 
 const MAX_FILE = 10 * 1024 * 1024;
 
-export async function uploadReceipt(userId: string, original: File, prefix = "") {
+// The receipt goes to Cloudinary, into the signed-in person's own folder (the
+// server picks the name; userId is kept for the callers).
+export async function uploadReceipt(_userId: string, original: File, prefix: "" | "proof-" = "") {
   if (!/^image\/|^application\/pdf$/.test(original.type)) throw new Error("Upload a photo or a PDF");
   const file = await shrinkImage(original);
   if (file.size > MAX_FILE) throw new Error("The file is larger than 10 MB");
-  const path = tenantStoragePath(`${userId}/${prefix}${crypto.randomUUID()}-${file.name.replace(/[^\w.]+/g, "_").slice(-60)}`);
-  const { error } = await createClient().storage.from("expense-receipts").upload(path, file, { contentType: file.type });
-  if (error) throw new Error(`Upload failed: ${error.message}`);
-  return path;
+  try {
+    return await uploadMedia("expense-receipt", file, { prefix: prefix || undefined });
+  } catch (e) {
+    throw new Error(`Upload failed: ${(e as Error).message}`);
+  }
 }
 
 export function ExpenseForm({ me, office, options, initial, onDone, compact }: {

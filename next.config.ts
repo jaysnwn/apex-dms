@@ -3,16 +3,18 @@ import type { NextConfig } from "next";
 const isProd = process.env.NODE_ENV === "production";
 
 // What the browser may load, and from where. Everything is our own site, plus
-// Supabase (data, files, sign-in) and the OpenStreetMap tiles of the route map.
+// Supabase (data, documents, sign-in), Cloudinary (photos and logos: shown from
+// res.cloudinary.com, uploaded to api.cloudinary.com) and the OpenStreetMap
+// tiles of the route map.
 // Next.js puts small inline scripts in every page, hence 'unsafe-inline' for
 // scripts; there is no 'unsafe-eval' in production.
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://*.supabase.co https://*.tile.openstreetmap.org",
+  "img-src 'self' data: blob: https://*.supabase.co https://res.cloudinary.com https://*.tile.openstreetmap.org",
   "font-src 'self' data:",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.cloudinary.com",
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
   "manifest-src 'self'",

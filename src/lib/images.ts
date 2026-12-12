@@ -1,15 +1,14 @@
 import "server-only";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { mediaUrl } from "@/lib/media";
 
-// Signed URLs for private product photos (valid 1 hour).
-export async function signProductImages(supabase: SupabaseClient, paths: (string | null | undefined)[]) {
-  const unique = [...new Set(paths.filter((p): p is string => !!p))];
+// Addresses of product photos and brand logos (Cloudinary, resized and sent as
+// WebP/AVIF; see lib/media). path → address.
+export async function productImageUrls(paths: (string | null | undefined)[], width = 800) {
   const map = new Map<string, string>();
-  if (unique.length === 0) return map;
-  const { data } = await supabase.storage.from("product-images").createSignedUrls(unique, 3600);
-  for (const item of data ?? []) {
-    if (item.path && item.signedUrl) map.set(item.path, item.signedUrl);
+  for (const p of new Set(paths)) {
+    const url = mediaUrl("product-images", p, { width });
+    if (p && url) map.set(p, url);
   }
   return map;
 }
