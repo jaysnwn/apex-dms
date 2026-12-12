@@ -48,9 +48,28 @@ insert into public.brands (id, name, code) values ('cc100000-0000-4000-8000-0000
 insert into public.warehouses (id, name, address, brand_id)
 values ('cc300000-0000-4000-8000-000000000001', 'CONQRETE Sangamner', 'Plot No 80/6, Sangamner MIDC', 'cc100000-0000-4000-8000-000000000001');
 
+-- Catalogue: CONQRETE's products copied from APEX TRADING CO.'s CONQRETE brand
+-- (names, SKUs, categories, HSN, unit, MRP, GST). Selling price to distributors
+-- starts at what Apex pays for each product (its purchase cost) and must be
+-- checked by Jay before the first invoice. Purchase cost starts at 0.
+insert into public.categories (name, brand_id, sort_order)
+select c.name, 'cc100000-0000-4000-8000-000000000001', c.sort_order
+  from public.categories c join public.brands b on b.id = c.brand_id
+ where c.tenant_id = 'a9e70000-0000-4000-8000-000000000001' and b.code = 'CQ' and c.is_active;
+
+insert into public.products (name, brand_id, sku, category_id, hsn_code, unit_code, purchase_cost, purchase_cost_mode,
+                             retailer_price, retailer_price_mode, mrp, mrp_mode, gst_rate, default_warehouse_id)
+select p.name, 'cc100000-0000-4000-8000-000000000001', p.sku,
+       (select n.id from public.categories n where n.tenant_id = 'cc000000-0000-4000-8000-0000000000cc' and n.name = c.name limit 1),
+       p.hsn_code, p.unit_code, 0, 'exclusive', p.purchase_cost, p.purchase_cost_mode, p.mrp, p.mrp_mode, p.gst_rate,
+       'cc300000-0000-4000-8000-000000000001'
+  from public.products p join public.brands b on b.id = p.brand_id
+  left join public.categories c on c.id = p.category_id
+ where p.tenant_id = 'a9e70000-0000-4000-8000-000000000001' and b.code = 'CQ' and p.is_active;
+
 -- Owners: Super Admin of the new business, with access to its brand.
--- (Edit this list for production.)
-with owners(email) as (values ('apex.admin@staging.dms.test')),
+-- (Production: jay@conqrete.in, chosen by Jay 12 Dec 2026. On staging the owner was apex.admin@staging.dms.test.)
+with owners(email) as (values ('jay@conqrete.in')),
      people as (select p.id from public.profiles p join owners o on lower(p.email) = lower(o.email))
 insert into public.tenant_members (tenant_id, user_id, role, is_active)
 select 'cc000000-0000-4000-8000-0000000000cc', id, 'super_admin', true from people;
