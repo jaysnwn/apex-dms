@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import "./globals.css";
@@ -10,11 +10,22 @@ import { AppToaster } from "@/components/toaster";
 import { ConfirmHost } from "@/components/confirm";
 import { PLATFORM_NAME, PLATFORM_TAGLINE } from "@/lib/tenant-shared";
 import { readPrefs } from "@/lib/prefs";
+import { hostApp } from "@/lib/app-hosts";
 
-export const metadata: Metadata = {
-  title: { default: PLATFORM_NAME, template: `%s · ${PLATFORM_NAME}` },
-  description: PLATFORM_TAGLINE,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  // A business's own address (dms.conqrete.co.in) shows its own name and icon in the tab.
+  const app = hostApp((await headers()).get("host"));
+  if (!app) return { title: { default: PLATFORM_NAME, template: `%s · ${PLATFORM_NAME}` }, description: PLATFORM_TAGLINE };
+  return {
+    title: { default: app.name, template: `%s · ${app.name}` },
+    description: PLATFORM_TAGLINE,
+    applicationName: app.name,
+    icons: {
+      icon: [{ url: `/icons/${app.iconBase}-192.png`, sizes: "192x192", type: "image/png" }],
+      apple: [{ url: `/icons/${app.iconBase}-180.png`, sizes: "180x180", type: "image/png" }],
+    },
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",
