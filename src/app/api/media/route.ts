@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { resolvePrivateLink } from "@/lib/media";
 
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs"; // node:crypto checks the link
 
 // Private files (visit photos, expense receipts, delivery proofs) are opened
 // through links the app signs for one hour (see privateMediaLink). The link is
