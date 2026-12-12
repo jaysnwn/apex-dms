@@ -15,7 +15,7 @@ export default async function ReceivingPage() {
   const supabase = await createClient();
   const [{ data: pending }, { data: recent }, targets] = await Promise.all([
     supabase.from("goods_receipt_lines")
-      .select("id, received_qty, damaged_qty, products(name, sku, unit_code), stock_batches(batch_no, unit_cost), goods_receipts(id, grn_no, received_on, warehouses(name), supply_orders(id, po_no, suppliers(name)))")
+      .select("id, received_qty, damaged_qty, products(name, sku, unit_code), stock_batches(batch_no, unit_cost), goods_receipts(id, grn_no, received_on, warehouses(name, site), supply_orders(id, po_no, suppliers(name)))")
       .eq("qc_status", "pending").order("id").limit(300),
     supabase.from("goods_receipt_lines")
       .select("id, accepted_qty, rejected_qty, qc_at, qc_note, products(name), stock_batches(batch_no), goods_receipts(grn_no)")
@@ -38,7 +38,7 @@ export default async function ReceivingPage() {
             {(pending ?? []).map((l) => {
               const p = l.products as unknown as { name: string; sku: string; unit_code: string };
               const b = l.stock_batches as unknown as { batch_no: string; unit_cost: number } | null;
-              const r = l.goods_receipts as unknown as { id: string; grn_no: string; received_on: string; warehouses: { name: string }; supply_orders: { id: string; po_no: string; suppliers: { name: string } } };
+              const r = l.goods_receipts as unknown as { id: string; grn_no: string; received_on: string; warehouses: { name: string; site: string | null }; supply_orders: { id: string; po_no: string; suppliers: { name: string } } };
               const toCheck = Number(l.received_qty) - Number(l.damaged_qty);
               return (
                 <tr key={l.id} className="hover:bg-slate-50">
@@ -47,7 +47,7 @@ export default async function ReceivingPage() {
                   <td className="px-3 py-2.5"><span className="font-mono text-xs">{r.grn_no}</span><div className="text-xs text-slate-500">{date(r.received_on)} · <Link href={`/supply/orders/${r.supply_orders.id}`} className="hover:underline">{r.supply_orders.po_no}</Link> · {r.supply_orders.suppliers.name}</div></td>
                   <td className="tabular px-3 py-2.5 text-right">{qty(toCheck)} {p.unit_code}<div className="text-xs text-slate-500">in {r.warehouses.name}</div></td>
                   <td className="tabular hidden px-3 py-2.5 text-right md:table-cell">{b ? inr(b.unit_cost) : "—"}</td>
-                  <td className="px-4 py-2.5 text-right"><QcButton lineId={l.id} productName={p.name} toCheck={toCheck} targets={targets} /></td>
+                  <td className="px-4 py-2.5 text-right"><QcButton lineId={l.id} productName={p.name} toCheck={toCheck} site={r.warehouses.site} targets={targets} /></td>
                 </tr>
               );
             })}

@@ -9,13 +9,16 @@ import { qty as fmtQty } from "@/lib/format";
 import { WAREHOUSE_PURPOSE } from "@/lib/status";
 import { recordQc } from "./actions";
 
-export function QcButton({ lineId, productName, toCheck, targets }: {
-  lineId: string; productName: string; toCheck: number; targets: { id: string; name: string; site: string | null; purpose: string | null }[];
+export function QcButton({ lineId, productName, toCheck, site, targets }: {
+  lineId: string; productName: string; toCheck: number; site: string | null; targets: { id: string; name: string; site: string | null; purpose: string | null }[];
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [accepted, setAccepted] = useState(String(toCheck));
-  const [targetId, setTargetId] = useState(targets[0]?.id ?? "");
+  // same site first: its packing / production warehouse, then its saleable one
+  const rank = (w: { site: string | null; purpose: string | null }) => (w.site === site ? 0 : 2) + (w.purpose === "production" ? 0 : 1);
+  const sorted = [...targets].sort((a, b) => rank(a) - rank(b));
+  const [targetId, setTargetId] = useState(sorted[0]?.id ?? "");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -48,7 +51,7 @@ export function QcButton({ lineId, productName, toCheck, targets }: {
               <div className="sm:col-span-2">
                 <Label htmlFor="qt">Passed units go to</Label>
                 <Select id="qt" value={targetId} onChange={(e) => setTargetId(e.target.value)}>
-                  {targets.map((w) => <option key={w.id} value={w.id}>{w.name}{w.site ? ` · ${w.site}` : ""}{w.purpose ? ` (${WAREHOUSE_PURPOSE[w.purpose]})` : ""}</option>)}
+                  {sorted.map((w) => <option key={w.id} value={w.id}>{w.name}{w.site ? ` · ${w.site}` : ""}{w.purpose ? ` (${WAREHOUSE_PURPOSE[w.purpose]})` : ""}</option>)}
                 </Select>
               </div>
             )}

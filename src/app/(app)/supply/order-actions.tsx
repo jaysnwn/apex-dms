@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Ban, Check, Factory, Lock, RotateCcw, Send, Ship, Undo2 } from "lucide-react";
 import { Alert, Button, Label, Textarea } from "@/components/ui";
 import { Dialog } from "@/components/dialog";
@@ -16,6 +16,7 @@ export function MoveButton({ orderId, action, label, primary, note }: {
   note?: "required" | "optional";
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -28,6 +29,7 @@ export function MoveButton({ orderId, action, label, primary, note }: {
       const res = await moveSupplyOrder(orderId, action, text || undefined);
       if (res.error) return setError(res.error);
       setOpen(false);
+      router.replace(pathname);
       router.refresh();
     });
   }
@@ -72,6 +74,7 @@ export function CloseOrderButton({ orderId }: { orderId: string }) {
 
 function ReasonButton({ orderId, kind }: { orderId: string; kind: "cancel" | "close" }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -90,7 +93,7 @@ function ReasonButton({ orderId, kind }: { orderId: string; kind: "cancel" | "cl
             <Button variant="secondary" onClick={() => setOpen(false)}>Keep</Button>
             <Button variant={cancel ? "danger" : undefined} className={cancel ? undefined : "bg-primary hover:bg-primary-hover"} disabled={pending || !reason.trim()} onClick={() => start(async () => {
               const res = cancel ? await cancelSupplyOrder(orderId, reason) : await closeSupplyOrder(orderId, reason);
-              if (res.error) setError(res.error); else { setOpen(false); router.refresh(); }
+              if (res.error) setError(res.error); else { setOpen(false); router.replace(pathname); router.refresh(); }
             })}>{pending ? "Saving…" : cancel ? "Cancel order" : "Close order"}</Button>
           </div>
         </Dialog>
