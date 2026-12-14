@@ -10,6 +10,7 @@ import { getCatalogue } from "./data";
 import { brandKey } from "@/lib/brand-key";
 import { flushPush, flushPushLater } from "@/lib/push";
 import { KEEP_COOKIE } from "@/lib/tenant-shared";
+import { keepCookieOptions } from "@/lib/device";
 
 const FIELD = ["salesman", "manager", "super_admin"] as const;
 
@@ -252,18 +253,19 @@ export async function sendTestNotification(): Promise<{ ok?: boolean; sent?: num
 async function keepSignedIn(userId: string) {
   const jar = await cookies();
   if (jar.get(KEEP_COOKIE)?.value !== userId) {
-    jar.set(KEEP_COOKIE, userId, { path: "/", sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production", maxAge: 60 * 60 * 24 * 400 });
+    jar.set(KEEP_COOKIE, userId, keepCookieOptions);
   }
 }
 
 // "Use this phone": the other phone's sign-in ends now.
 export async function claimDevice(label: string): Promise<{ ok?: boolean; error?: string }> {
-  const { user, profile } = await requireRole(...FIELD);
+  const { user } = await requireRole(...FIELD);
   const supabase = await createClient();
   const { error } = await supabase.rpc("device_claim", { p_label: label.slice(0, 120) });
   if (error) return { error: error.message };
   // End the other phone's sign-in at the auth server too (its refresh token stops working).
   await supabase.auth.signOut({ scope: "others" }).catch(() => undefined);
-  if (profile.role === "salesman") await keepSignedIn(user.id);
+  // 0056: every role's device in use stays signed in until they sign out.
+  await keepSignedIn(user.id);
   return { ok: true };
 }

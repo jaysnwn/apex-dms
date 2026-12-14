@@ -1,4 +1,8 @@
--- Rows whose business is not Apex, per table that has a business column.
+-- Rows that belong to no existing business, per table that has a business column.
+-- (Until 14 Dec 2026 this checked "only Apex"; production also holds CONQRETE
+-- CORP since 12 Dec, so the check is that every row has a real business. That
+-- the upgrade moved no row between businesses is proved by "Every existing row
+-- unchanged", which compares every column of every row, tenant_id included.)
 -- Prints "table:count" lines only for tables with such rows (none = all good),
 -- then "info:" lines (shown, not counted), then a final line "tables:<number of tables checked>".
 --
@@ -15,11 +19,11 @@ begin
               and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped)
   loop
     if t = 'audit_log' then
-      select count(*) into n from public.audit_log
-       where tenant_id is distinct from 'a9e70000-0000-4000-8000-000000000001'
-         and not (tenant_id is null and table_name in ('profiles', 'tenants', 'platform_admins'));
+      select count(*) into n from public.audit_log a
+       where not exists (select 1 from public.tenants t where t.id = a.tenant_id)
+         and not (a.tenant_id is null and a.table_name in ('profiles', 'tenants', 'platform_admins'));
     else
-      execute format('select count(*) from public.%I where tenant_id is distinct from %L', t, 'a9e70000-0000-4000-8000-000000000001') into n;
+      execute format('select count(*) from public.%I x where not exists (select 1 from public.tenants t where t.id = x.tenant_id)', t) into n;
     end if;
     insert into own values (t, n);
   end loop;

@@ -128,7 +128,7 @@ export function EditUserForm({ user, isSelf, brands, brandIds }: { user: UserRow
               Reset password
             </Button>
           )}
-          {user.role === "salesman" && <SignOutPhone userId={user.id} />}
+          {!isSelf && <SignOutDevice userId={user.id} />}
           {!isSelf && <RemoveUser user={user} />}
           {state.error && <Alert>{state.error}</Alert>}
           {state.ok && <Alert tone="green">{state.ok}</Alert>}
@@ -187,14 +187,15 @@ function RemoveUser({ user }: { user: UserRow }) {
   );
 }
 
-// One phone at a time: end a salesman's phone sign-in (lost or changed phone).
-function SignOutPhone({ userId }: { userId: string }) {
+// One device at a time (every login since 0056): end this person's sign-in on the
+// device they use (lost or changed phone or PC).
+function SignOutDevice({ userId }: { userId: string }) {
   const [res, setRes] = useState<ActionState>({});
   const [pending, start] = useTransition();
   return (
     <>
       <Button type="button" size="sm" variant="secondary" disabled={pending} onClick={() => start(async () => setRes(await signOutPhone(userId)))}>
-        {pending ? "Signing out…" : "Sign out phone"}
+        {pending ? "Signing out…" : "Sign out device"}
       </Button>
       {res.error && <Alert>{res.error}</Alert>}
       {res.ok && <Alert tone="green">{res.ok}</Alert>}
