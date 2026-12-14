@@ -5,7 +5,6 @@ import * as RD from "@radix-ui/react-dialog";
 import { MonitorSmartphone } from "lucide-react";
 import { Alert, Button } from "@/components/ui";
 import { deviceLabel, lastActive, postSignOut, type DeviceState } from "@/lib/device";
-import { claimThisDevice } from "@/lib/device-actions";
 
 const EVERY_MS = 60_000;
 
@@ -60,7 +59,14 @@ function Takeover({ device, onDone }: { device: DeviceState; onDone: () => void 
   async function useHere() {
     setBusy(true);
     setError(null);
-    const r = await claimThisDevice(deviceLabel()).catch(() => ({ error: "Network problem. Try again." }));
+    const r: { ok?: boolean; error?: string } = await fetch("/api/device", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ label: deviceLabel() }),
+      cache: "no-store",
+    })
+      .then((res) => res.json())
+      .catch(() => ({ error: "Network problem. Try again." }));
     setBusy(false);
     if (r.error) return setError(r.error);
     onDone();

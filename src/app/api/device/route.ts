@@ -25,3 +25,27 @@ export async function GET(request: NextRequest) {
   }
   return res;
 }
+
+// "Log out there, use this device" (0056: every login, office and CA included).
+// A plain POST, not a server action: a server action waits in the router's
+// queue behind the menu's background preloads (about 20 s on the preview, 14 Dec),
+// this goes out at once. Same-origin only.
+// The other device's sign-in ends now: it is signed out on its next screen, and
+// its refresh token stops working at the auth server. This device then stays
+// signed in until the person signs out.
+export async function POST(request: NextRequest) {
+  const origin = request.headers.get("origin");
+  if (!origin || new URL(origin).host !== request.headers.get("host")) {
+    return NextResponse.json({ error: "Not allowed." }, { status: 403 });
+  }
+  const session = await getSession();
+  if (!session?.profile?.is_active || !session.tenant) return NextResponse.json({ error: "Signed out. Sign in again." }, { status: 401 });
+  const body = (await request.json().catch(() => ({}))) as { label?: unknown };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("device_claim", { p_label: String(body.label ?? "").slice(0, 120) });
+  if (error) return NextResponse.json({ error: error.message }, { status: 409 });
+  await supabase.auth.signOut({ scope: "others" }).catch(() => undefined);
+  const res = NextResponse.json({ ok: true }, { headers: { "Cache-Control": "private, no-store" } });
+  if (request.cookies.get(KEEP_COOKIE)?.value !== session.user.id) res.cookies.set(KEEP_COOKIE, session.user.id, keepCookieOptions);
+  return res;
+}
