@@ -14,8 +14,9 @@
 --                and become actual, so landed cost follows the bill);
 --      other   = anything else.
 --      The rupee value of a bill is amount x the rate on the bill date
---      (booking rate). GST charged on a service bill is kept apart as input
---      credit; it is not a cost.
+--      (booking rate). GST charged on a rupee bill (CHA, transporter) is kept
+--      apart as input credit, so it is not a cost, but it is paid to the
+--      supplier: what is left to pay is amount + GST.
 --   2. supply_payments: money paid to a supplier in the bill currency, with the
 --      rupees actually debited (so the real rate of that payment is known).
 --      A payment can settle several bills; what is left over is an advance,
@@ -66,13 +67,14 @@ create table public.supply_bills (
   check (currency <> 'INR' or exchange_rate = 1),
   check (kind <> 'goods' or order_id is not null),
   check (kind <> 'service' or shipment_id is not null),
-  check (due_date >= bill_date)
+  check (due_date >= bill_date),
+  check (currency = 'INR' or gst_inr = 0)
 );
 create index supply_bills_supplier_idx on public.supply_bills (supplier_id, bill_date);
 create index supply_bills_order_idx on public.supply_bills (order_id) where order_id is not null;
 create index supply_bills_shipment_idx on public.supply_bills (shipment_id) where shipment_id is not null;
 comment on table public.supply_bills is 'Supplier bills of the supply chain, in the bill currency; rupees at the bill-date rate.';
-comment on column public.supply_bills.gst_inr is 'GST charged on a service bill (input credit, not a cost). Not part of amount_fc / amount_inr.';
+comment on column public.supply_bills.gst_inr is 'GST charged on a rupee bill (input credit, not a cost). Not part of amount_fc / amount_inr; paid to the supplier with the bill.';
 
 create table public.supply_payments (
   id             uuid primary key default gen_random_uuid(),
@@ -161,12 +163,12 @@ create view public.supply_bill_balances with (security_invoker = true) as
 select b.id as bill_id, b.bill_no, b.supplier_id, b.kind, b.order_id, b.shipment_id, b.supplier_bill_no,
        b.bill_date, b.due_date, b.currency, b.exchange_rate, b.amount_fc, b.amount_inr, b.gst_inr, b.status,
        coalesce(a.paid_fc, 0) as paid_fc,
-       case when b.status = 'cancelled' then 0 else b.amount_fc - coalesce(a.paid_fc, 0) end as balance_fc,
+       case when b.status = 'cancelled' then 0 else b.amount_fc + b.gst_inr - coalesce(a.paid_fc, 0) end as balance_fc,
        case when b.status = 'cancelled' then 0
-            else round((b.amount_fc - coalesce(a.paid_fc, 0)) * b.exchange_rate, 2) end as balance_inr,
+            else round((b.amount_fc + b.gst_inr - coalesce(a.paid_fc, 0)) * b.exchange_rate, 2) end as balance_inr,
        coalesce(a.fx_diff, 0) as fx_diff,
        case when b.status = 'cancelled' then 'cancelled'
-            when coalesce(a.paid_fc, 0) >= b.amount_fc then 'paid'
+            when coalesce(a.paid_fc, 0) >= b.amount_fc + b.gst_inr then 'paid'
             when coalesce(a.paid_fc, 0) > 0 then 'part_paid'
             else 'unpaid' end as pay_status
   from public.supply_bills b
@@ -221,7 +223,7 @@ begin
     raise exception 'The bill is in % and the payment in %', v_b.currency, v_p.currency using errcode = 'P0001', hint = 'CURRENCY';
   end if;
   if v_amt <= 0 then raise exception 'Enter an amount above zero' using errcode = 'P0001'; end if;
-  select amount_fc - coalesce((select sum(a.amount_fc) from public.supply_payment_allocations a
+  select amount_fc + gst_inr - coalesce((select sum(a.amount_fc) from public.supply_payment_allocations a
                                  join public.supply_payments p on p.id = a.payment_id and p.status = 'paid'
                                 where a.bill_id = p_bill_id), 0)
     into v_bal from public.supply_bills where id = p_bill_id;
@@ -278,6 +280,9 @@ begin
   v_rate := case when p_currency = 'INR' then 1 else round(p_exchange_rate, 6) end;
   if v_rate is null or v_rate <= 0 then raise exception 'Enter the exchange rate of the bill date' using errcode = 'P0001'; end if;
   if coalesce(p_gst_inr, 0) < 0 then raise exception 'GST cannot be negative' using errcode = 'P0001'; end if;
+  if coalesce(p_gst_inr, 0) > 0 and p_currency <> 'INR' then
+    raise exception 'GST goes only on a rupee bill (a foreign bill''s GST is paid on reverse charge, not to the supplier)' using errcode = 'P0001';
+  end if;
 
   if p_kind = 'goods' then
     select * into v_o from public.supply_orders where id = p_order_id;

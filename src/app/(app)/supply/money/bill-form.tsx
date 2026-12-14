@@ -31,9 +31,10 @@ export function BillForm({ suppliers, orders, shipments, lastRate, initial }: {
   const [shipmentId, setShipmentId] = useState(initial.shipmentId ?? "");
   const [costIds, setCostIds] = useState<string[]>([]);
   const [supplierId, setSupplierId] = useState("");
+  const startOrder = orders.find((o) => o.id === initial.orderId) ?? null;
   const [currency, setCurrency] = useState<Currency>("INR");
-  const [rate, setRate] = useState("");
-  const [amount, setAmount] = useState("");
+  const [rate, setRate] = useState(startOrder && startOrder.currency !== "INR" ? String(lastRate[startOrder.currency] ?? startOrder.rate) : "");
+  const [amount, setAmount] = useState(startOrder ? String(Math.max(0, Math.round((startOrder.totalFc - startOrder.billedFc) * 100) / 100)) : "");
   const [gst, setGst] = useState("");
   const [billNo, setBillNo] = useState("");
   const [billDate, setBillDate] = useState(todayIST());
@@ -97,7 +98,7 @@ export function BillForm({ suppliers, orders, shipments, lastRate, initial }: {
       const res = await saveSupplyBill({
         supplierId: effSupplier, kind, orderId: kind === "goods" ? orderId : null, shipmentId: kind === "service" ? shipmentId : null,
         costIds, supplierBillNo: billNo, billDate, dueDate: dueDate || null, currency: effCurrency, exchangeRate: fx ? r : 1,
-        amount: effAmount, gstInr: Number(gst) || 0, notes,
+        amount: effAmount, gstInr: fx ? 0 : Number(gst) || 0, notes,
       });
       if (res.error) return setError(res.error);
       router.push(`/supply/money/bills/${res.id}?saved=1`);
@@ -179,7 +180,7 @@ export function BillForm({ suppliers, orders, shipments, lastRate, initial }: {
             <Input id="b-amt" type="number" min={0} step="0.01" value={kind === "service" ? String(effAmount || "") : amount} disabled={kind === "service"} onChange={(e) => setAmount(e.target.value)} className="tabular" />
           </div>
           {fx && <div><Label htmlFor="b-rate" hint={`₹ for ${CURRENCY_SIGN[effCurrency]}1 on the bill date`}>Exchange rate</Label><Input id="b-rate" type="number" min={0} step="0.0001" value={rate} onChange={(e) => setRate(e.target.value)} className="tabular" /></div>}
-          {kind !== "goods" && <div><Label htmlFor="b-gst" hint="input credit, not a cost">GST on the bill (₹)</Label><Input id="b-gst" type="number" min={0} step="0.01" value={gst} onChange={(e) => setGst(e.target.value)} className="tabular" /></div>}
+          {kind !== "goods" && !fx && <div><Label htmlFor="b-gst" hint="input credit, not a cost">GST on the bill (₹)</Label><Input id="b-gst" type="number" min={0} step="0.01" value={gst} onChange={(e) => setGst(e.target.value)} className="tabular" /></div>}
           <div><Label htmlFor="b-no" hint="optional">Supplier&apos;s bill no.</Label><Input id="b-no" value={billNo} onChange={(e) => setBillNo(e.target.value)} placeholder={kind === "goods" ? "Commercial invoice no." : ""} /></div>
           <div><Label htmlFor="b-date">Bill date</Label><Input id="b-date" type="date" value={billDate} max={todayIST()} onChange={(e) => setBillDate(e.target.value)} /></div>
           <div><Label htmlFor="b-due" hint={dueDefault ? `default ${dueDefault.split("-").reverse().join("-")}` : "optional"}>Due date</Label><Input id="b-due" type="date" value={dueDate} min={billDate} onChange={(e) => setDueDate(e.target.value)} /></div>
@@ -191,7 +192,7 @@ export function BillForm({ suppliers, orders, shipments, lastRate, initial }: {
         <div className="hero-blue px-5 py-4 text-white">
           <div className="text-sm text-white/85">Bill value</div>
           <div className="tabular text-3xl font-semibold tracking-tight">{inr(effAmount * r)}</div>
-          <div className="text-xs text-white/85">{fx ? `${CURRENCY_SIGN[effCurrency]}${effAmount.toLocaleString("en-IN")} at ₹${r || 0}` : "in rupees"}{Number(gst) > 0 ? ` · + ${inr(Number(gst))} GST` : ""}</div>
+          <div className="text-xs text-white/85">{fx ? `${CURRENCY_SIGN[effCurrency]}${effAmount.toLocaleString("en-IN")} at ₹${r || 0}` : "in rupees"}{!fx && Number(gst) > 0 ? ` · + ${inr(Number(gst))} GST = ${inr(effAmount + Number(gst))} to pay` : ""}</div>
         </div>
         <div className="space-y-3 p-5">
           {sup && <p className="text-sm text-slate-600">From <b>{sup.name}</b></p>}

@@ -148,6 +148,7 @@ begin
   insert into w7 values ('sbill', v_b);
   assert (select amount_fc = 35000 and amount_inr = 35000 and gst_inr = 6300 and due_date = current_date + 15
             from public.supply_bills where id = v_b), 'service bill = its costs, GST apart';
+  assert (select balance_fc from public.supply_bill_balances where bill_id = v_b) = 41300, 'GST is paid to the supplier with the bill';
   assert not exists (select 1 from public.shipment_costs where shipment_id = v_s and (is_estimate or supply_bill_id is distinct from v_b
                        or vendor_id is distinct from '70000000-0000-0000-0000-000000005802')), 'costs billed, actual';
   begin
@@ -165,6 +166,12 @@ begin
               'INR', 1, 0, 0, null);
     raise exception 'billed twice';
   exception when others then assert sqlerrm like '%already on another bill%', sqlerrm;
+  end;
+  begin
+    perform public.save_supply_bill('70000000-0000-0000-0000-000000005802', 'other', null, null, null, 'X', current_date, null,
+              'USD', 84, 100, 10, null);
+    raise exception 'GST on a USD bill';
+  exception when others then assert sqlerrm like '%GST goes only on a rupee bill%', sqlerrm;
   end;
   perform public.cancel_supply_bill(v_b, 'wrong bill');
   perform public.save_shipment_cost(v_c, null, 'cha', null, null, null, 'INR', 5500, null, 'value', false, null);

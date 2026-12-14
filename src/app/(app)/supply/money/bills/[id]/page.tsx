@@ -108,6 +108,7 @@ export default async function SupplyBillPage({ params, searchParams }: { params:
             <R k="Bill" v={f(b.amount_fc)} />
             {fx && <R k="At bill rate" v={`${inr(b.amount_inr)} (₹${Number(b.exchange_rate)})`} />}
             {Number(b.gst_inr) > 0 && <R k="GST (input credit)" v={inr(b.gst_inr)} />}
+            {Number(b.gst_inr) > 0 && <R k="Total to pay" v={inr(Number(b.amount_fc) + Number(b.gst_inr))} />}
             <R k="Paid" v={f(b.paid_fc)} />
             {fx && Number(b.fx_diff) !== 0 && <R k={`Exchange ${Number(b.fx_diff) > 0 ? "loss" : "gain"}`} v={inr(Math.abs(Number(b.fx_diff)))} />}
             <R k="Entered by" v={uMap.get(bill?.created_by ?? "") ?? "—"} />
