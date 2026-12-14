@@ -122,7 +122,7 @@ export default async function SupplyMoneyPage({ searchParams }: { searchParams: 
                     <td className="px-3 py-2.5 font-medium">{sName.get(b.supplier_id) ?? "—"}</td>
                     <td className="px-3 py-2.5"><Badge tone={st.tone}>{st.label}</Badge></td>
                     <td className="px-3 py-2.5">{b.status === "open" && Number(b.balance_fc) > 0 ? <Badge tone={late ? "red" : "blue"}>{late ? "Overdue · " : ""}{date(b.due_date)}</Badge> : <span className="text-slate-500">{date(b.due_date)}</span>}</td>
-                    <td className="tabular px-3 py-2.5 text-right">{fc(b.currency, b.amount_fc)}{b.currency !== "INR" && <div className="text-xs text-slate-500">{inr(b.amount_inr, { decimals: false })}</div>}</td>
+                    <td className="tabular px-3 py-2.5 text-right">{fc(b.currency, b.amount_fc)}{b.currency !== "INR" && <div className="text-xs text-slate-500">{inr(b.amount_inr, { decimals: false })}</div>}{Number(b.gst_inr) > 0 && <div className="text-xs text-slate-500">+ GST {inr(b.gst_inr, { decimals: false })}</div>}</td>
                     <td className="tabular px-4 py-2.5 text-right font-semibold">{Number(b.balance_fc) > 0 ? fc(b.currency, b.balance_fc) : "—"}</td>
                   </tr>
                 );

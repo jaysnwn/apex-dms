@@ -154,7 +154,7 @@ export function PaymentForm({ suppliers, bills, orders, lastRate, initial }: {
               <tbody className="divide-y divide-slate-100">
                 {myBills.map((b) => (
                   <tr key={b.id}>
-                    <td className="px-4 py-2.5"><span className="font-mono text-xs font-medium">{b.billNo}</span><div className="text-xs text-slate-500">{b.supplierBillNo ? `${b.supplierBillNo} · ` : ""}due {date(b.dueDate)} · at ₹{b.rate}</div></td>
+                    <td className="px-4 py-2.5"><span className="font-mono text-xs font-medium">{b.billNo}</span><div className="text-xs text-slate-500">{b.supplierBillNo ? `${b.supplierBillNo} · ` : ""}due {date(b.dueDate)}{currency !== "INR" ? ` · at ₹${b.rate}` : ""}</div></td>
                     <td className="tabular px-3 py-2.5 text-right">{CURRENCY_SIGN[currency]}{b.balanceFc.toLocaleString("en-IN")}</td>
                     <td className="px-4 py-2.5"><Input aria-label={`Pay ${b.billNo}`} type="number" min={0} step="0.01" value={alloc[b.id] ?? ""} onChange={(e) => setAlloc((a) => ({ ...a, [b.id]: e.target.value }))} className="tabular h-9 w-32" /></td>
                   </tr>
