@@ -9,11 +9,13 @@ import { qty as fmtQty } from "@/lib/format";
 import { receiveSupplyOrder } from "./actions";
 
 type Line = { id: string; name: string; sku: string; unit: string; open: number; ordered: number };
+export type ReceiveShipment = { id: string; no: string; ref: string | null; open: Record<string, number> };
 type Entry = { received: string; damaged: string; short: string };
 
-export function ReceiveForm({ orderId, poNo, supplierName, defaultWarehouseId, warehouses, lines }: {
+export function ReceiveForm({ orderId, poNo, supplierName, defaultWarehouseId, warehouses, lines: orderLines, shipments = [], defaultShipmentId = null }: {
   orderId: string; poNo: string; supplierName: string; defaultWarehouseId: string | null;
   warehouses: { id: string; name: string; site: string | null }[]; lines: Line[];
+  shipments?: ReceiveShipment[]; defaultShipmentId?: string | null;
 }) {
   const router = useRouter();
   const [warehouseId, setWarehouseId] = useState(defaultWarehouseId && warehouses.some((w) => w.id === defaultWarehouseId) ? defaultWarehouseId : warehouses[0]?.id ?? "");
@@ -21,7 +23,11 @@ export function ReceiveForm({ orderId, poNo, supplierName, defaultWarehouseId, w
   const [vehicle, setVehicle] = useState("");
   const [transporter, setTransporter] = useState("");
   const [notes, setNotes] = useState("");
-  const [entries, setEntries] = useState<Record<string, Entry>>(() => Object.fromEntries(lines.map((l) => [l.id, { received: "", damaged: "", short: "" }])));
+  const [shipmentId, setShipmentId] = useState(defaultShipmentId ?? "");
+  const ship = shipments.find((x) => x.id === shipmentId) ?? null;
+  // With a shipment, only its lines can be received, up to what it still brings.
+  const lines = ship ? orderLines.map((l) => ({ ...l, open: Math.min(l.open, ship.open[l.id] ?? 0) })) : orderLines;
+  const [entries, setEntries] = useState<Record<string, Entry>>(() => Object.fromEntries(orderLines.map((l) => [l.id, { received: "", damaged: "", short: "" }])));
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -34,13 +40,13 @@ export function ReceiveForm({ orderId, poNo, supplierName, defaultWarehouseId, w
     for (const l of lines) {
       const e = entries[l.id];
       if (n(e.damaged) > n(e.received)) return setError(`${l.name}: damaged cannot be more than received.`);
-      if (n(e.received) + n(e.short) > l.open) return setError(`${l.name}: only ${fmtQty(l.open)} still to come.`);
+      if (n(e.received) + n(e.short) > l.open) return setError(`${l.name}: only ${fmtQty(l.open)} still to come${ship ? " on this shipment" : ""}.`);
     }
     const payload = lines.map((l) => ({ order_line_id: l.id, received: n(entries[l.id].received), damaged: n(entries[l.id].damaged), short: n(entries[l.id].short) }))
       .filter((x) => x.received > 0 || x.short > 0);
     if (!payload.length) return setError("Enter what arrived (or what the supplier will not send).");
     start(async () => {
-      const res = await receiveSupplyOrder({ orderId, warehouseId, receivedOn, vehicle, transporter, notes, lines: payload });
+      const res = await receiveSupplyOrder({ orderId, warehouseId, receivedOn, vehicle, transporter, notes, lines: payload, shipmentId: ship?.id ?? null });
       if (res.error) return setError(res.error);
       router.push(`/supply/orders/${orderId}?received=1`);
     });
@@ -81,6 +87,16 @@ export function ReceiveForm({ orderId, poNo, supplierName, defaultWarehouseId, w
       </Card>
 
       <Card className="space-y-4 p-5 xl:sticky xl:top-6 xl:self-start">
+        {shipments.length > 0 && (
+          <div>
+            <Label htmlFor="rs">Came on shipment</Label>
+            <Select id="rs" value={shipmentId} onChange={(e) => { setShipmentId(e.target.value); setEntries(Object.fromEntries(orderLines.map((l) => [l.id, { received: "", damaged: "", short: "" }]))); }}>
+              {shipments.map((x) => <option key={x.id} value={x.id}>{x.no}{x.ref ? ` · ${x.ref}` : ""}</option>)}
+              <option value="">Not on a shipment</option>
+            </Select>
+            <p className="mt-1 text-xs text-slate-500">{ship ? "Batches get this shipment's landed cost (freight, duty and the rest)." : "Batches get the goods cost only."}</p>
+          </div>
+        )}
         <div>
           <Label htmlFor="rw">Received into</Label>
           <Select id="rw" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>

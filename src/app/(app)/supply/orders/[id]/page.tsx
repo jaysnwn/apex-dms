@@ -5,7 +5,7 @@ import { PackageCheck, Pencil } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { date, dateTime, inr, qty } from "@/lib/format";
-import { CURRENCY_LABEL, CURRENCY_SIGN, SUPPLY_ORDER_STATUS } from "@/lib/status";
+import { CURRENCY_LABEL, CURRENCY_SIGN, SHIPMENT_MODE, SHIPMENT_STATUS, SUPPLY_ORDER_STATUS } from "@/lib/status";
 import { Alert, Badge, Card } from "@/components/ui";
 import { LinkButton } from "@/components/chip";
 import { CancelOrderButton, CloseOrderButton, MoveButton } from "../../order-actions";
@@ -21,12 +21,21 @@ export default async function SupplyOrderPage({ params, searchParams }: { params
   const supabase = await createClient();
   const { data: o } = await supabase.from("supply_orders").select("*, suppliers(id, name, country, local_name), warehouses(name, site)").eq("id", id).maybeSingle();
   if (!o) notFound();
-  const [{ data: lines }, { data: events }, { data: receipts }, { data: people }] = await Promise.all([
+  const [{ data: lines }, { data: events }, { data: receipts }, { data: people }, { data: ships }] = await Promise.all([
     supabase.from("supply_order_lines").select("*, products(name, sku, unit_code)").eq("order_id", id).order("line_no"),
     supabase.from("supply_order_events").select("id, status, note, created_by, created_at").eq("order_id", id).order("created_at"),
     supabase.from("goods_receipts").select("id, grn_no, received_on, vehicle_no, transporter, goods_receipt_lines(received_qty, damaged_qty, short_qty, qc_status)").eq("order_id", id).order("created_at"),
     supabase.from("tenant_people").select("id, full_name"),
+    supabase.from("shipment_lines").select("qty, shipments!inner(id, shipment_no, status, mode, eta, costs_final), supply_order_lines!inner(order_id)")
+      .eq("supply_order_lines.order_id", id).neq("shipments.status", "cancelled"),
   ]);
+  const shipMap = new Map<string, { id: string; no: string; status: string; mode: string; eta: string | null; final: boolean; units: number }>();
+  for (const l of ships ?? []) {
+    const sh = l.shipments as unknown as { id: string; shipment_no: string; status: string; mode: string; eta: string | null; costs_final: boolean };
+    const cur = shipMap.get(sh.id) ?? { id: sh.id, no: sh.shipment_no, status: sh.status, mode: sh.mode, eta: sh.eta, final: sh.costs_final, units: 0 };
+    cur.units += Number(l.qty);
+    shipMap.set(sh.id, cur);
+  }
   const s = o.suppliers as unknown as { id: string; name: string; country: string | null; local_name: string | null };
   const wh = o.warehouses as unknown as { name: string; site: string | null } | null;
   const uMap = new Map((people ?? []).map((u) => [u.id as string, u.full_name as string]));
@@ -132,6 +141,20 @@ export default async function SupplyOrderPage({ params, searchParams }: { params
               </div>
             )}
           </Card>
+
+          {shipMap.size > 0 && (
+            <Card className="p-5">
+              <h3 className="mb-2 font-semibold">Shipments</h3>
+              <ul className="divide-y divide-slate-100 text-sm">
+                {[...shipMap.values()].map((x) => (
+                  <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <span><Link href={`/supply/shipments/${x.id}`} className="font-mono text-xs font-medium hover:underline">{x.no}</Link><span className="block text-xs text-slate-500">{SHIPMENT_MODE[x.mode]}{x.eta ? ` · ETA ${date(x.eta)}` : ""}</span></span>
+                    <span className="flex items-center gap-2"><span className="tabular">{qty(x.units)} units</span><Badge tone={SHIPMENT_STATUS[x.status].tone}>{SHIPMENT_STATUS[x.status].label}</Badge>{x.final && <Badge tone="green">Costs final</Badge>}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
 
           {(receipts ?? []).length > 0 && (
             <Card className="p-5">

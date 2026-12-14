@@ -129,6 +129,7 @@ export type ReceiptInput = {
   transporter: string;
   notes: string;
   lines: { order_line_id: string; received: number; damaged: number; short: number }[];
+  shipmentId?: string | null;
 };
 
 export async function receiveSupplyOrder(r: ReceiptInput): Promise<Result> {
@@ -142,6 +143,7 @@ export async function receiveSupplyOrder(r: ReceiptInput): Promise<Result> {
     p_transporter: r.transporter,
     p_notes: r.notes,
     p_lines: r.lines,
+    ...(r.shipmentId ? { p_shipment_id: r.shipmentId } : {}),
   });
   if (error) return { error: dbError(error) };
   revalidatePath("/supply");
@@ -158,6 +160,127 @@ export async function recordQc(lineId: string, accepted: number, rejected: numbe
     p_target_warehouse_id: targetWarehouseId as string,
     p_note: note || null,
   } as never);
+  if (error) return { error: dbError(error) };
+  revalidatePath("/supply");
+  revalidatePath("/stock");
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Shipments and landed cost (0057)
+// ---------------------------------------------------------------------------
+export type ShipmentInput = {
+  shipmentId: string | null;
+  mode: "sea" | "air" | "courier" | "road";
+  forwarderId: string | null;
+  blNo: string;
+  containerNo: string;
+  originPort: string;
+  destinationPort: string;
+  etd: string | null;
+  eta: string | null;
+  boeNo: string;
+  boeDate: string | null;
+  notes: string;
+  lines: { order_line_id: string; qty: number; weight_kg: number | null; volume_cbm: number | null }[];
+};
+
+export async function saveShipment(s: ShipmentInput): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("save_shipment", {
+    p_shipment_id: s.shipmentId as string,
+    p_mode: s.mode,
+    p_forwarder_id: s.forwarderId as string,
+    p_bl_no: s.blNo,
+    p_container_no: s.containerNo,
+    p_origin_port: s.originPort,
+    p_destination_port: s.destinationPort,
+    p_etd: s.etd as string,
+    p_eta: s.eta as string,
+    p_boe_no: s.boeNo,
+    p_boe_date: s.boeDate as string,
+    p_notes: s.notes,
+    p_lines: s.lines,
+  });
+  if (error) return { error: dbError(error) };
+  revalidatePath("/supply");
+  return { ok: true, id: data as string };
+}
+
+export async function moveShipment(shipmentId: string, action: "in_transit" | "at_port" | "cleared", on: string, note?: string): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("move_shipment", { p_shipment_id: shipmentId, p_action: action, p_on: on, p_note: note ?? null } as never);
+  if (error) return { error: dbError(error) };
+  revalidatePath("/supply");
+  return { ok: true };
+}
+
+export async function cancelShipment(shipmentId: string, reason: string): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cancel_shipment", { p_shipment_id: shipmentId, p_reason: reason });
+  if (error) return { error: dbError(error) };
+  revalidatePath("/supply");
+  return { ok: true };
+}
+
+export type ShipmentCostInput = {
+  costId: string | null;
+  shipmentId: string;
+  costType: string;
+  vendorId: string | null;
+  billNo: string;
+  billDate: string | null;
+  currency: "INR" | "CNY" | "USD";
+  amount: number;
+  exchangeRate: number | null;
+  basis: string | null;
+  isEstimate: boolean;
+  notes: string;
+};
+
+export async function saveShipmentCost(c: ShipmentCostInput): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  if (c.currency !== "INR" && c.exchangeRate && c.billDate) {
+    await supabase.rpc("save_exchange_rate", { p_currency: c.currency, p_rate_date: c.billDate, p_rate: c.exchangeRate, p_source: "Shipment cost" });
+  }
+  const { data, error } = await supabase.rpc("save_shipment_cost", {
+    p_cost_id: c.costId as string,
+    p_shipment_id: c.shipmentId,
+    p_cost_type: c.costType,
+    p_vendor_id: c.vendorId as string,
+    p_bill_no: c.billNo,
+    p_bill_date: c.billDate as string,
+    p_currency: c.currency,
+    p_amount: c.amount,
+    p_exchange_rate: (c.currency === "INR" ? null : c.exchangeRate) as number,
+    p_basis: (c.costType === "import_igst" ? null : c.basis) as string,
+    p_is_estimate: c.isEstimate,
+    p_notes: c.notes,
+  });
+  if (error) return { error: dbError(error) };
+  revalidatePath("/supply");
+  revalidatePath("/stock");
+  return { ok: true, id: data as string };
+}
+
+export async function deleteShipmentCost(costId: string): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_shipment_cost", { p_cost_id: costId });
+  if (error) return { error: dbError(error) };
+  revalidatePath("/supply");
+  revalidatePath("/stock");
+  return { ok: true };
+}
+
+export async function finalizeShipmentCosts(shipmentId: string, final: boolean, note: string): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("finalize_shipment_costs", { p_shipment_id: shipmentId, p_final: final, p_note: note || null } as never);
   if (error) return { error: dbError(error) };
   revalidatePath("/supply");
   revalidatePath("/stock");

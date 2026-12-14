@@ -36,6 +36,34 @@ export const SUPPLY_ORDER_STATUS: S = {
   cancelled: { label: "Cancelled", tone: "slate" },
 };
 
+// Supply chain shipments (0057).
+export const SHIPMENT_STATUS: S = {
+  planned: { label: "Planned", tone: "violet" },
+  in_transit: { label: "In transit", tone: "teal" },
+  at_port: { label: "At port", tone: "amber" },
+  cleared: { label: "Customs cleared", tone: "blue" },
+  delivered: { label: "Delivered", tone: "green" },
+  cancelled: { label: "Cancelled", tone: "slate" },
+  costs_final: { label: "Costs final", tone: "green" },
+  costs_reopened: { label: "Costs reopened", tone: "amber" },
+};
+
+export const SHIPMENT_MODE: Record<string, string> = { sea: "Sea", air: "Air", courier: "Courier", road: "Road" };
+
+export const SHIPMENT_COST_TYPE: Record<string, string> = {
+  freight: "Freight",
+  insurance: "Insurance",
+  customs_duty: "Customs duty (BCD)",
+  sws: "Social welfare surcharge",
+  import_igst: "IGST paid at import",
+  port: "Port / terminal charges",
+  cha: "Clearing agent (CHA)",
+  transport: "Transport to warehouse",
+  other: "Other",
+};
+
+export const COST_BASIS: Record<string, string> = { value: "By value", qty: "By quantity", weight: "By weight", volume: "By volume" };
+
 export const CURRENCY_LABEL: Record<string, string> = { CNY: "RMB", USD: "USD", INR: "INR" };
 export const CURRENCY_SIGN: Record<string, string> = { CNY: "¥", USD: "$", INR: "₹" };
 
