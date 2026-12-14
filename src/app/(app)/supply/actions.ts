@@ -286,3 +286,108 @@ export async function finalizeShipmentCosts(shipmentId: string, final: boolean, 
   revalidatePath("/stock");
   return { ok: true };
 }
+
+// ---------------------------------------------------------------------------
+// Supplier bills and payments (0058)
+// ---------------------------------------------------------------------------
+export type SupplyBillInput = {
+  supplierId: string;
+  kind: "goods" | "service" | "other";
+  orderId: string | null;
+  shipmentId: string | null;
+  costIds: string[];
+  supplierBillNo: string;
+  billDate: string;
+  dueDate: string | null;
+  currency: "INR" | "CNY" | "USD";
+  exchangeRate: number | null;
+  amount: number;
+  gstInr: number;
+  notes: string;
+};
+
+export async function saveSupplyBill(b: SupplyBillInput): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  if (b.currency !== "INR" && b.exchangeRate) {
+    await supabase.rpc("save_exchange_rate", { p_currency: b.currency, p_rate_date: b.billDate, p_rate: b.exchangeRate, p_source: "Supplier bill" });
+  }
+  const { data, error } = await supabase.rpc("save_supply_bill", {
+    p_supplier_id: b.supplierId,
+    p_kind: b.kind,
+    p_order_id: b.orderId as string,
+    p_shipment_id: b.shipmentId as string,
+    p_cost_ids: (b.kind === "service" ? b.costIds : null) as string[],
+    p_supplier_bill_no: b.supplierBillNo,
+    p_bill_date: b.billDate,
+    p_due_date: b.dueDate as string,
+    p_currency: b.currency,
+    p_exchange_rate: (b.currency === "INR" ? 1 : b.exchangeRate) as number,
+    p_amount: b.amount,
+    p_gst_inr: b.gstInr,
+    p_notes: b.notes,
+  });
+  if (error) return { error: dbError(error) };
+  revalidatePath("/supply");
+  return { ok: true, id: data as string };
+}
+
+export async function cancelSupplyBill(billId: string, reason: string): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cancel_supply_bill", { p_bill_id: billId, p_reason: reason });
+  if (error) return { error: dbError(error) };
+  revalidatePath("/supply");
+  return { ok: true };
+}
+
+export type SupplyPaymentInput = {
+  supplierId: string;
+  paymentDate: string;
+  currency: "INR" | "CNY" | "USD";
+  amount: number;
+  amountInr: number;
+  method: string;
+  reference: string;
+  orderId: string | null;
+  notes: string;
+  allocations: { bill_id: string; amount: number }[];
+};
+
+export async function recordSupplyPayment(p: SupplyPaymentInput): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("record_supply_payment", {
+    p_supplier_id: p.supplierId,
+    p_payment_date: p.paymentDate,
+    p_currency: p.currency,
+    p_amount: p.amount,
+    p_amount_inr: p.currency === "INR" ? p.amount : p.amountInr,
+    p_method: p.method,
+    p_reference: p.reference,
+    p_order_id: p.orderId as string,
+    p_notes: p.notes,
+    p_allocations: p.allocations,
+  });
+  if (error) return { error: dbError(error) };
+  revalidatePath("/supply");
+  return { ok: true, id: data as string };
+}
+
+export async function applySupplyPayment(paymentId: string, billId: string, amount: number): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("apply_supply_payment", { p_payment_id: paymentId, p_bill_id: billId, p_amount: amount });
+  if (error) return { error: dbError(error) };
+  revalidatePath("/supply");
+  return { ok: true };
+}
+
+export async function cancelSupplyPayment(paymentId: string, reason: string): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cancel_supply_payment", { p_payment_id: paymentId, p_reason: reason });
+  if (error) return { error: dbError(error) };
+  revalidatePath("/supply");
+  return { ok: true };
+}

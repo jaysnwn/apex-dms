@@ -29,6 +29,7 @@ export default async function SupplyLayout({ children }: { children: React.React
           { href: "/supply/shipments", label: "Shipments", count: onTheWay ?? 0 },
           { href: "/supply/receiving", label: "Receiving & QC", count: toQc ?? 0 },
           { href: "/supply/batches", label: "Batches" },
+          { href: "/supply/money", label: "Bills & payments" },
         ]}
       />
       {children}

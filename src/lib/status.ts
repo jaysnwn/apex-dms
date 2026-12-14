@@ -62,6 +62,24 @@ export const SHIPMENT_COST_TYPE: Record<string, string> = {
   other: "Other",
 };
 
+// Supply chain bills and payments (0058).
+export const SUPPLY_BILL_STATUS: S = {
+  unpaid: { label: "Unpaid", tone: "amber" },
+  part_paid: { label: "Part paid", tone: "blue" },
+  paid: { label: "Paid", tone: "green" },
+  cancelled: { label: "Cancelled", tone: "slate" },
+};
+
+export const SUPPLY_BILL_KIND: Record<string, string> = { goods: "Goods (purchase order)", service: "Shipment costs", other: "Other" };
+
+export const SUPPLY_PAY_METHOD: Record<string, string> = {
+  tt: "Wire transfer (TT)",
+  bank_transfer: "Bank transfer (NEFT / RTGS / IMPS)",
+  upi: "UPI",
+  cheque: "Cheque",
+  cash: "Cash",
+};
+
 export const COST_BASIS: Record<string, string> = { value: "By value", qty: "By quantity", weight: "By weight", volume: "By volume" };
 
 export const CURRENCY_LABEL: Record<string, string> = { CNY: "RMB", USD: "USD", INR: "INR" };

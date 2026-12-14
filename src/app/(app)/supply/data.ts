@@ -99,3 +99,55 @@ export async function shipmentOptions(shipmentId: string | null) {
     lines,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Supplier bills and payments (0058)
+// ---------------------------------------------------------------------------
+export type BillOrder = { id: string; poNo: string; supplierId: string; supplierName: string; currency: string; rate: number; totalFc: number; billedFc: number };
+export type BillCost = { id: string; costType: string; vendorId: string | null; currency: string; amountFc: number; rate: number | null; isEstimate: boolean };
+export type BillShipment = { id: string; no: string; forwarderId: string | null; costs: BillCost[] };
+export type MoneySupplier = { id: string; name: string; currency: string | null; creditDays: number; kind: string | null };
+
+export async function lastRates() {
+  const supabase = await createClient();
+  const { data } = await supabase.from("exchange_rates").select("currency, rate, rate_date").order("rate_date", { ascending: false }).limit(20);
+  const out: Record<string, number> = {};
+  for (const r of data ?? []) if (!out[r.currency]) out[r.currency] = Number(r.rate);
+  return out;
+}
+
+export async function moneySuppliers() {
+  const supabase = await createClient();
+  const { data } = await supabase.from("suppliers").select("id, name, currency, credit_days, supplier_kind").eq("is_active", true).order("name");
+  return (data ?? []).map((s) => ({ id: s.id, name: s.name, currency: s.currency, creditDays: Number(s.credit_days), kind: s.supplier_kind })) as MoneySupplier[];
+}
+
+// Purchase orders that can be billed / paid in advance, with what is billed so far.
+export async function billableOrders() {
+  const supabase = await createClient();
+  const [{ data: orders }, { data: bills }] = await Promise.all([
+    supabase.from("supply_orders").select("id, po_no, supplier_id, currency, exchange_rate, total_fc, suppliers(name)")
+      .not("status", "in", "(draft,pending_approval,cancelled)").order("order_date", { ascending: false }).limit(300),
+    supabase.from("supply_bills").select("order_id, amount_fc").eq("kind", "goods").eq("status", "open"),
+  ]);
+  const billed = new Map<string, number>();
+  for (const b of bills ?? []) if (b.order_id) billed.set(b.order_id, (billed.get(b.order_id) ?? 0) + Number(b.amount_fc));
+  return (orders ?? []).map((o) => ({
+    id: o.id, poNo: o.po_no, supplierId: o.supplier_id, supplierName: (o.suppliers as unknown as { name: string }).name,
+    currency: o.currency, rate: o.currency === "INR" ? 1 : Number(o.exchange_rate ?? 0), totalFc: Number(o.total_fc), billedFc: billed.get(o.id) ?? 0,
+  })) as BillOrder[];
+}
+
+// Shipments with cost lines not yet on a bill.
+export async function billableShipments() {
+  const supabase = await createClient();
+  const { data } = await supabase.from("shipments")
+    .select("id, shipment_no, forwarder_id, shipment_costs(id, cost_type, vendor_id, currency, amount_fc, exchange_rate, is_estimate, supply_bill_id)")
+    .neq("status", "cancelled").order("created_at", { ascending: false }).limit(200);
+  return (data ?? []).map((s) => ({
+    id: s.id, no: s.shipment_no, forwarderId: s.forwarder_id,
+    costs: ((s.shipment_costs as unknown as { id: string; cost_type: string; vendor_id: string | null; currency: string; amount_fc: number; exchange_rate: number | null; is_estimate: boolean; supply_bill_id: string | null }[]) ?? [])
+      .filter((c) => !c.supply_bill_id)
+      .map((c) => ({ id: c.id, costType: c.cost_type, vendorId: c.vendor_id, currency: c.currency, amountFc: Number(c.amount_fc), rate: c.exchange_rate != null ? Number(c.exchange_rate) : null, isEstimate: c.is_estimate })),
+  })).filter((s) => s.costs.length > 0) as BillShipment[];
+}

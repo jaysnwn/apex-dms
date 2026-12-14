@@ -3913,6 +3913,7 @@ export type Database = {
           is_estimate: boolean;
           notes: string | null;
           shipment_id: string;
+          supply_bill_id: string | null;
           tenant_id: string;
           updated_at: string;
           vendor_id: string | null;
@@ -3933,6 +3934,7 @@ export type Database = {
           is_estimate?: boolean;
           notes?: string | null;
           shipment_id: string;
+          supply_bill_id?: string | null;
           tenant_id: string;
           updated_at?: string;
           vendor_id?: string | null;
@@ -3952,11 +3954,19 @@ export type Database = {
           is_estimate?: boolean;
           notes?: string | null;
           shipment_id?: string;
+          supply_bill_id?: string | null;
           tenant_id?: string;
           updated_at?: string;
           vendor_id?: string | null;
         };
         Relationships: [
+          {
+            foreignKeyName: "shipment_costs_bill_fkey";
+            columns: ["tenant_id", "supply_bill_id"];
+            isOneToOne: false;
+            referencedRelation: "supply_bills";
+            referencedColumns: ["tenant_id", "id"];
+          },
           {
             foreignKeyName: "shipment_costs_tenant_id_fkey";
             columns: ["tenant_id"];
@@ -4783,6 +4793,111 @@ export type Database = {
           },
         ];
       };
+      supply_bills: {
+        Row: {
+          amount_fc: number;
+          amount_inr: number;
+          bill_date: string;
+          bill_no: string;
+          cancel_reason: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
+          created_at: string;
+          created_by: string | null;
+          currency: string;
+          due_date: string;
+          exchange_rate: number;
+          gst_inr: number;
+          id: string;
+          kind: string;
+          notes: string | null;
+          order_id: string | null;
+          shipment_id: string | null;
+          status: string;
+          supplier_bill_no: string | null;
+          supplier_id: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_fc: number;
+          amount_inr: number;
+          bill_date: string;
+          bill_no: string;
+          cancel_reason?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          currency: string;
+          due_date: string;
+          exchange_rate: number;
+          gst_inr?: number;
+          id?: string;
+          kind: string;
+          notes?: string | null;
+          order_id?: string | null;
+          shipment_id?: string | null;
+          status?: string;
+          supplier_bill_no?: string | null;
+          supplier_id: string;
+          tenant_id: string;
+        };
+        Update: {
+          amount_fc?: number;
+          amount_inr?: number;
+          bill_date?: string;
+          bill_no?: string;
+          cancel_reason?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          currency?: string;
+          due_date?: string;
+          exchange_rate?: number;
+          gst_inr?: number;
+          id?: string;
+          kind?: string;
+          notes?: string | null;
+          order_id?: string | null;
+          shipment_id?: string | null;
+          status?: string;
+          supplier_bill_no?: string | null;
+          supplier_id?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "supply_bills_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "supply_bills_tenant_id_order_id_fkey";
+            columns: ["tenant_id", "order_id"];
+            isOneToOne: false;
+            referencedRelation: "supply_orders";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "supply_bills_tenant_id_shipment_id_fkey";
+            columns: ["tenant_id", "shipment_id"];
+            isOneToOne: false;
+            referencedRelation: "shipments";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "supply_bills_tenant_id_supplier_id_fkey";
+            columns: ["tenant_id", "supplier_id"];
+            isOneToOne: false;
+            referencedRelation: "suppliers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
       supply_order_events: {
         Row: {
           created_at: string;
@@ -5012,6 +5127,157 @@ export type Database = {
             columns: ["tenant_id", "warehouse_id"];
             isOneToOne: false;
             referencedRelation: "warehouses";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      supply_payment_allocations: {
+        Row: {
+          amount_fc: number;
+          bill_id: string;
+          created_at: string;
+          created_by: string | null;
+          fx_diff: number | null;
+          id: string;
+          inr_at_bill: number;
+          inr_at_payment: number;
+          payment_id: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_fc: number;
+          bill_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          fx_diff?: never;
+          id?: string;
+          inr_at_bill: number;
+          inr_at_payment: number;
+          payment_id: string;
+          tenant_id: string;
+        };
+        Update: {
+          amount_fc?: number;
+          bill_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          fx_diff?: never;
+          id?: string;
+          inr_at_bill?: number;
+          inr_at_payment?: number;
+          payment_id?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "supply_payment_allocations_tenant_id_bill_id_fkey";
+            columns: ["tenant_id", "bill_id"];
+            isOneToOne: false;
+            referencedRelation: "supply_bills";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "supply_payment_allocations_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "supply_payment_allocations_tenant_id_payment_id_fkey";
+            columns: ["tenant_id", "payment_id"];
+            isOneToOne: false;
+            referencedRelation: "supply_payments";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      supply_payments: {
+        Row: {
+          amount_fc: number;
+          amount_inr: number;
+          cancel_reason: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
+          created_at: string;
+          created_by: string | null;
+          currency: string;
+          exchange_rate: number;
+          id: string;
+          method: string;
+          notes: string | null;
+          order_id: string | null;
+          payment_date: string;
+          payment_no: string;
+          reference_no: string | null;
+          status: string;
+          supplier_id: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_fc: number;
+          amount_inr: number;
+          cancel_reason?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          currency: string;
+          exchange_rate: number;
+          id?: string;
+          method: string;
+          notes?: string | null;
+          order_id?: string | null;
+          payment_date: string;
+          payment_no: string;
+          reference_no?: string | null;
+          status?: string;
+          supplier_id: string;
+          tenant_id: string;
+        };
+        Update: {
+          amount_fc?: number;
+          amount_inr?: number;
+          cancel_reason?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          currency?: string;
+          exchange_rate?: number;
+          id?: string;
+          method?: string;
+          notes?: string | null;
+          order_id?: string | null;
+          payment_date?: string;
+          payment_no?: string;
+          reference_no?: string | null;
+          status?: string;
+          supplier_id?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "supply_payments_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "supply_payments_tenant_id_order_id_fkey";
+            columns: ["tenant_id", "order_id"];
+            isOneToOne: false;
+            referencedRelation: "supply_orders";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "supply_payments_tenant_id_supplier_id_fkey";
+            columns: ["tenant_id", "supplier_id"];
+            isOneToOne: false;
+            referencedRelation: "suppliers";
             referencedColumns: ["tenant_id", "id"];
           },
         ];
@@ -5926,6 +6192,53 @@ export type Database = {
         ComputedFields: never;
         Relationships: [];
       };
+      supply_bill_balances: {
+        Row: {
+          amount_fc: number;
+          amount_inr: number;
+          balance_fc: number | null;
+          balance_inr: number | null;
+          bill_date: string;
+          bill_id: string;
+          bill_no: string;
+          currency: string;
+          due_date: string;
+          exchange_rate: number;
+          fx_diff: number | null;
+          gst_inr: number;
+          kind: string;
+          order_id: string | null;
+          paid_fc: number | null;
+          pay_status: string | null;
+          shipment_id: string | null;
+          status: string;
+          supplier_bill_no: string | null;
+          supplier_id: string;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
+      supply_payment_balances: {
+        Row: {
+          allocated_fc: number | null;
+          amount_fc: number;
+          amount_inr: number;
+          currency: string;
+          exchange_rate: number;
+          fx_diff: number | null;
+          method: string;
+          order_id: string | null;
+          payment_date: string;
+          payment_id: string;
+          payment_no: string;
+          reference_no: string | null;
+          status: string;
+          supplier_id: string;
+          unallocated_fc: number | null;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
       tenant_people: {
         Row: {
           can_reimburse: boolean;
@@ -6027,6 +6340,10 @@ export type Database = {
         Returns: number;
       };
       allocate_unallocated: { Args: { p_retailer_id: string }; Returns: number };
+      apply_supply_payment: {
+        Args: { p_amount: number; p_bill_id: string; p_payment_id: string };
+        Returns: undefined;
+      };
       approve_incentives: { Args: { p_month: string; p_override?: boolean }; Returns: number };
       approve_stock_count: { Args: { p_count_id: string }; Returns: number };
       brand_document_number: {
@@ -6063,7 +6380,12 @@ export type Database = {
         Args: { p_payment_id: string; p_reason: string };
         Returns: undefined;
       };
+      cancel_supply_bill: { Args: { p_bill_id: string; p_reason: string }; Returns: undefined };
       cancel_supply_order: { Args: { p_order_id: string; p_reason: string }; Returns: undefined };
+      cancel_supply_payment: {
+        Args: { p_payment_id: string; p_reason: string };
+        Returns: undefined;
+      };
       change_invoice_date: {
         Args: { p_date: string; p_invoice_id: string; p_reason: string };
         Returns: string;
@@ -6516,6 +6838,21 @@ export type Database = {
         };
         Returns: string;
       };
+      record_supply_payment: {
+        Args: {
+          p_allocations: Json;
+          p_amount: number;
+          p_amount_inr: number;
+          p_currency: string;
+          p_method: string;
+          p_notes: string;
+          p_order_id: string;
+          p_payment_date: string;
+          p_reference: string;
+          p_supplier_id: string;
+        };
+        Returns: string;
+      };
       recost_shipment: { Args: { p_shipment_id: string }; Returns: undefined };
       reimburse_expenses: {
         Args: {
@@ -6571,6 +6908,7 @@ export type Database = {
       };
       require_route_admin: { Args: Record<PropertyKey, never>; Returns: undefined };
       require_supply_chain: { Args: Record<PropertyKey, never>; Returns: undefined };
+      require_supply_office: { Args: Record<PropertyKey, never>; Returns: undefined };
       reverse_journal: {
         Args: {
           p_date: string;
@@ -6737,6 +7075,24 @@ export type Database = {
           p_notes: string;
           p_shipment_id: string;
           p_vendor_id: string;
+        };
+        Returns: string;
+      };
+      save_supply_bill: {
+        Args: {
+          p_amount: number;
+          p_bill_date: string;
+          p_cost_ids: string[];
+          p_currency: string;
+          p_due_date: string;
+          p_exchange_rate: number;
+          p_gst_inr: number;
+          p_kind: string;
+          p_notes: string;
+          p_order_id: string;
+          p_shipment_id: string;
+          p_supplier_bill_no: string;
+          p_supplier_id: string;
         };
         Returns: string;
       };
@@ -7040,6 +7396,10 @@ export type Database = {
       storage_user_folder: { Args: { p_name: string }; Returns: string };
       supplier_allocate_unallocated: { Args: { p_supplier_id: string }; Returns: number };
       supplier_fifo_allocate: { Args: { p_payment_id: string }; Returns: number };
+      supply_allocate: {
+        Args: { p_amount: number; p_bill_id: string; p_payment_id: string };
+        Returns: undefined;
+      };
       supply_chain_on: { Args: Record<PropertyKey, never>; Returns: boolean };
       supply_order_event: {
         Args: { p_note?: string; p_order_id: string; p_status: string };

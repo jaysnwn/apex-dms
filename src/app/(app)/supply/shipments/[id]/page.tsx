@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { PackageCheck, Pencil } from "lucide-react";
+import { FileText, PackageCheck, Pencil } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { date, dateTime, inr, qty } from "@/lib/format";
@@ -25,7 +25,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
     supabase.from("shipment_lines")
       .select("id, order_line_id, qty, weight_kg, volume_cbm, supply_order_lines(order_id, line_no, products(name, sku, unit_code), supply_orders(id, po_no, status, suppliers(name)))")
       .eq("shipment_id", id),
-    supabase.from("shipment_costs").select("*, suppliers(name)").eq("shipment_id", id).order("created_at"),
+    supabase.from("shipment_costs").select("*, suppliers(name), supply_bills(id, bill_no)").eq("shipment_id", id).order("created_at"),
     supabase.rpc("shipment_allocation", { p_shipment_id: id }),
     supabase.rpc("shipment_cost_basis", { p_shipment_id: id }),
     supabase.from("shipment_events").select("id, status, note, created_by, created_at").eq("shipment_id", id).order("created_at"),
@@ -170,7 +170,10 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
                 <h3 className="font-semibold">Costs</h3>
                 <p className="text-sm text-slate-500">Amounts without GST. Enter quotes as estimates and change them when the bills come.</p>
               </div>
-              {editable && <CostButton shipmentId={s.id} vendors={vendors ?? []} lastRate={lastRate} />}
+              <div className="flex flex-wrap gap-2">
+                {isOffice && active && (costs ?? []).some((c) => !c.supply_bill_id) && <LinkButton href={`/supply/money/bills/new?shipment=${s.id}`} variant="secondary"><FileText className="size-4" /> Enter bill</LinkButton>}
+                {editable && <CostButton shipmentId={s.id} vendors={vendors ?? []} lastRate={lastRate} />}
+              </div>
             </div>
             {fallback && <div className="border-b border-slate-100 px-4 py-3"><Alert tone="amber">Some costs are spread by weight or volume, but the packing list has none yet, so they are spread by value for now. Enter weights and volumes with Edit.</Alert></div>}
             {(costs ?? []).length === 0 ? (
@@ -184,11 +187,13 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
                   {(costs ?? []).map((c) => {
                     const used = usedMap.get(c.id);
                     const by = c.suppliers as unknown as { name: string } | null;
+                    const billed = c.supply_bills as unknown as { id: string; bill_no: string } | null;
                     return (
                       <tr key={c.id} className={c.basis ? undefined : "text-slate-500"}>
                         <td className="px-4 py-2.5">
                           <div className="font-medium">{SHIPMENT_COST_TYPE[c.cost_type]}</div>
                           <div className="text-xs text-slate-500">{[by?.name, c.bill_no && `bill ${c.bill_no}`, c.bill_date && date(c.bill_date), c.notes].filter(Boolean).join(" · ")}</div>
+                          {billed && <Link href={`/supply/money/bills/${billed.id}`} className="font-mono text-xs text-fuchsia-700 hover:underline">{billed.bill_no}</Link>}
                         </td>
                         <td className="px-3 py-2.5">
                           {c.basis ? <>{COST_BASIS[c.basis]}{used && used !== c.basis && <div className="text-xs text-amber-700">now {COST_BASIS[used].toLowerCase()}</div>}</> : <span className="text-xs">Not added (input credit)</span>}
@@ -199,7 +204,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
                           {c.is_estimate && <div><Badge tone="amber">Estimate</Badge></div>}
                         </td>
                         <td className="px-4 py-2.5 text-right">
-                          {editable && (
+                          {editable && !billed && (
                             <span className="inline-flex gap-1">
                               <CostButton shipmentId={s.id} vendors={vendors ?? []} lastRate={lastRate} cost={{ ...c, amount_fc: Number(c.amount_fc), exchange_rate: c.exchange_rate != null ? Number(c.exchange_rate) : null } as CostRow} />
                               <DeleteCostButton costId={c.id} />
