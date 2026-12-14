@@ -26,6 +26,7 @@ begin
       exception when others then
         execute 'reset role';
         n := -1;   -- refused (permission or error)
+        raise notice 'rehearsal: % login % cannot read %: % (%)', current_setting('rh.phase'), i, o, sqlerrm, sqlstate;
       end;
       insert into rh.visible values (current_setting('rh.phase'), i, o, n);
     end loop;
