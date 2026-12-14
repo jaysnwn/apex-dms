@@ -111,6 +111,14 @@ export function CostButton({ shipmentId, cost, vendors, lastRate }: {
   const fx = currency !== "INR";
   const inrValue = (Number(amount) || 0) * (fx ? Number(rate) || 0 : 1);
 
+  function openDialog() {
+    if (!cost) {
+      setType("freight"); setVendorId(""); setBillNo(""); setBillDate(""); setCurrency("INR"); setAmount("");
+      setRate(""); setBasis("volume"); setEstimate(true); setNotes("");
+    }
+    setError(null);
+    setOpen(true);
+  }
   function chooseType(t: string) {
     setType(t);
     if (!cost) setBasis(DEFAULT_BASIS[t] ?? "value");
@@ -130,7 +138,6 @@ export function CostButton({ shipmentId, cost, vendors, lastRate }: {
       });
       if (res.error) return setError(res.error);
       setOpen(false);
-      if (!cost) { setAmount(""); setBillNo(""); setNotes(""); }
       done();
     });
   }
@@ -138,9 +145,9 @@ export function CostButton({ shipmentId, cost, vendors, lastRate }: {
   return (
     <>
       {cost ? (
-        <button type="button" onClick={() => setOpen(true)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Change cost"><Pencil className="size-4" /></button>
+        <button type="button" onClick={openDialog} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Change cost"><Pencil className="size-4" /></button>
       ) : (
-        <Button variant="secondary" onClick={() => setOpen(true)}><Plus className="size-4" /> Add cost</Button>
+        <Button variant="secondary" onClick={openDialog}><Plus className="size-4" /> Add cost</Button>
       )}
       {open && (
         <Dialog title={cost ? "Change cost" : "Add cost"} onClose={() => setOpen(false)}>
@@ -160,7 +167,7 @@ export function CostButton({ shipmentId, cost, vendors, lastRate }: {
                 ))}
               </div>
             </div>
-            <div><Label htmlFor="c-amt" hint="without GST">Amount ({CURRENCY_SIGN[currency]})</Label><Input id="c-amt" type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className="tabular" /></div>
+            <div><Label htmlFor="c-amt" hint={igst ? "as paid on the Bill of Entry" : "without GST"}>Amount ({CURRENCY_SIGN[currency]})</Label><Input id="c-amt" type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className="tabular" /></div>
             {fx && <div><Label htmlFor="c-rate" hint={`₹ for ${CURRENCY_SIGN[currency]}1`}>Exchange rate</Label><Input id="c-rate" type="number" min={0} step="0.0001" value={rate} onChange={(e) => setRate(e.target.value)} className="tabular" /></div>}
             {fx && <div className="flex items-end pb-2 text-sm text-slate-600">= <span className="tabular ml-1 font-semibold">{inr(inrValue)}</span></div>}
             {!igst && (
@@ -168,7 +175,7 @@ export function CostButton({ shipmentId, cost, vendors, lastRate }: {
                 <Label>Spread over the goods</Label>
                 <div className="grid grid-cols-4 rounded-lg border border-slate-300 p-0.5 text-sm">
                   {Object.entries(COST_BASIS).map(([k, v]) => (
-                    <button key={k} type="button" onClick={() => setBasis(k)} className={cn("rounded-md px-1 py-1.5", basis === k ? "bg-primary text-on-fill" : "text-slate-600")}>{v.replace("By ", "")}</button>
+                    <button key={k} type="button" onClick={() => setBasis(k)} className={cn("rounded-md px-1 py-1.5", basis === k ? "bg-primary text-on-fill" : "text-slate-600")}>{v.replace("By ", "").replace(/^./, (ch) => ch.toUpperCase())}</button>
                   ))}
                 </div>
               </div>

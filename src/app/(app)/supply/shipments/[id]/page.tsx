@@ -226,7 +226,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
               <R k="Goods" v={inr(goods)} />
               <R k="Costs" v={inr(totalCosts)} />
               {igst.length > 0 && <R k="Import IGST (credit)" v={inr(igst.reduce((t, c) => t + Number(c.amount_inr), 0))} />}
-              <R k="Cost status" v={s.costs_final ? "Final" : estimates ? "Has estimates" : "Bills entered"} />
+              <R k="Cost status" v={s.costs_final ? "Final" : spread.length === 0 ? "No costs yet" : estimates ? "Has estimates" : "Bills entered"} />
               {s.finalized_at && <R k="Final since" v={dateTime(s.finalized_at)} />}
             </dl>
             {isOffice && s.status === "delivered" && !s.costs_final && (estimates || fallback) && (

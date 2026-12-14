@@ -572,7 +572,7 @@ begin
     if not exists (select 1 from public.shipment_costs where shipment_id = p_shipment_id and basis is not null) then
       raise exception 'Enter the shipment costs first' using errcode = 'P0001';
     end if;
-    if exists (select 1 from public.shipment_costs where shipment_id = p_shipment_id and is_estimate) then
+    if exists (select 1 from public.shipment_costs where shipment_id = p_shipment_id and is_estimate and basis is not null) then
       raise exception 'Some costs are still estimates: enter the bill amounts first' using errcode = 'P0001', hint = 'ESTIMATES';
     end if;
     if exists (select 1 from public.shipment_cost_basis(p_shipment_id) where basis_used is distinct from basis) then
@@ -740,8 +740,7 @@ begin
          and sl.qty > coalesce((select sum(grl.received_qty + grl.short_qty) from public.goods_receipt_lines grl
                                   join public.goods_receipts gr on gr.id = grl.receipt_id
                                  where gr.shipment_id = p_shipment_id and grl.order_line_id = sl.order_line_id), 0)) then
-      update public.shipments set status = 'delivered', delivered_on = v_date,
-             arrived_on = coalesce(arrived_on, v_date)
+      update public.shipments set status = 'delivered', delivered_on = v_date
        where id = p_shipment_id;
       perform public.shipment_event(p_shipment_id, 'delivered', 'All goods received');
     end if;
