@@ -4,7 +4,9 @@ import { time } from "@/lib/format";
 import { todayIST } from "@/lib/gst";
 import { periodFrom } from "@/lib/periods";
 import { Alert } from "@/components/ui";
+import { getBusinessSettings } from "@/lib/business";
 import { activeSalesmen } from "../sales/data";
+import { CommandTabs } from "./command-tabs";
 import { CommandArea, Figures, PeriodBar } from "./command-ui";
 import { loadCommand, loadHeldPayments, loadOfficeEntries, loadProgress } from "./data";
 import { CommandView } from "./view";
@@ -19,11 +21,12 @@ export default async function CommandCenterPage({ searchParams }: { searchParams
   const today = todayIST();
   const period = periodFrom(sp, today);
 
-  const [{ data, error }, office, held, { data: salesmen }] = await Promise.all([
+  const [{ data, error }, office, held, { data: salesmen }, settings] = await Promise.all([
     loadCommand(period.from, period.to),
     loadOfficeEntries(period.from, period.to),
     loadHeldPayments(period.from, period.to),
     activeSalesmen(),
+    getBusinessSettings(),
   ]);
   // targets as of the period's last day (or today, if the period runs on)
   const asOf = period.to < today ? period.to : today;
@@ -31,7 +34,7 @@ export default async function CommandCenterPage({ searchParams }: { searchParams
 
   return (
     <CommandArea>
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <header className="mb-4 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-text sm:text-[28px]">Sales &amp; Collections</h1>
           {data && (
@@ -42,6 +45,7 @@ export default async function CommandCenterPage({ searchParams }: { searchParams
         </div>
         <PeriodBar key={`${period.from}-${period.to}`} period={period} today={today} />
       </header>
+      <CommandTabs supplyChain={settings.supplyChain} />
       {error || !data ? (
         <Alert>{error ?? "Could not load the figures."}</Alert>
       ) : (
