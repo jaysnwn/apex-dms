@@ -92,6 +92,54 @@ export const WAREHOUSE_PURPOSE: Record<string, string> = {
   production: "Packing / production",
 };
 
+// Packaging development (0059)
+export const PACKAGING_KIND: Record<string, string> = {
+  box: "Box", insert: "Insert / tray", manual: "Manual", sticker: "Sticker / label", sleeve: "Sleeve",
+  carton: "Master carton", pouch: "Pouch / polybag", card: "Card (warranty, thank-you)", other: "Other",
+};
+export const PACKAGING_PROJECT_STATUS: S = {
+  active: { label: "Active", tone: "blue" },
+  on_hold: { label: "On hold", tone: "amber" },
+  done: { label: "Done", tone: "green" },
+  cancelled: { label: "Cancelled", tone: "slate" },
+};
+// Where a piece stands (packaging_item_status.stage), in the order it moves.
+export const PACKAGING_STAGE: S = {
+  not_started: { label: "No design yet", tone: "slate" },
+  design: { label: "In design", tone: "violet" },
+  in_review: { label: "Waiting for approval", tone: "amber" },
+  changes: { label: "Changes asked", tone: "red" },
+  approved: { label: "Design approved", tone: "teal" },
+  ready: { label: "Sample approved", tone: "blue" },
+  ordered: { label: "Ordered", tone: "green" },
+  dropped: { label: "Dropped", tone: "slate" },
+};
+export const PACKAGING_VERSION_STATUS: S = {
+  draft: { label: "Draft", tone: "violet" },
+  in_review: { label: "Waiting for approval", tone: "amber" },
+  approved: { label: "Approved", tone: "green" },
+  changes_requested: { label: "Changes asked", tone: "red" },
+  superseded: { label: "Replaced", tone: "slate" },
+  discarded: { label: "Discarded", tone: "slate" },
+};
+export const PACKAGING_SAMPLE_STATUS: S = {
+  pending: { label: "Being checked", tone: "amber" },
+  approved: { label: "Approved", tone: "green" },
+  rejected: { label: "Rejected", tone: "red" },
+};
+export const PACKAGING_SAMPLE_KIND: Record<string, string> = { digital_proof: "Digital proof", physical_sample: "Physical sample" };
+export const PACKAGING_FILE_KIND: Record<string, string> = { artwork: "Artwork", dieline: "Dieline", mockup: "Mockup", photo: "Photo", other: "Other" };
+export const PACKAGING_EVENT: Record<string, string> = {
+  created: "Project started", edited: "Project edited",
+  "status:active": "Reopened", "status:on_hold": "Put on hold", "status:done": "Marked done", "status:cancelled": "Cancelled",
+  item_added: "Piece added", item_edited: "Specs edited", item_dropped: "Piece dropped", item_restored: "Piece brought back",
+  version_created: "New design version", version_submit: "Sent for approval", version_withdraw: "Taken back",
+  version_approve: "Design approved", version_changes: "Changes asked", version_discard: "Draft discarded",
+  quote_added: "Quote added", quote_chosen: "Quote chosen", quote_unchosen: "Quote unchosen", quote_removed: "Quote removed",
+  sample_added: "Sample added", sample_approved: "Sample approved", sample_rejected: "Sample rejected", sample_pending: "Sample reopened",
+  comment: "Comment",
+};
+
 export const ITEM_TYPE: Record<string, string> = {
   finished: "Finished good",
   component: "Imported unit / component",

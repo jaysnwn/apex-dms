@@ -33,11 +33,14 @@ export const SCREENS = [
   "/supply/orders/new", "/supply/receiving", "/supply/shipments", "/supply/shipments/[id]", "/supply/shipments/[id]/edit",
   "/supply/shipments/new", "/supply/money", "/supply/money/bills/[id]", "/supply/money/bills/new", "/supply/money/payments/[id]",
   "/supply/money/payments/new", "/command/supply", "/command/business",
+  "/supply/packaging", "/supply/packaging/new", "/supply/packaging/[id]", "/supply/packaging/[id]/edit", "/supply/packaging/[id]/items/new",
+  "/supply/packaging/items/[id]", "/supply/packaging/items/[id]/edit",
 ];
 
 // A level that has no screen of its own, and the screen that stands for it.
 const STANDS_FOR: Record<string, string> = {
   "/sales/orders": "/sales/quotations",
+  "/supply/packaging/items": "/supply/packaging",
 };
 
 // Pages that only send you on to one of their own screens (Purchases opens Orders,

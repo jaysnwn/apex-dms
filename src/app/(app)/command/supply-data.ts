@@ -16,7 +16,7 @@ export async function loadSupplyCommand(from: string, to: string, today: string)
   const supabase = await createClient();
   type Rec = Record<string, unknown>;
   const all = <T extends Rec>(make: () => unknown) => fetchAll<T>(make as Parameters<typeof fetchAll>[0]);
-  const [orders, lines, ships, shipLines, costs, receipts, batches, stock, bills, pays, allocs, { data: suppliers }] = await Promise.all([
+  const [orders, lines, ships, shipLines, costs, receipts, batches, stock, bills, pays, allocs, { data: suppliers }, pkgProjects, pkgPieces, pkgSamples] = await Promise.all([
     all<{ id: string; po_no: string; status: string; supplier_id: string; order_date: string; approved_at: string | null; expected_arrival: string | null; currency: string; exchange_rate: number | null; total_inr: number }>(
       () => supabase.from("supply_orders").select("id, po_no, status, supplier_id, order_date, approved_at, expected_arrival, currency, exchange_rate, total_inr").order("id")),
     all<{ id: string; order_id: string; qty: number; received_qty: number; short_qty: number; unit_price: number }>(
@@ -35,6 +35,10 @@ export async function loadSupplyCommand(from: string, to: string, today: string)
       () => supabase.from("supply_payment_balances").select("payment_id, supplier_id, payment_date, currency, amount_inr, unallocated_fc, status").order("payment_id")),
     all<{ fx_diff: number; supply_payments: unknown }>(() => supabase.from("supply_payment_allocations").select("fx_diff, supply_payments!inner(payment_date, status)").order("id")),
     supabase.from("suppliers").select("id, name"),
+    all<{ id: string; project_no: string; name: string; status: string; target_date: string | null }>(
+      () => supabase.from("packaging_projects").select("id, project_no, name, status, target_date").order("id")),
+    all<{ item_id: string; project_id: string; stage: string }>(() => supabase.from("packaging_item_status").select("item_id, project_id, stage").order("item_id")),
+    all<{ id: string; item_id: string; status: string }>(() => supabase.from("packaging_samples").select("id, item_id, status").eq("status", "pending").order("id")),
   ]);
 
   const sName = new Map((suppliers ?? []).map((s) => [s.id as string, s.name as string]));
@@ -156,6 +160,23 @@ export async function loadSupplyCommand(from: string, to: string, today: string)
     perf.set(o.supplier_id, cur);
   }
 
+  // Packaging development (0059): pieces of active projects by stage.
+  const activeProjects = pkgProjects.filter((p) => p.status === "active");
+  const activeIds = new Set(activeProjects.map((p) => p.id));
+  const livePieces = pkgPieces.filter((x) => activeIds.has(x.project_id) && x.stage !== "dropped");
+  const byStage: Record<string, number> = {};
+  for (const x of livePieces) byStage[x.stage] = (byStage[x.stage] ?? 0) + 1;
+  const pendingProject = new Set(livePieces.filter((x) => x.stage !== "ordered").map((x) => x.project_id));
+  const pkgLate = activeProjects.filter((p) => p.target_date && p.target_date < today && pendingProject.has(p.id));
+  const livePieceIds = new Set(livePieces.map((x) => x.item_id));
+  const packaging = {
+    projects: activeProjects.length,
+    pieces: livePieces.length,
+    byStage,
+    samplesPending: pkgSamples.filter((x) => livePieceIds.has(x.item_id)).length,
+    late: pkgLate.map((p) => ({ id: p.id, name: p.name, date: p.target_date! })),
+  };
+
   // Alerts and the next two weeks.
   const lateOrders = orders.filter((o) => OPEN_PO.includes(o.status) && o.expected_arrival && o.expected_arrival < today);
   const alerts = [
@@ -165,6 +186,9 @@ export async function loadSupplyCommand(from: string, to: string, today: string)
     { key: "qc", count: qcOld, label: "receipt lines waiting for QC more than 2 days", href: "/supply/receiving" },
     { key: "costs", count: costsOpen.length, label: "delivered shipments with costs not final", href: "/supply/shipments?view=costs" },
     { key: "overdue", count: openBills.filter((b) => b.due_date < today).length, label: "supplier bills overdue", href: "/supply/money" },
+    { key: "pkg-review", count: byStage.in_review ?? 0, label: "packaging designs waiting for approval", href: "/supply/packaging?view=review" },
+    { key: "pkg-sample", count: packaging.samplesPending, label: "packaging proofs or samples being checked", href: "/supply/packaging" },
+    { key: "pkg-late", count: pkgLate.length, label: "packaging projects past their date", href: "/supply/packaging" },
   ].filter((a) => a.count > 0);
 
   const horizon = addDays(today, 14);
@@ -173,6 +197,8 @@ export async function loadSupplyCommand(from: string, to: string, today: string)
     ...openBills.filter((b) => b.due_date >= today && b.due_date <= horizon).map((b) => ({ date: b.due_date, kind: "Bill due", text: `${b.bill_no} · ${sName.get(b.supplier_id) ?? ""}`, href: `/supply/money/bills/${b.bill_id}`, amount: n(b.balance_inr) })),
     ...orders.filter((o) => OPEN_PO.includes(o.status) && o.expected_arrival && o.expected_arrival >= today && o.expected_arrival <= horizon)
       .map((o) => ({ date: o.expected_arrival!, kind: "PO expected", text: `${o.po_no} · ${sName.get(o.supplier_id) ?? ""}`, href: `/supply/orders/${o.id}` })),
+    ...activeProjects.filter((p) => p.target_date && p.target_date >= today && p.target_date <= horizon && pendingProject.has(p.id))
+      .map((p) => ({ date: p.target_date!, kind: "Packaging due", text: `${p.name} · ${p.project_no}`, href: `/supply/packaging/${p.id}` })),
   ].sort((a, b) => a.date.localeCompare(b.date));
 
   return {
@@ -180,7 +206,7 @@ export async function loadSupplyCommand(from: string, to: string, today: string)
       ordered: { count: ordered.length, value: ordered.reduce((t, o) => t + n(o.total_inr), 0) },
       received, qc, landed, money,
     },
-    now: { pipeline, toCome, onWay, costsOpen, qcWaiting, stockBy, payables },
+    now: { pipeline, toCome, onWay, costsOpen, qcWaiting, stockBy, payables, packaging },
     suppliers: [...perf.values()].map((p) => ({ ...p, orders: p.orders.size })).sort((a, b) => b.units - a.units),
     alerts, upcoming,
   };

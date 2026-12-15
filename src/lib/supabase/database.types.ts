@@ -1992,6 +1992,535 @@ export type Database = {
           },
         ];
       };
+      packaging_events: {
+        Row: {
+          action: string;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          item_id: string | null;
+          note: string | null;
+          project_id: string;
+          sample_id: string | null;
+          tenant_id: string;
+          version_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          item_id?: string | null;
+          note?: string | null;
+          project_id: string;
+          sample_id?: string | null;
+          tenant_id: string;
+          version_id?: string | null;
+        };
+        Update: {
+          action?: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          item_id?: string | null;
+          note?: string | null;
+          project_id?: string;
+          sample_id?: string | null;
+          tenant_id?: string;
+          version_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "packaging_events_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "packaging_events_tenant_id_item_id_fkey";
+            columns: ["tenant_id", "item_id"];
+            isOneToOne: false;
+            referencedRelation: "packaging_items";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "packaging_events_tenant_id_project_id_fkey";
+            columns: ["tenant_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "packaging_projects";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "packaging_events_tenant_id_sample_id_fkey";
+            columns: ["tenant_id", "sample_id"];
+            isOneToOne: false;
+            referencedRelation: "packaging_samples";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "packaging_events_tenant_id_version_id_fkey";
+            columns: ["tenant_id", "version_id"];
+            isOneToOne: false;
+            referencedRelation: "packaging_versions";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      packaging_files: {
+        Row: {
+          content_type: string | null;
+          created_at: string;
+          created_by: string | null;
+          file_name: string;
+          id: string;
+          item_id: string;
+          kind: string;
+          path: string;
+          sample_id: string | null;
+          size_bytes: number | null;
+          tenant_id: string;
+          version_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          content_type?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          file_name: string;
+          id?: string;
+          item_id: string;
+          kind?: string;
+          path: string;
+          sample_id?: string | null;
+          size_bytes?: number | null;
+          tenant_id: string;
+          version_id?: string | null;
+        };
+        Update: {
+          content_type?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          file_name?: string;
+          id?: string;
+          item_id?: string;
+          kind?: string;
+          path?: string;
+          sample_id?: string | null;
+          size_bytes?: number | null;
+          tenant_id?: string;
+          version_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "packaging_files_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "packaging_files_tenant_id_item_id_fkey";
+            columns: ["tenant_id", "item_id"];
+            isOneToOne: false;
+            referencedRelation: "packaging_items";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "packaging_files_tenant_id_sample_id_fkey";
+            columns: ["tenant_id", "sample_id"];
+            isOneToOne: false;
+            referencedRelation: "packaging_samples";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "packaging_files_tenant_id_version_id_fkey";
+            columns: ["tenant_id", "version_id"];
+            isOneToOne: false;
+            referencedRelation: "packaging_versions";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      packaging_items: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          finish: string | null;
+          gsm: number | null;
+          height_mm: number | null;
+          id: string;
+          kind: string;
+          length_mm: number | null;
+          material: string | null;
+          name: string;
+          print_text: string | null;
+          printing: string | null;
+          product_id: string;
+          project_id: string;
+          qty_per_unit: number;
+          sort_order: number;
+          spec_notes: string | null;
+          status: string;
+          tenant_id: string;
+          updated_at: string;
+          width_mm: number | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          finish?: string | null;
+          gsm?: number | null;
+          height_mm?: number | null;
+          id?: string;
+          kind: string;
+          length_mm?: number | null;
+          material?: string | null;
+          name: string;
+          print_text?: string | null;
+          printing?: string | null;
+          product_id: string;
+          project_id: string;
+          qty_per_unit?: number;
+          sort_order?: number;
+          spec_notes?: string | null;
+          status?: string;
+          tenant_id: string;
+          updated_at?: string;
+          width_mm?: number | null;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          finish?: string | null;
+          gsm?: number | null;
+          height_mm?: number | null;
+          id?: string;
+          kind?: string;
+          length_mm?: number | null;
+          material?: string | null;
+          name?: string;
+          print_text?: string | null;
+          printing?: string | null;
+          product_id?: string;
+          project_id?: string;
+          qty_per_unit?: number;
+          sort_order?: number;
+          spec_notes?: string | null;
+          status?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          width_mm?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "packaging_items_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "packaging_items_tenant_id_product_id_fkey";
+            columns: ["tenant_id", "product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "packaging_items_tenant_id_project_id_fkey";
+            columns: ["tenant_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "packaging_projects";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      packaging_projects: {
+        Row: {
+          brief: string | null;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          name: string;
+          notes: string | null;
+          product_id: string;
+          project_no: string;
+          status: string;
+          target_date: string | null;
+          tenant_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          brief?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          name: string;
+          notes?: string | null;
+          product_id: string;
+          project_no: string;
+          status?: string;
+          target_date?: string | null;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          brief?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          name?: string;
+          notes?: string | null;
+          product_id?: string;
+          project_no?: string;
+          status?: string;
+          target_date?: string | null;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "packaging_projects_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "packaging_projects_tenant_id_product_id_fkey";
+            columns: ["tenant_id", "product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      packaging_quotes: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          currency: string;
+          id: string;
+          is_chosen: boolean;
+          item_id: string;
+          lead_days: number | null;
+          moq: number | null;
+          notes: string | null;
+          qty: number;
+          quote_date: string;
+          supplier_id: string;
+          tenant_id: string;
+          unit_price: number;
+          valid_until: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          currency?: string;
+          id?: string;
+          is_chosen?: boolean;
+          item_id: string;
+          lead_days?: number | null;
+          moq?: number | null;
+          notes?: string | null;
+          qty: number;
+          quote_date: string;
+          supplier_id: string;
+          tenant_id: string;
+          unit_price: number;
+          valid_until?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          currency?: string;
+          id?: string;
+          is_chosen?: boolean;
+          item_id?: string;
+          lead_days?: number | null;
+          moq?: number | null;
+          notes?: string | null;
+          qty?: number;
+          quote_date?: string;
+          supplier_id?: string;
+          tenant_id?: string;
+          unit_price?: number;
+          valid_until?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "packaging_quotes_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "packaging_quotes_tenant_id_item_id_fkey";
+            columns: ["tenant_id", "item_id"];
+            isOneToOne: false;
+            referencedRelation: "packaging_items";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "packaging_quotes_tenant_id_supplier_id_fkey";
+            columns: ["tenant_id", "supplier_id"];
+            isOneToOne: false;
+            referencedRelation: "suppliers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      packaging_samples: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          decided_at: string | null;
+          decided_by: string | null;
+          decision_note: string | null;
+          id: string;
+          item_id: string;
+          kind: string;
+          notes: string | null;
+          received_on: string | null;
+          status: string;
+          supplier_id: string | null;
+          tenant_id: string;
+          version_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_note?: string | null;
+          id?: string;
+          item_id: string;
+          kind: string;
+          notes?: string | null;
+          received_on?: string | null;
+          status?: string;
+          supplier_id?: string | null;
+          tenant_id: string;
+          version_id: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_note?: string | null;
+          id?: string;
+          item_id?: string;
+          kind?: string;
+          notes?: string | null;
+          received_on?: string | null;
+          status?: string;
+          supplier_id?: string | null;
+          tenant_id?: string;
+          version_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "packaging_samples_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "packaging_samples_tenant_id_item_id_fkey";
+            columns: ["tenant_id", "item_id"];
+            isOneToOne: false;
+            referencedRelation: "packaging_items";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "packaging_samples_tenant_id_supplier_id_fkey";
+            columns: ["tenant_id", "supplier_id"];
+            isOneToOne: false;
+            referencedRelation: "suppliers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "packaging_samples_tenant_id_version_id_fkey";
+            columns: ["tenant_id", "version_id"];
+            isOneToOne: false;
+            referencedRelation: "packaging_versions";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      packaging_versions: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          decided_at: string | null;
+          decided_by: string | null;
+          decision_note: string | null;
+          id: string;
+          item_id: string;
+          status: string;
+          submitted_at: string | null;
+          submitted_by: string | null;
+          summary: string | null;
+          tenant_id: string;
+          version_no: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_note?: string | null;
+          id?: string;
+          item_id: string;
+          status?: string;
+          submitted_at?: string | null;
+          submitted_by?: string | null;
+          summary?: string | null;
+          tenant_id: string;
+          version_no: number;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_note?: string | null;
+          id?: string;
+          item_id?: string;
+          status?: string;
+          submitted_at?: string | null;
+          submitted_by?: string | null;
+          summary?: string | null;
+          tenant_id?: string;
+          version_no?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "packaging_versions_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "packaging_versions_tenant_id_item_id_fkey";
+            columns: ["tenant_id", "item_id"];
+            isOneToOne: false;
+            referencedRelation: "packaging_items";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
       payment_allocations: {
         Row: {
           allocated_by: string | null;
@@ -4951,6 +5480,7 @@ export type Database = {
           line_no: number;
           notes: string | null;
           order_id: string;
+          packaging_version_id: string | null;
           product_id: string;
           qty: number;
           received_qty: number;
@@ -4966,6 +5496,7 @@ export type Database = {
           line_no: number;
           notes?: string | null;
           order_id: string;
+          packaging_version_id?: string | null;
           product_id: string;
           qty: number;
           received_qty?: number;
@@ -4980,6 +5511,7 @@ export type Database = {
           line_no?: number;
           notes?: string | null;
           order_id?: string;
+          packaging_version_id?: string | null;
           product_id?: string;
           qty?: number;
           received_qty?: number;
@@ -4989,6 +5521,13 @@ export type Database = {
           unit_price?: number;
         };
         Relationships: [
+          {
+            foreignKeyName: "supply_order_lines_packaging_version_fkey";
+            columns: ["tenant_id", "packaging_version_id"];
+            isOneToOne: false;
+            referencedRelation: "packaging_versions";
+            referencedColumns: ["tenant_id", "id"];
+          },
           {
             foreignKeyName: "supply_order_lines_tenant_id_fkey";
             columns: ["tenant_id"];
@@ -5946,6 +6485,34 @@ export type Database = {
         ComputedFields: never;
         Relationships: [];
       };
+      packaging_item_status: {
+        Row: {
+          approved_at: string | null;
+          approved_version_id: string | null;
+          approved_version_no: number | null;
+          item_id: string;
+          kind: string;
+          last_order_id: string | null;
+          last_po_no: string | null;
+          latest_version_id: string | null;
+          latest_version_no: number | null;
+          latest_version_status: string | null;
+          name: string;
+          ordered_qty: number | null;
+          product_id: string;
+          product_name: string;
+          project_id: string;
+          qty_per_unit: number;
+          sample_kind: string | null;
+          sample_status: string | null;
+          sku: string;
+          sort_order: number;
+          stage: string | null;
+          status: string;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
       product_stock: {
         Row: {
           available: number | null;
@@ -6328,6 +6895,19 @@ export type Database = {
         Args: { p_email: string; p_role: Database["public"]["Enums"]["app_role"] };
         Returns: string;
       };
+      add_packaging_file: {
+        Args: {
+          p_content_type: string;
+          p_file_name: string;
+          p_item_id: string;
+          p_kind: string;
+          p_path: string;
+          p_sample_id: string;
+          p_size_bytes: number;
+          p_version_id: string;
+        };
+        Returns: string;
+      };
       adjust_stock_to: {
         Args: {
           p_client_uuid?: string;
@@ -6411,6 +6991,10 @@ export type Database = {
         Args: { p_date: string; p_reason: string; p_supplier_payment_id: string };
         Returns: string;
       };
+      choose_packaging_quote: {
+        Args: { p_chosen: boolean; p_quote_id: string };
+        Returns: undefined;
+      };
       classify_retailers: { Args: Record<PropertyKey, never>; Returns: number };
       close_supply_order: { Args: { p_note: string; p_order_id: string }; Returns: undefined };
       command_center: {
@@ -6445,6 +7029,11 @@ export type Database = {
       current_auth_session: { Args: Record<PropertyKey, never>; Returns: string };
       current_tenant_id: { Args: Record<PropertyKey, never>; Returns: string };
       dearmor: { Args: { "": string }; Returns: string };
+      decide_packaging_sample: {
+        Args: { p_note?: string; p_result: string; p_sample_id: string };
+        Returns: undefined;
+      };
+      delete_packaging_quote: { Args: { p_quote_id: string }; Returns: undefined };
       delete_push_subscription: { Args: { p_endpoint: string }; Returns: undefined };
       delete_retailer: { Args: { p_id: string }; Returns: string };
       delete_shipment_cost: { Args: { p_cost_id: string }; Returns: undefined };
@@ -6644,6 +7233,10 @@ export type Database = {
       };
       mark_notifications_read: { Args: { p_ids?: string[] }; Returns: undefined };
       member_tenant_count: { Args: { p_user: string }; Returns: number };
+      move_packaging_version: {
+        Args: { p_action: string; p_note?: string; p_version_id: string };
+        Returns: undefined;
+      };
       move_shipment: {
         Args: { p_action: string; p_note?: string; p_on: string; p_shipment_id: string };
         Returns: undefined;
@@ -6666,6 +7259,7 @@ export type Database = {
           status: Database["public"]["Enums"]["tenant_status"];
         }[];
       };
+      new_packaging_version: { Args: { p_item_id: string; p_summary: string }; Returns: string };
       next_document_number: { Args: { p_date?: string; p_doc_type: string }; Returns: string };
       next_retailer_code: { Args: Record<PropertyKey, never>; Returns: string };
       notify: {
@@ -6716,6 +7310,53 @@ export type Database = {
           p_route_freq: string;
         };
         Returns: boolean;
+      };
+      packaging_comment: {
+        Args: { p_item_id: string; p_note: string; p_project_id: string; p_version_id: string };
+        Returns: undefined;
+      };
+      packaging_event: {
+        Args: {
+          p_action: string;
+          p_item_id: string;
+          p_note: string;
+          p_project_id: string;
+          p_sample_id: string;
+          p_version_id: string;
+        };
+        Returns: undefined;
+      };
+      packaging_open_item: {
+        Args: { p_item_id: string };
+        Returns: {
+          created_at: string;
+          created_by: string | null;
+          finish: string | null;
+          gsm: number | null;
+          height_mm: number | null;
+          id: string;
+          kind: string;
+          length_mm: number | null;
+          material: string | null;
+          name: string;
+          print_text: string | null;
+          printing: string | null;
+          product_id: string;
+          project_id: string;
+          qty_per_unit: number;
+          sort_order: number;
+          spec_notes: string | null;
+          status: string;
+          tenant_id: string;
+          updated_at: string;
+          width_mm: number | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "packaging_items";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
       password_reset_allowed: { Args: { p_user: string }; Returns: boolean };
       payment_refund_guard: { Args: { p_payment_id: string }; Returns: undefined };
@@ -6869,6 +7510,7 @@ export type Database = {
       reject_payment: { Args: { p_id: string; p_reason: string }; Returns: undefined };
       release_excess_credit: { Args: { p_invoice_id: string }; Returns: number };
       remove_member: { Args: { p_user: string }; Returns: string };
+      remove_packaging_file: { Args: { p_file_id: string }; Returns: string };
       reopen_incentive: { Args: { p_payout_id: string }; Returns: undefined };
       reorder_suggestions: {
         Args: { p_brand: string };
@@ -6906,6 +7548,7 @@ export type Database = {
         };
         Returns: undefined;
       };
+      require_packaging_office: { Args: Record<PropertyKey, never>; Returns: undefined };
       require_route_admin: { Args: Record<PropertyKey, never>; Returns: undefined };
       require_supply_chain: { Args: Record<PropertyKey, never>; Returns: undefined };
       require_supply_office: { Args: Record<PropertyKey, never>; Returns: undefined };
@@ -7009,6 +7652,57 @@ export type Database = {
       salesman_progress: { Args: { p_day?: string; p_salesman?: string }; Returns: Json };
       save_exchange_rate: {
         Args: { p_currency: string; p_rate: number; p_rate_date: string; p_source?: string };
+        Returns: string;
+      };
+      save_packaging_item: {
+        Args: {
+          p_item_id: string;
+          p_kind: string;
+          p_name: string;
+          p_product_id: string;
+          p_project_id: string;
+          p_qty_per_unit: number;
+          p_specs: Json;
+        };
+        Returns: string;
+      };
+      save_packaging_project: {
+        Args: {
+          p_brief: string;
+          p_name: string;
+          p_notes: string;
+          p_product_id: string;
+          p_project_id: string;
+          p_target_date: string;
+        };
+        Returns: string;
+      };
+      save_packaging_quote: {
+        Args: {
+          p_currency: string;
+          p_item_id: string;
+          p_lead_days: number;
+          p_moq: number;
+          p_notes: string;
+          p_qty: number;
+          p_quote_date: string;
+          p_quote_id: string;
+          p_supplier_id: string;
+          p_unit_price: number;
+          p_valid_until: string;
+        };
+        Returns: string;
+      };
+      save_packaging_sample: {
+        Args: {
+          p_item_id: string;
+          p_kind: string;
+          p_notes: string;
+          p_received_on: string;
+          p_sample_id: string;
+          p_supplier_id: string;
+          p_version_id: string;
+        };
         Returns: string;
       };
       save_purchase: {
@@ -7326,6 +8020,14 @@ export type Database = {
           p_role: Database["public"]["Enums"]["app_role"];
           p_user: string;
         };
+        Returns: undefined;
+      };
+      set_packaging_item_status: {
+        Args: { p_item_id: string; p_note?: string; p_status: string };
+        Returns: undefined;
+      };
+      set_packaging_project_status: {
+        Args: { p_note?: string; p_project_id: string; p_status: string };
         Returns: undefined;
       };
       set_payment_status: {

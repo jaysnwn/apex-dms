@@ -8,7 +8,15 @@ import { uploadTicket, type MediaBucket, type UploadTicket } from "@/lib/media";
 // the database checks it), with the same who-may-upload rules the Supabase
 // storage policies had. The answer allows exactly one name.
 
-export type UploadKind = "product-photo" | "brand-logo" | "company-logo" | "expense-receipt" | "delivery-proof" | "visit-photo";
+export type UploadKind = "product-photo" | "brand-logo" | "company-logo" | "expense-receipt" | "delivery-proof" | "visit-photo" | "packaging-file";
+
+// Design files are known by their name: browsers send no reliable type for them.
+const DESIGN_EXTS = new Set(["ai", "eps", "psd", "cdr", "svg", "zip"]);
+function designExt(name: string | undefined): string | null {
+  const m = /\.([a-z0-9]{2,4})$/i.exec(name ?? "");
+  const e = m?.[1].toLowerCase() ?? "";
+  return DESIGN_EXTS.has(e) ? e : null;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -78,6 +86,15 @@ export async function prepareUpload(input: {
         if (!ext || ext === "pdf") return { error: "Use a photo." };
         bucket = "delivery-proofs";
         path = `${tenant.id}/${input.target}/${rnd}-${cleanName(input.name, ext)}`;
+        break;
+      }
+      case "packaging-file": {
+        const { tenant } = await requireRole("super_admin", "manager");
+        if (!input.target || !UUID.test(input.target)) return { error: "Unknown packaging piece." };
+        const e = ext ?? designExt(input.name);
+        if (!e) return { error: "Use a PDF, a picture (JPG, PNG, WebP) or a design file (AI, EPS, PSD, CDR, SVG, ZIP)." };
+        bucket = "packaging-files";
+        path = `${tenant.id}/${input.target}/${rnd}-${cleanName(input.name, e)}`;
         break;
       }
       case "visit-photo": {

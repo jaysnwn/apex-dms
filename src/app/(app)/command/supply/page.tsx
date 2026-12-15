@@ -7,7 +7,7 @@ import { getBusinessSettings } from "@/lib/business";
 import { date, inr, inrCompact } from "@/lib/format";
 import { todayIST } from "@/lib/gst";
 import { periodFrom } from "@/lib/periods";
-import { SHIPMENT_MODE, SHIPMENT_STATUS, SUPPLY_ORDER_STATUS } from "@/lib/status";
+import { PACKAGING_STAGE, SHIPMENT_MODE, SHIPMENT_STATUS, SUPPLY_ORDER_STATUS } from "@/lib/status";
 import { Badge, Card, cn } from "@/components/ui";
 import { Reveal } from "@/components/anim/reveal";
 import { CommandArea, Figures, PeriodBar } from "../command-ui";
@@ -112,6 +112,33 @@ export default async function SupplyCommandPage({ searchParams }: { searchParams
               <Link href="/supply/money" className="mt-3 inline-block text-xs font-semibold text-primary-text hover:underline">Bills &amp; payments</Link>
             </Card>
           </Reveal>
+
+          {/* Packaging development */}
+          <Card className="p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold text-text">Packaging development</h2>
+              <Link href="/supply/packaging" className="text-xs font-semibold text-primary-text hover:underline">Packaging</Link>
+            </div>
+            {now.packaging.pieces === 0 ? (
+              <p className="mt-2 text-sm text-text-2">{now.packaging.projects ? "No pieces in the active projects yet." : "No packaging project in progress."}</p>
+            ) : (
+              <>
+                <p className="mb-3 text-sm text-text-2">{now.packaging.projects} project{now.packaging.projects === 1 ? "" : "s"} in progress · {now.packaging.pieces} piece{now.packaging.pieces === 1 ? "" : "s"}{now.packaging.samplesPending ? ` · ${now.packaging.samplesPending} sample${now.packaging.samplesPending === 1 ? "" : "s"} being checked` : ""}</p>
+                <div className="flex flex-wrap gap-2">
+                  {Object.keys(PACKAGING_STAGE).filter((k) => now.packaging.byStage[k]).map((k) => (
+                    <Badge key={k} tone={PACKAGING_STAGE[k].tone}>{now.packaging.byStage[k]} · {PACKAGING_STAGE[k].label}</Badge>
+                  ))}
+                </div>
+                {now.packaging.late.length > 0 && (
+                  <ul className="mt-3 divide-y divide-line border-t border-line text-sm">
+                    {now.packaging.late.map((p) => (
+                      <li key={p.id} className="flex justify-between gap-2 py-1.5"><Link href={`/supply/packaging/${p.id}`} className="truncate text-text hover:underline">{p.name}</Link><span className="text-xs text-[var(--red-700)]">late · {date(p.date)}</span></li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </Card>
 
           {/* Shipments */}
           <Card className="overflow-x-auto">

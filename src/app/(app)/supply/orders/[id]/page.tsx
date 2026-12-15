@@ -22,7 +22,7 @@ export default async function SupplyOrderPage({ params, searchParams }: { params
   const { data: o } = await supabase.from("supply_orders").select("*, suppliers(id, name, country, local_name), warehouses(name, site)").eq("id", id).maybeSingle();
   if (!o) notFound();
   const [{ data: lines }, { data: events }, { data: receipts }, { data: people }, { data: ships }, { data: poBills }, { data: poPays }] = await Promise.all([
-    supabase.from("supply_order_lines").select("*, products(name, sku, unit_code)").eq("order_id", id).order("line_no"),
+    supabase.from("supply_order_lines").select("*, products(name, sku, unit_code), packaging_versions(version_no, item_id)").eq("order_id", id).order("line_no"),
     supabase.from("supply_order_events").select("id, status, note, created_by, created_at").eq("order_id", id).order("created_at"),
     supabase.from("goods_receipts").select("id, grn_no, received_on, vehicle_no, transporter, goods_receipt_lines(received_qty, damaged_qty, short_qty, qc_status)").eq("order_id", id).order("created_at"),
     supabase.from("tenant_people").select("id, full_name"),
@@ -127,7 +127,7 @@ export default async function SupplyOrderPage({ params, searchParams }: { params
                   const lineFc = Number(l.qty) * Number(l.unit_price);
                   return (
                     <tr key={l.id}>
-                      <td className="px-4 py-2.5"><div className="font-medium">{pr.name}</div><div className="font-mono text-xs text-slate-500">{pr.sku}{l.supplier_code ? ` · supplier code ${l.supplier_code}` : ""}</div></td>
+                      <td className="px-4 py-2.5"><div className="font-medium">{pr.name}</div><div className="font-mono text-xs text-slate-500">{pr.sku}{l.supplier_code ? ` · supplier code ${l.supplier_code}` : ""}</div>{(() => { const pv = l.packaging_versions as unknown as { version_no: number; item_id: string } | null; return pv ? <Link href={`/supply/packaging/items/${pv.item_id}`} className="text-xs font-medium text-fuchsia-700 hover:underline">Print design v{pv.version_no}</Link> : null; })()}</td>
                       <td className="tabular px-3 py-2.5 text-right">{qty(l.qty)} {pr.unit_code}</td>
                       <td className="tabular px-3 py-2.5 text-right">{sign}{Number(l.unit_price).toLocaleString("en-IN")}{fx && <div className="text-xs text-slate-400">{inr(Number(l.unit_price) * rate)}</div>}</td>
                       <td className="tabular px-3 py-2.5 text-right">{qty(l.received_qty)}</td>

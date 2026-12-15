@@ -34,18 +34,21 @@ type Props = {
     notes: string;
     lines: OrderLine[];
   };
+  // A new order started from somewhere else (a packaging piece's chosen quote).
+  preset?: { supplierId: string; currency: Currency; lines: OrderLine[]; notes: string };
 };
 
 const CURRENCIES: Currency[] = ["CNY", "USD", "INR"];
 
-export function OrderBuilder({ suppliers, warehouses, lastRate, initial }: Props) {
+export function OrderBuilder({ suppliers, warehouses, lastRate, initial, preset }: Props) {
   const router = useRouter();
-  const [supplierId, setSupplierId] = useState(initial?.supplierId ?? "");
+  const [supplierId, setSupplierId] = useState(initial?.supplierId ?? preset?.supplierId ?? "");
   const supplier = suppliers.find((s) => s.id === supplierId) ?? null;
-  const [currency, setCurrency] = useState<Currency>(initial?.currency ?? "CNY");
-  const [rate, setRate] = useState(initial?.exchangeRate ? String(initial.exchangeRate) : lastRate.CNY ? String(lastRate.CNY.rate) : "");
-  const [rateDate, setRateDate] = useState(initial?.rateDate ?? lastRate.CNY?.date ?? todayIST());
-  const [rateSource, setRateSource] = useState(initial?.rateSource ?? lastRate.CNY?.source ?? "");
+  const startCur: Currency = initial?.currency ?? preset?.currency ?? "CNY";
+  const [currency, setCurrency] = useState<Currency>(startCur);
+  const [rate, setRate] = useState(initial?.exchangeRate ? String(initial.exchangeRate) : lastRate[startCur] ? String(lastRate[startCur].rate) : "");
+  const [rateDate, setRateDate] = useState(initial?.rateDate ?? lastRate[startCur]?.date ?? todayIST());
+  const [rateSource, setRateSource] = useState(initial?.rateSource ?? lastRate[startCur]?.source ?? "");
   const [warehouseId, setWarehouseId] = useState(initial?.warehouseId ?? warehouses[0]?.id ?? "");
   const [orderDate, setOrderDate] = useState(initial?.orderDate ?? todayIST());
   const [expectedReady, setExpectedReady] = useState(initial?.expectedReady ?? "");
@@ -53,8 +56,8 @@ export function OrderBuilder({ suppliers, warehouses, lastRate, initial }: Props
   const [expectedArrival, setExpectedArrival] = useState(initial?.expectedArrival ?? "");
   const [paymentTerms, setPaymentTerms] = useState(initial?.paymentTerms ?? "");
   const [advancePct, setAdvancePct] = useState(initial?.advancePct != null ? String(initial.advancePct) : "");
-  const [notes, setNotes] = useState(initial?.notes ?? "");
-  const [lines, setLines] = useState<OrderLine[]>(initial?.lines ?? []);
+  const [notes, setNotes] = useState(initial?.notes ?? preset?.notes ?? "");
+  const [lines, setLines] = useState<OrderLine[]>(initial?.lines ?? preset?.lines ?? []);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 

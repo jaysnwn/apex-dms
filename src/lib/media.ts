@@ -16,7 +16,8 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 //           resized and served as WebP/AVIF by Cloudinary. A logo is printed on
 //           every invoice and shown on the sign-in page; product photos are
 //           catalogue pictures.
-//   private (visit photos, expense receipts, delivery proofs): stored as
+//   private (visit photos, expense receipts, delivery proofs, packaging design
+//           files): stored as
 //           "authenticated" on Cloudinary, which serves them only on a signed
 //           address. The app hands out its own links (/api/media) that expire
 //           after an hour, like Supabase's signed links did, and fetches the
@@ -26,10 +27,20 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 // The Cloudinary secret never leaves the server: the browser gets a signature
 // for one exact file name and uploads straight to Cloudinary.
 
-export type MediaBucket = "product-images" | "branding" | "visit-photos" | "expense-receipts" | "delivery-proofs";
+export type MediaBucket = "product-images" | "branding" | "visit-photos" | "expense-receipts" | "delivery-proofs" | "packaging-files";
 
 const PUBLIC_BUCKETS: ReadonlySet<MediaBucket> = new Set(["product-images", "branding"]);
-const ALL_BUCKETS: ReadonlySet<string> = new Set(["product-images", "branding", "visit-photos", "expense-receipts", "delivery-proofs"]);
+const ALL_BUCKETS: ReadonlySet<string> = new Set(["product-images", "branding", "visit-photos", "expense-receipts", "delivery-proofs", "packaging-files"]);
+
+// Pictures and PDFs are Cloudinary "image" files. Design files (AI, EPS, PSD,
+// CDR, SVG, ZIP) are kept as "raw" files: stored and returned exactly as
+// uploaded, never converted. A raw file's Cloudinary name keeps its extension.
+const IMAGE_EXTS: ReadonlySet<string> = new Set(["jpg", "jpeg", "png", "webp", "heic", "pdf"]);
+type Resource = "image" | "raw";
+function resourceOf(path: string): Resource {
+  const { ext } = splitExt(path);
+  return !ext || IMAGE_EXTS.has(ext) ? "image" : "raw";
+}
 
 export function isMediaBucket(b: string): b is MediaBucket {
   return ALL_BUCKETS.has(b);
@@ -66,7 +77,7 @@ function deliveryType(bucket: MediaBucket) {
 }
 
 export function publicId(bucket: MediaBucket, path: string): string {
-  return `${env().folder}/${bucket}/${splitExt(path).base}`;
+  return `${env().folder}/${bucket}/${resourceOf(path) === "raw" ? path : splitExt(path).base}`;
 }
 
 // Cloudinary request signature: sorted "key=value" pairs joined with "&",
@@ -96,7 +107,7 @@ export function uploadTicket(bucket: MediaBucket, path: string): UploadTicket {
   if (!isCleanPath(path)) throw new Error("Bad file name.");
   const params = { public_id: publicId(bucket, path), timestamp: Math.floor(Date.now() / 1000), type: deliveryType(bucket) };
   return {
-    url: `https://api.cloudinary.com/v1_1/${cloud}/image/upload`,
+    url: `https://api.cloudinary.com/v1_1/${cloud}/${resourceOf(path)}/upload`,
     fields: { ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])), api_key: key, signature: signParams(params, secret) },
     path,
   };
@@ -138,7 +149,7 @@ export async function removeMedia(bucket: MediaBucket, path: string | null | und
   form.append("api_key", key);
   form.append("signature", signParams(params, secret));
   try {
-    await fetch(`https://api.cloudinary.com/v1_1/${cloud}/image/destroy`, { method: "POST", body: form });
+    await fetch(`https://api.cloudinary.com/v1_1/${cloud}/${resourceOf(path)}/destroy`, { method: "POST", body: form });
   } catch {
     /* ignored */
   }
@@ -167,9 +178,10 @@ function signedPrivateUrl(bucket: MediaBucket, path: string): string | null {
   const { cloud, secret } = env();
   if (!cloud || !secret) return null;
   const { ext } = splitExt(path);
-  const source = `${publicId(bucket, path)}${ext ? `.${ext}` : ""}`;
+  const kind = resourceOf(path);
+  const source = kind === "raw" ? publicId(bucket, path) : `${publicId(bucket, path)}${ext ? `.${ext}` : ""}`;
   const sig = createHash("sha1").update(source + secret).digest("base64").replace(/\+/g, "-").replace(/\//g, "_").slice(0, 8);
-  return `https://res.cloudinary.com/${cloud}/image/authenticated/s--${sig}--/v1/${encodePath(source)}`;
+  return `https://res.cloudinary.com/${cloud}/${kind}/authenticated/s--${sig}--/v1/${encodePath(source)}`;
 }
 
 function linkKey() {

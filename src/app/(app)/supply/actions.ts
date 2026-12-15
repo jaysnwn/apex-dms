@@ -5,6 +5,8 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { dbError } from "@/lib/actions";
 import { searchSource, searchWords } from "@/lib/search-words";
+import { removeMedia } from "@/lib/media";
+import type { PostgrestError } from "@supabase/supabase-js";
 
 const OFFICE = ["super_admin", "manager"] as const;
 const FLOOR = ["super_admin", "manager", "warehouse"] as const;
@@ -390,4 +392,163 @@ export async function cancelSupplyPayment(paymentId: string, reason: string): Pr
   if (error) return { error: dbError(error) };
   revalidatePath("/supply");
   return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Packaging development (0059)
+// ---------------------------------------------------------------------------
+function done(error: PostgrestError | null, id?: unknown): Result {
+  if (error) return { error: dbError(error) };
+  revalidatePath("/supply");
+  revalidatePath("/command");
+  return { ok: true, id: (id as string | undefined) ?? undefined };
+}
+
+export type PackagingProjectInput = { projectId: string | null; productId: string; name: string; brief: string; targetDate: string | null; notes: string };
+
+export async function savePackagingProject(p: PackagingProjectInput): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("save_packaging_project", {
+    p_project_id: p.projectId as string, p_product_id: p.productId, p_name: p.name, p_brief: p.brief,
+    p_target_date: p.targetDate as string, p_notes: p.notes,
+  });
+  return done(error, data);
+}
+
+export async function setPackagingProjectStatus(projectId: string, status: string, note?: string): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_packaging_project_status", { p_project_id: projectId, p_status: status, p_note: note ?? (null as unknown as string) });
+  return done(error);
+}
+
+export type PackagingSpecs = {
+  length_mm: string; width_mm: string; height_mm: string; material: string; gsm: string;
+  printing: string; finish: string; print_text: string; spec_notes: string;
+};
+export type PackagingItemInput = {
+  itemId: string | null; projectId: string; kind: string; name: string; qtyPerUnit: number; productId: string | null; specs: PackagingSpecs;
+};
+
+export async function savePackagingItem(i: PackagingItemInput): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("save_packaging_item", {
+    p_item_id: i.itemId as string, p_project_id: i.projectId, p_kind: i.kind, p_name: i.name, p_qty_per_unit: i.qtyPerUnit,
+    p_product_id: i.productId as string, p_specs: i.specs,
+  });
+  if (!error) revalidatePath("/products");
+  return done(error, data);
+}
+
+export async function setPackagingItemStatus(itemId: string, status: "active" | "dropped", note?: string): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_packaging_item_status", { p_item_id: itemId, p_status: status, p_note: note ?? (null as unknown as string) });
+  return done(error);
+}
+
+export async function newPackagingVersion(itemId: string, summary: string): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("new_packaging_version", { p_item_id: itemId, p_summary: summary });
+  return done(error, data);
+}
+
+export async function movePackagingVersion(versionId: string, action: "submit" | "withdraw" | "approve" | "changes" | "discard", note?: string): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("move_packaging_version", { p_version_id: versionId, p_action: action, p_note: note ?? (null as unknown as string) });
+  return done(error);
+}
+
+export type PackagingFileInput = {
+  itemId: string; versionId: string | null; sampleId: string | null; kind: string; path: string; name: string; type: string; size: number;
+};
+
+// The file is already on Cloudinary (uploaded from the browser with a ticket
+// for this exact path); this records it. If the record is refused, the file is
+// removed again.
+export async function addPackagingFile(f: PackagingFileInput): Promise<Result> {
+  const { tenant } = await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("add_packaging_file", {
+    p_item_id: f.itemId, p_version_id: f.versionId as string, p_sample_id: f.sampleId as string, p_kind: f.kind,
+    p_path: f.path, p_file_name: f.name, p_content_type: f.type || (null as unknown as string), p_size_bytes: f.size,
+  });
+  if (error && f.path.startsWith(`${tenant.id}/${f.itemId}/`)) {
+    // only a file this upload made: never one another record already holds
+    const { count } = await supabase.from("packaging_files").select("id", { count: "exact", head: true }).eq("path", f.path);
+    if (count === 0) await removeMedia("packaging-files", f.path);
+  }
+  return done(error, data);
+}
+
+export async function removePackagingFile(fileId: string): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("remove_packaging_file", { p_file_id: fileId });
+  if (!error) await removeMedia("packaging-files", data as string);
+  return done(error);
+}
+
+export type PackagingQuoteInput = {
+  quoteId: string | null; itemId: string; supplierId: string; quoteDate: string; currency: string; qty: number; unitPrice: number;
+  moq: number | null; leadDays: number | null; validUntil: string | null; notes: string;
+};
+
+export async function savePackagingQuote(q: PackagingQuoteInput): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("save_packaging_quote", {
+    p_quote_id: q.quoteId as string, p_item_id: q.itemId, p_supplier_id: q.supplierId, p_quote_date: q.quoteDate, p_currency: q.currency,
+    p_qty: q.qty, p_unit_price: q.unitPrice, p_moq: q.moq as number, p_lead_days: q.leadDays as number,
+    p_valid_until: q.validUntil as string, p_notes: q.notes,
+  });
+  return done(error, data);
+}
+
+export async function choosePackagingQuote(quoteId: string, chosen: boolean): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("choose_packaging_quote", { p_quote_id: quoteId, p_chosen: chosen });
+  return done(error);
+}
+
+export async function deletePackagingQuote(quoteId: string): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_packaging_quote", { p_quote_id: quoteId });
+  return done(error);
+}
+
+export type PackagingSampleInput = {
+  sampleId: string | null; itemId: string; versionId: string; kind: string; supplierId: string | null; receivedOn: string | null; notes: string;
+};
+
+export async function savePackagingSample(s: PackagingSampleInput): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("save_packaging_sample", {
+    p_sample_id: s.sampleId as string, p_item_id: s.itemId, p_version_id: s.versionId, p_kind: s.kind,
+    p_supplier_id: s.supplierId as string, p_received_on: s.receivedOn as string, p_notes: s.notes,
+  });
+  return done(error, data);
+}
+
+export async function decidePackagingSample(sampleId: string, result: "approved" | "rejected" | "pending", note?: string): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("decide_packaging_sample", { p_sample_id: sampleId, p_result: result, p_note: note ?? (null as unknown as string) });
+  return done(error);
+}
+
+export async function packagingComment(projectId: string | null, itemId: string | null, versionId: string | null, note: string): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("packaging_comment", {
+    p_project_id: projectId as string, p_item_id: itemId as string, p_version_id: versionId as string, p_note: note,
+  });
+  return done(error);
 }
