@@ -7,7 +7,7 @@ import { Alert, Button, Card, Input, Label, Select, Textarea } from "@/component
 import { Dialog } from "@/components/dialog";
 import { todayIST } from "@/lib/gst";
 import { inr, qty as fmtQty } from "@/lib/format";
-import { CURRENCY_LABEL, ITEM_TYPE } from "@/lib/status";
+import { CURRENCY_LABEL, CURRENCY_SIGN, ITEM_TYPE } from "@/lib/status";
 import {
   applyCostingPrice, cancelPacking, cancelTransfer, receiveTransfer, recordPacking, saveBom, saveProductCosting, searchSupplyProducts,
   sendTransfer, setTransferFreight, type SupplyProduct,
@@ -67,7 +67,7 @@ export function PlanForm({ productId, plan, lastRate, hint }: {
       <div className="space-y-3">
         <div className="grid grid-cols-[1fr_auto] gap-2">
           <div>
-            <Label htmlFor="pl-price" hint={hint ? `last PO ${hint.poNo}` : undefined}>Factory price</Label>
+            <Label htmlFor="pl-price" hint={hint ? `last PO ${hint.poNo}: ${CURRENCY_SIGN[hint.currency] ?? ""}${hint.price}` : undefined}>Factory price</Label>
             <Input id="pl-price" type="number" min="0" step="0.0001" inputMode="decimal" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} />
           </div>
           <div>

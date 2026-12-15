@@ -58,7 +58,7 @@ export default async function CostingPage({ searchParams }: { searchParams: Prom
                 <tr key={p.id} className="hover:bg-slate-50">
                   <td className="px-4 py-2.5"><Link href={`/supply/costing/${p.id}`} className="font-medium hover:underline">{p.name}</Link><div className="font-mono text-xs text-slate-500">{p.sku}</div></td>
                   <td className="tabular px-3 py-2.5 text-right">{planned ? inr(planned) : <span className="text-slate-400">—</span>}</td>
-                  <td className="tabular px-3 py-2.5 text-right">{actual ? <span className="font-semibold">{inr(actual)}</span> : <span className="text-slate-400">—</span>}{actual && planned ? <div className={cn("text-xs", actual > planned ? "text-red-700" : "text-green-700")}>{actual > planned ? "+" : ""}{inr(actual - planned)} vs plan</div> : null}</td>
+                  <td className="tabular px-3 py-2.5 text-right">{actual ? <span className="font-semibold">{inr(actual)}</span> : <span className="text-slate-400">—</span>}{actual && planned ? <div className={cn("text-xs", actual > planned ? "text-red-700" : "text-green-700")}>{actual > planned ? "+" : "−"}{inr(Math.abs(actual - planned))} vs plan</div> : null}</td>
                   <td className="tabular hidden px-3 py-2.5 text-right md:table-cell">{margin != null ? `${margin}%` : <span className="text-slate-400">—</span>}</td>
                   <td className="tabular px-4 py-2.5 text-right">
                     {now > 0 ? inr(now) : <span className="text-slate-400">not set</span>}

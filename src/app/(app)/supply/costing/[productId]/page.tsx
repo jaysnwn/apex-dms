@@ -88,7 +88,7 @@ export default async function CostSheetPage({ params }: { params: Promise<{ prod
                 <tr className="bg-slate-50 font-semibold">
                   <td className="px-4 py-2.5">Cost</td>
                   <td className="tabular px-3 py-2.5 text-right">{plannedTotal != null ? inr(plannedTotal) : "—"}</td>
-                  <td className="tabular px-4 py-2.5 text-right">{actualTotal != null ? inr(actualTotal) : "—"}{actualTotal != null && plannedTotal ? <div className={cn("text-xs font-normal", actualTotal > plannedTotal ? "text-red-700" : "text-green-700")}>{actualTotal > plannedTotal ? "+" : ""}{inr(actualTotal - plannedTotal)} vs plan</div> : null}</td>
+                  <td className="tabular px-4 py-2.5 text-right">{actualTotal != null ? inr(actualTotal) : "—"}{actualTotal != null && plannedTotal ? <div className={cn("text-xs font-normal", actualTotal > plannedTotal ? "text-red-700" : "text-green-700")}>{actualTotal > plannedTotal ? "+" : "−"}{inr(Math.abs(actualTotal - plannedTotal))} vs plan</div> : null}</td>
                 </tr>
                 <tr>
                   <td className="px-4 py-2.5">Our margin {margin != null ? `${margin}%` : ""}</td>
