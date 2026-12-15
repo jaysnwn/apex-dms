@@ -116,9 +116,16 @@ export default async function SupplyCommandPage({ searchParams }: { searchParams
           {/* Packaging development */}
           <Card className="p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-semibold text-text">Packaging development</h2>
+              <h2 className="font-semibold text-text">Packaging, packing and transfers</h2>
               <Link href="/supply/packaging" className="text-xs font-semibold text-primary-text hover:underline">Packaging</Link>
             </div>
+            <dl className="tabular mt-2 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
+              <Row k="Packed in this period" v={p.packing.units ? `${units(p.packing.units)} units · ${money(p.packing.value)}` : "—"} />
+              <Row k="Packing labour" v={p.packing.labour ? money(p.packing.labour) : "—"} />
+              <Row k="On the road now" v={now.onRoad.trips ? `${now.onRoad.trips} trip${now.onRoad.trips === 1 ? "" : "s"} · ${units(now.onRoad.units)} units` : "—"} />
+              <Row k="Value on the road" v={now.onRoad.value ? money(now.onRoad.value) : "—"} />
+            </dl>
+            <h3 className="mt-4 text-sm font-semibold text-text">Packaging development</h3>
             {now.packaging.pieces === 0 ? (
               <p className="mt-2 text-sm text-text-2">{now.packaging.projects ? "No pieces in the active projects yet." : "No packaging project in progress."}</p>
             ) : (

@@ -140,6 +140,14 @@ export const PACKAGING_EVENT: Record<string, string> = {
   comment: "Comment",
 };
 
+// Packing jobs and transfers (0060)
+export const PACKING_STATUS: S = { done: { label: "Packed", tone: "green" }, cancelled: { label: "Cancelled", tone: "slate" } };
+export const TRANSFER_STATUS: S = {
+  in_transit: { label: "On the way", tone: "amber" },
+  received: { label: "Received", tone: "green" },
+  cancelled: { label: "Cancelled", tone: "slate" },
+};
+
 export const ITEM_TYPE: Record<string, string> = {
   finished: "Finished good",
   component: "Imported unit / component",

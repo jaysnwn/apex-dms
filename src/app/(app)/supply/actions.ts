@@ -552,3 +552,104 @@ export async function packagingComment(projectId: string | null, itemId: string 
   });
   return done(error);
 }
+
+// ---------------------------------------------------------------------------
+// Product costing: BOM, planning sheet, packing jobs, transfers (0060)
+// ---------------------------------------------------------------------------
+export async function saveBom(productId: string, lines: { componentId: string; qtyPerUnit: number; notes?: string }[]): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("save_bom", {
+    p_product_id: productId,
+    p_lines: lines.map((l) => ({ component_id: l.componentId, qty_per_unit: l.qtyPerUnit, notes: l.notes ?? "" })),
+  });
+  return done(error);
+}
+
+export type CostingInput = {
+  productId: string; currency: string; unitPrice: number | null; rate: number | null; importPerUnit: number | null;
+  labourPerUnit: number | null; freightPerUnit: number | null; marginPct: number | null; notes: string;
+};
+
+export async function saveProductCosting(c: CostingInput): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("save_product_costing", {
+    p_product_id: c.productId, p_currency: c.currency, p_unit_price: c.unitPrice as number, p_rate: c.rate as number,
+    p_import_per_unit: c.importPerUnit as number, p_labour_per_unit: c.labourPerUnit as number,
+    p_freight_per_unit: c.freightPerUnit as number, p_margin_pct: c.marginPct as number, p_notes: c.notes,
+  });
+  return done(error);
+}
+
+export async function applyCostingPrice(productId: string, cost: number, marginPct: number): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("apply_costing_price", { p_product_id: productId, p_cost: cost, p_margin_pct: marginPct });
+  if (!error) revalidatePath("/products");
+  return done(error);
+}
+
+export async function recordPacking(p: { productId: string; warehouseId: string; packedOn: string; qty: number; labourPerUnit: number | null; notes: string }): Promise<Result> {
+  await requireRole(...FLOOR);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("record_packing", {
+    p_product_id: p.productId, p_warehouse_id: p.warehouseId, p_packed_on: p.packedOn, p_qty: p.qty,
+    p_labour_per_unit: p.labourPerUnit as number, p_notes: p.notes,
+  });
+  if (!error) { revalidatePath("/stock"); revalidatePath("/products"); }
+  return done(error, data);
+}
+
+export async function cancelPacking(jobId: string, reason: string): Promise<Result> {
+  await requireRole(...FLOOR);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cancel_packing", { p_job_id: jobId, p_reason: reason });
+  if (!error) revalidatePath("/stock");
+  return done(error);
+}
+
+export type TransferInput = {
+  fromId: string; toId: string; sentOn: string; transporter: string; vehicle: string; lrNo: string; notes: string;
+  lines: { batchId: string; qty: number; cartons: number }[];
+};
+
+export async function sendTransfer(t: TransferInput): Promise<Result> {
+  await requireRole(...FLOOR);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("send_transfer", {
+    p_from: t.fromId, p_to: t.toId, p_sent_on: t.sentOn, p_transporter: t.transporter, p_vehicle: t.vehicle, p_lr_no: t.lrNo,
+    p_notes: t.notes, p_lines: t.lines.map((l) => ({ batch_id: l.batchId, qty: l.qty, cartons: l.cartons })),
+  });
+  if (!error) revalidatePath("/stock");
+  return done(error, data);
+}
+
+export async function receiveTransfer(transferId: string, receivedOn: string, lines: { lineId: string; received: number; damaged: number }[]): Promise<Result> {
+  await requireRole(...FLOOR);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("receive_transfer", {
+    p_transfer_id: transferId, p_received_on: receivedOn,
+    p_lines: lines.map((l) => ({ line_id: l.lineId, received: l.received, damaged: l.damaged })),
+  });
+  if (!error) { revalidatePath("/stock"); revalidatePath("/products"); }
+  return done(error);
+}
+
+export async function setTransferFreight(transferId: string, amount: number, vendorId: string | null, billNo: string): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_transfer_freight", {
+    p_transfer_id: transferId, p_amount: amount, p_vendor_id: vendorId as string, p_bill_no: billNo,
+  });
+  if (!error) revalidatePath("/products");
+  return done(error);
+}
+
+export async function cancelTransfer(transferId: string, reason: string): Promise<Result> {
+  await requireRole(...FLOOR);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cancel_transfer", { p_transfer_id: transferId, p_reason: reason });
+  if (!error) revalidatePath("/stock");
+  return done(error);
+}

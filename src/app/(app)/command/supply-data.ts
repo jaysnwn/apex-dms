@@ -16,7 +16,7 @@ export async function loadSupplyCommand(from: string, to: string, today: string)
   const supabase = await createClient();
   type Rec = Record<string, unknown>;
   const all = <T extends Rec>(make: () => unknown) => fetchAll<T>(make as Parameters<typeof fetchAll>[0]);
-  const [orders, lines, ships, shipLines, costs, receipts, batches, stock, bills, pays, allocs, { data: suppliers }, pkgProjects, pkgPieces, pkgSamples] = await Promise.all([
+  const [orders, lines, ships, shipLines, costs, receipts, batches, stock, bills, pays, allocs, { data: suppliers }, pkgProjects, pkgPieces, pkgSamples, packJobs, transit] = await Promise.all([
     all<{ id: string; po_no: string; status: string; supplier_id: string; order_date: string; approved_at: string | null; expected_arrival: string | null; currency: string; exchange_rate: number | null; total_inr: number }>(
       () => supabase.from("supply_orders").select("id, po_no, status, supplier_id, order_date, approved_at, expected_arrival, currency, exchange_rate, total_inr").order("id")),
     all<{ id: string; order_id: string; qty: number; received_qty: number; short_qty: number; unit_price: number }>(
@@ -39,6 +39,10 @@ export async function loadSupplyCommand(from: string, to: string, today: string)
       () => supabase.from("packaging_projects").select("id, project_no, name, status, target_date").order("id")),
     all<{ item_id: string; project_id: string; stage: string }>(() => supabase.from("packaging_item_status").select("item_id, project_id, stage").order("item_id")),
     all<{ id: string; item_id: string; status: string }>(() => supabase.from("packaging_samples").select("id, item_id, status").eq("status", "pending").order("id")),
+    all<{ id: string; packed_on: string; qty: number; unit_cost: number; labour_per_unit: number; status: string }>(
+      () => supabase.from("packing_jobs").select("id, packed_on, qty, unit_cost, labour_per_unit, status").eq("status", "done").order("id")),
+    all<{ transfer_id: string; transfer_no: string; sent_on: string; qty: number; value: number }>(
+      () => supabase.from("stock_in_transit").select("transfer_id, transfer_no, sent_on, qty, value").order("transfer_id")),
   ]);
 
   const sName = new Map((suppliers ?? []).map((s) => [s.id as string, s.name as string]));
@@ -177,6 +181,22 @@ export async function loadSupplyCommand(from: string, to: string, today: string)
     late: pkgLate.map((p) => ({ id: p.id, name: p.name, date: p.target_date! })),
   };
 
+  // Packing at the packing warehouse and stock on the road (0060).
+  const packedIn = packJobs.filter((j) => j.packed_on >= from && j.packed_on <= to);
+  const packing = {
+    jobs: packedIn.length,
+    units: packedIn.reduce((t, j) => t + n(j.qty), 0),
+    value: packedIn.reduce((t, j) => t + n(j.qty) * n(j.unit_cost), 0),
+    labour: packedIn.reduce((t, j) => t + n(j.qty) * n(j.labour_per_unit), 0),
+  };
+  const trips = new Map<string, { no: string; sent: string; units: number; value: number }>();
+  for (const r of transit) {
+    const cur = trips.get(r.transfer_id) ?? { no: r.transfer_no, sent: r.sent_on, units: 0, value: 0 };
+    trips.set(r.transfer_id, { ...cur, units: cur.units + n(r.qty), value: cur.value + n(r.value) });
+  }
+  const onRoad = { trips: trips.size, units: [...trips.values()].reduce((t, x) => t + x.units, 0), value: [...trips.values()].reduce((t, x) => t + x.value, 0) };
+  const roadOld = [...trips.values()].filter((x) => x.sent < addDays(today, -5)).length;
+
   // Alerts and the next two weeks.
   const lateOrders = orders.filter((o) => OPEN_PO.includes(o.status) && o.expected_arrival && o.expected_arrival < today);
   const alerts = [
@@ -189,6 +209,7 @@ export async function loadSupplyCommand(from: string, to: string, today: string)
     { key: "pkg-review", count: byStage.in_review ?? 0, label: "packaging designs waiting for approval", href: "/supply/packaging?view=review" },
     { key: "pkg-sample", count: packaging.samplesPending, label: "packaging proofs or samples being checked", href: "/supply/packaging" },
     { key: "pkg-late", count: pkgLate.length, label: "packaging projects past their date", href: "/supply/packaging" },
+    { key: "road", count: roadOld, label: "transfers on the road more than 5 days", href: "/supply/transfers" },
   ].filter((a) => a.count > 0);
 
   const horizon = addDays(today, 14);
@@ -204,9 +225,9 @@ export async function loadSupplyCommand(from: string, to: string, today: string)
   return {
     period: {
       ordered: { count: ordered.length, value: ordered.reduce((t, o) => t + n(o.total_inr), 0) },
-      received, qc, landed, money,
+      received, qc, landed, money, packing,
     },
-    now: { pipeline, toCome, onWay, costsOpen, qcWaiting, stockBy, payables, packaging },
+    now: { pipeline, toCome, onWay, costsOpen, qcWaiting, stockBy, payables, packaging, onRoad },
     suppliers: [...perf.values()].map((p) => ({ ...p, orders: p.orders.size })).sort((a, b) => b.units - a.units),
     alerts, upcoming,
   };

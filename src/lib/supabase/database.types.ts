@@ -53,6 +53,62 @@ export type Database = {
           },
         ];
       };
+      bom_lines: {
+        Row: {
+          component_id: string;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          notes: string | null;
+          product_id: string;
+          qty_per_unit: number;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          component_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          notes?: string | null;
+          product_id: string;
+          qty_per_unit: number;
+          tenant_id: string;
+        };
+        Update: {
+          component_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          notes?: string | null;
+          product_id?: string;
+          qty_per_unit?: number;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "bom_lines_tenant_id_component_id_fkey";
+            columns: ["tenant_id", "component_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "bom_lines_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bom_lines_tenant_id_product_id_fkey";
+            columns: ["tenant_id", "product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
       brands: {
         Row: {
           code: string;
@@ -2521,6 +2577,162 @@ export type Database = {
           },
         ];
       };
+      packing_job_lines: {
+        Row: {
+          batch_id: string | null;
+          component_id: string;
+          id: string;
+          job_id: string;
+          qty: number;
+          role: string;
+          tenant_id: string;
+          unit_cost: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          batch_id?: string | null;
+          component_id: string;
+          id?: string;
+          job_id: string;
+          qty: number;
+          role: string;
+          tenant_id: string;
+          unit_cost: number;
+        };
+        Update: {
+          batch_id?: string | null;
+          component_id?: string;
+          id?: string;
+          job_id?: string;
+          qty?: number;
+          role?: string;
+          tenant_id?: string;
+          unit_cost?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "packing_job_lines_tenant_id_batch_id_fkey";
+            columns: ["tenant_id", "batch_id"];
+            isOneToOne: false;
+            referencedRelation: "stock_batches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "packing_job_lines_tenant_id_component_id_fkey";
+            columns: ["tenant_id", "component_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "packing_job_lines_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "packing_job_lines_tenant_id_job_id_fkey";
+            columns: ["tenant_id", "job_id"];
+            isOneToOne: false;
+            referencedRelation: "packing_jobs";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      packing_jobs: {
+        Row: {
+          batch_id: string | null;
+          cancel_reason: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
+          cost_parts: Json | null;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          job_no: string;
+          labour_per_unit: number;
+          notes: string | null;
+          packed_on: string;
+          product_id: string;
+          qty: number;
+          status: string;
+          tenant_id: string;
+          unit_cost: number;
+          warehouse_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          batch_id?: string | null;
+          cancel_reason?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
+          cost_parts?: Json | null;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          job_no: string;
+          labour_per_unit?: number;
+          notes?: string | null;
+          packed_on: string;
+          product_id: string;
+          qty: number;
+          status?: string;
+          tenant_id: string;
+          unit_cost?: number;
+          warehouse_id: string;
+        };
+        Update: {
+          batch_id?: string | null;
+          cancel_reason?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
+          cost_parts?: Json | null;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          job_no?: string;
+          labour_per_unit?: number;
+          notes?: string | null;
+          packed_on?: string;
+          product_id?: string;
+          qty?: number;
+          status?: string;
+          tenant_id?: string;
+          unit_cost?: number;
+          warehouse_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "packing_jobs_tenant_id_batch_id_fkey";
+            columns: ["tenant_id", "batch_id"];
+            isOneToOne: false;
+            referencedRelation: "stock_batches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "packing_jobs_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "packing_jobs_tenant_id_product_id_fkey";
+            columns: ["tenant_id", "product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "packing_jobs_tenant_id_warehouse_id_fkey";
+            columns: ["tenant_id", "warehouse_id"];
+            isOneToOne: false;
+            referencedRelation: "warehouses";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
       payment_allocations: {
         Row: {
           allocated_by: string | null;
@@ -2794,6 +3006,70 @@ export type Database = {
           user_id?: string;
         };
         Relationships: [];
+      };
+      product_costing: {
+        Row: {
+          id: string;
+          labour_per_unit: number | null;
+          margin_pct: number | null;
+          notes: string | null;
+          plan_currency: string;
+          plan_freight_per_unit: number | null;
+          plan_import_per_unit: number | null;
+          plan_rate: number | null;
+          plan_unit_price: number | null;
+          product_id: string;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: string;
+          labour_per_unit?: number | null;
+          margin_pct?: number | null;
+          notes?: string | null;
+          plan_currency?: string;
+          plan_freight_per_unit?: number | null;
+          plan_import_per_unit?: number | null;
+          plan_rate?: number | null;
+          plan_unit_price?: number | null;
+          product_id: string;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          id?: string;
+          labour_per_unit?: number | null;
+          margin_pct?: number | null;
+          notes?: string | null;
+          plan_currency?: string;
+          plan_freight_per_unit?: number | null;
+          plan_import_per_unit?: number | null;
+          plan_rate?: number | null;
+          plan_unit_price?: number | null;
+          product_id?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "product_costing_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "product_costing_tenant_id_product_id_fkey";
+            columns: ["tenant_id", "product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
       };
       product_images: {
         Row: {
@@ -4730,6 +5006,7 @@ export type Database = {
       stock_batches: {
         Row: {
           batch_no: string;
+          cost_parts: Json | null;
           cost_status: string;
           created_at: string;
           created_by: string | null;
@@ -4737,6 +5014,7 @@ export type Database = {
           id: string;
           landed_cost: number | null;
           notes: string | null;
+          parent_batch_id: string | null;
           product_id: string;
           received_on: string | null;
           shipment_id: string | null;
@@ -4749,6 +5027,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           batch_no: string;
+          cost_parts?: Json | null;
           cost_status?: string;
           created_at?: string;
           created_by?: string | null;
@@ -4756,6 +5035,7 @@ export type Database = {
           id?: string;
           landed_cost?: number | null;
           notes?: string | null;
+          parent_batch_id?: string | null;
           product_id: string;
           received_on?: string | null;
           shipment_id?: string | null;
@@ -4767,6 +5047,7 @@ export type Database = {
         };
         Update: {
           batch_no?: string;
+          cost_parts?: Json | null;
           cost_status?: string;
           created_at?: string;
           created_by?: string | null;
@@ -4774,6 +5055,7 @@ export type Database = {
           id?: string;
           landed_cost?: number | null;
           notes?: string | null;
+          parent_batch_id?: string | null;
           product_id?: string;
           received_on?: string | null;
           shipment_id?: string | null;
@@ -4784,6 +5066,13 @@ export type Database = {
           unit_cost?: number;
         };
         Relationships: [
+          {
+            foreignKeyName: "stock_batches_parent_fkey";
+            columns: ["tenant_id", "parent_batch_id"];
+            isOneToOne: false;
+            referencedRelation: "stock_batches";
+            referencedColumns: ["tenant_id", "id"];
+          },
           {
             foreignKeyName: "stock_batches_shipment_fkey";
             columns: ["tenant_id", "shipment_id"];
@@ -5070,6 +5359,184 @@ export type Database = {
           {
             foreignKeyName: "stock_movements_warehouse_id_fkey";
             columns: ["tenant_id", "warehouse_id"];
+            isOneToOne: false;
+            referencedRelation: "warehouses";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      stock_transfer_lines: {
+        Row: {
+          batch_id: string;
+          cartons: number;
+          damaged_qty: number;
+          dest_batch_id: string | null;
+          id: string;
+          line_no: number;
+          product_id: string;
+          qty: number;
+          received_qty: number;
+          tenant_id: string;
+          transfer_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          batch_id: string;
+          cartons: number;
+          damaged_qty?: number;
+          dest_batch_id?: string | null;
+          id?: string;
+          line_no: number;
+          product_id: string;
+          qty: number;
+          received_qty?: number;
+          tenant_id: string;
+          transfer_id: string;
+        };
+        Update: {
+          batch_id?: string;
+          cartons?: number;
+          damaged_qty?: number;
+          dest_batch_id?: string | null;
+          id?: string;
+          line_no?: number;
+          product_id?: string;
+          qty?: number;
+          received_qty?: number;
+          tenant_id?: string;
+          transfer_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "stock_transfer_lines_tenant_id_batch_id_fkey";
+            columns: ["tenant_id", "batch_id"];
+            isOneToOne: false;
+            referencedRelation: "stock_batches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "stock_transfer_lines_tenant_id_dest_batch_id_fkey";
+            columns: ["tenant_id", "dest_batch_id"];
+            isOneToOne: false;
+            referencedRelation: "stock_batches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "stock_transfer_lines_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_transfer_lines_tenant_id_product_id_fkey";
+            columns: ["tenant_id", "product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "stock_transfer_lines_tenant_id_transfer_id_fkey";
+            columns: ["tenant_id", "transfer_id"];
+            isOneToOne: false;
+            referencedRelation: "stock_transfers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      stock_transfers: {
+        Row: {
+          cancel_reason: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
+          created_at: string;
+          created_by: string | null;
+          freight_bill_no: string | null;
+          freight_inr: number;
+          freight_vendor_id: string | null;
+          from_warehouse_id: string;
+          id: string;
+          lr_no: string | null;
+          notes: string | null;
+          received_on: string | null;
+          sent_on: string;
+          status: string;
+          tenant_id: string;
+          to_warehouse_id: string;
+          transfer_no: string;
+          transporter: string | null;
+          vehicle_no: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          cancel_reason?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          freight_bill_no?: string | null;
+          freight_inr?: number;
+          freight_vendor_id?: string | null;
+          from_warehouse_id: string;
+          id?: string;
+          lr_no?: string | null;
+          notes?: string | null;
+          received_on?: string | null;
+          sent_on: string;
+          status?: string;
+          tenant_id: string;
+          to_warehouse_id: string;
+          transfer_no: string;
+          transporter?: string | null;
+          vehicle_no?: string | null;
+        };
+        Update: {
+          cancel_reason?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          freight_bill_no?: string | null;
+          freight_inr?: number;
+          freight_vendor_id?: string | null;
+          from_warehouse_id?: string;
+          id?: string;
+          lr_no?: string | null;
+          notes?: string | null;
+          received_on?: string | null;
+          sent_on?: string;
+          status?: string;
+          tenant_id?: string;
+          to_warehouse_id?: string;
+          transfer_no?: string;
+          transporter?: string | null;
+          vehicle_no?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "stock_transfers_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_transfers_tenant_id_freight_vendor_id_fkey";
+            columns: ["tenant_id", "freight_vendor_id"];
+            isOneToOne: false;
+            referencedRelation: "suppliers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "stock_transfers_tenant_id_from_warehouse_id_fkey";
+            columns: ["tenant_id", "from_warehouse_id"];
+            isOneToOne: false;
+            referencedRelation: "warehouses";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "stock_transfers_tenant_id_to_warehouse_id_fkey";
+            columns: ["tenant_id", "to_warehouse_id"];
             isOneToOne: false;
             referencedRelation: "warehouses";
             referencedColumns: ["tenant_id", "id"];
@@ -6353,10 +6820,12 @@ export type Database = {
         Row: {
           batch_id: string;
           batch_no: string;
+          cost_parts: Json | null;
           cost_status: string;
           goods_cost: number | null;
           item_type: string | null;
           landed_cost: number | null;
+          parent_batch_id: string | null;
           product_id: string;
           product_name: string;
           purpose: string | null;
@@ -6509,6 +6978,17 @@ export type Database = {
           sort_order: number;
           stage: string | null;
           status: string;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
+      product_bom: {
+        Row: {
+          component_id: string | null;
+          packaging_item_id: string | null;
+          product_id: string | null;
+          qty_per_unit: number | null;
+          role: string | null;
         };
         ComputedFields: never;
         Relationships: [];
@@ -6696,6 +7176,22 @@ export type Database = {
           sku: string;
           tax: number | null;
           taxable_value: number;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
+      stock_in_transit: {
+        Row: {
+          batch_id: string;
+          from_warehouse_id: string;
+          product_id: string;
+          qty: number;
+          sent_on: string;
+          to_warehouse_id: string;
+          transfer_id: string;
+          transfer_no: string;
+          unit_cost: number;
+          value: number | null;
         };
         ComputedFields: never;
         Relationships: [];
@@ -6920,12 +7416,17 @@ export type Database = {
         Returns: number;
       };
       allocate_unallocated: { Args: { p_retailer_id: string }; Returns: number };
+      apply_costing_price: {
+        Args: { p_cost: number; p_margin_pct: number; p_product_id: string };
+        Returns: number;
+      };
       apply_supply_payment: {
         Args: { p_amount: number; p_bill_id: string; p_payment_id: string };
         Returns: undefined;
       };
       approve_incentives: { Args: { p_month: string; p_override?: boolean }; Returns: number };
       approve_stock_count: { Args: { p_count_id: string }; Returns: number };
+      batch_cost_parts: { Args: { p_batch_id: string }; Returns: Json };
       brand_document_number: {
         Args: { p_brand: string; p_date?: string; p_kind: string };
         Returns: string;
@@ -6952,6 +7453,7 @@ export type Database = {
       can_see_expense: { Args: { p_brand: string; p_employee: string }; Returns: boolean };
       can_see_retailer: { Args: { p_retailer_id: string }; Returns: boolean };
       cancel_invoice: { Args: { p_invoice_id: string; p_reason: string }; Returns: undefined };
+      cancel_packing: { Args: { p_job_id: string; p_reason: string }; Returns: undefined };
       cancel_purchase: { Args: { p_purchase_id: string; p_reason: string }; Returns: undefined };
       cancel_refund: { Args: { p_reason: string; p_refund_id: string }; Returns: undefined };
       cancel_reimbursement: { Args: { p_id: string; p_reason: string }; Returns: undefined };
@@ -6966,6 +7468,7 @@ export type Database = {
         Args: { p_payment_id: string; p_reason: string };
         Returns: undefined;
       };
+      cancel_transfer: { Args: { p_reason: string; p_transfer_id: string }; Returns: undefined };
       change_invoice_date: {
         Args: { p_date: string; p_invoice_id: string; p_reason: string };
         Returns: string;
@@ -7358,6 +7861,18 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      packing_take: {
+        Args: {
+          p_component_id: string;
+          p_date: string;
+          p_job_id: string;
+          p_job_no: string;
+          p_qty: number;
+          p_role: string;
+          p_warehouse_id: string;
+        };
+        Returns: Json;
+      };
       password_reset_allowed: { Args: { p_user: string }; Returns: boolean };
       payment_refund_guard: { Args: { p_payment_id: string }; Returns: undefined };
       pgp_armor_headers: { Args: { "": string }; Returns: Record<string, unknown>[] };
@@ -7423,6 +7938,10 @@ export type Database = {
         };
         Returns: string;
       };
+      receive_transfer: {
+        Args: { p_lines: Json; p_received_on: string; p_transfer_id: string };
+        Returns: undefined;
+      };
       recent_app_errors: {
         Args: { p_limit?: number };
         Returns: {
@@ -7437,6 +7956,17 @@ export type Database = {
       record_location: {
         Args: { p_accuracy: number; p_at: string; p_lat: number; p_lng: number };
         Returns: boolean;
+      };
+      record_packing: {
+        Args: {
+          p_labour_per_unit: number;
+          p_notes: string;
+          p_packed_on: string;
+          p_product_id: string;
+          p_qty: number;
+          p_warehouse_id: string;
+        };
+        Returns: string;
       };
       record_payment: {
         Args: {
@@ -7495,6 +8025,7 @@ export type Database = {
         Returns: string;
       };
       recost_shipment: { Args: { p_shipment_id: string }; Returns: undefined };
+      refresh_product_cost: { Args: { p_product_id: string }; Returns: undefined };
       reimburse_expenses: {
         Args: {
           p_client_uuid: string;
@@ -7551,6 +8082,8 @@ export type Database = {
       require_packaging_office: { Args: Record<PropertyKey, never>; Returns: undefined };
       require_route_admin: { Args: Record<PropertyKey, never>; Returns: undefined };
       require_supply_chain: { Args: Record<PropertyKey, never>; Returns: undefined };
+      require_supply_desk: { Args: Record<PropertyKey, never>; Returns: undefined };
+      require_supply_floor: { Args: Record<PropertyKey, never>; Returns: undefined };
       require_supply_office: { Args: Record<PropertyKey, never>; Returns: undefined };
       reverse_journal: {
         Args: {
@@ -7650,6 +8183,7 @@ export type Database = {
       route_unassign: { Args: { p_last_day: string; p_route: string }; Returns: undefined };
       salesman_incentive: { Args: { p_month: string; p_salesman: string }; Returns: Json };
       salesman_progress: { Args: { p_day?: string; p_salesman?: string }; Returns: Json };
+      save_bom: { Args: { p_lines: Json; p_product_id: string }; Returns: undefined };
       save_exchange_rate: {
         Args: { p_currency: string; p_rate: number; p_rate_date: string; p_source?: string };
         Returns: string;
@@ -7704,6 +8238,20 @@ export type Database = {
           p_version_id: string;
         };
         Returns: string;
+      };
+      save_product_costing: {
+        Args: {
+          p_currency: string;
+          p_freight_per_unit: number;
+          p_import_per_unit: number;
+          p_labour_per_unit: number;
+          p_margin_pct: number;
+          p_notes: string;
+          p_product_id: string;
+          p_rate: number;
+          p_unit_price: number;
+        };
+        Returns: undefined;
       };
       save_purchase: {
         Args: {
@@ -8010,6 +8558,19 @@ export type Database = {
           isSetofReturn: true;
         };
       };
+      send_transfer: {
+        Args: {
+          p_from: string;
+          p_lines: Json;
+          p_lr_no: string;
+          p_notes: string;
+          p_sent_on: string;
+          p_to: string;
+          p_transporter: string;
+          p_vehicle: string;
+        };
+        Returns: string;
+      };
       set_location_sharing: { Args: { p_on: boolean }; Returns: undefined };
       set_member: {
         Args: {
@@ -8044,6 +8605,10 @@ export type Database = {
       };
       set_sales_salesman: {
         Args: { p_id: string; p_kind: string; p_reason: string; p_salesman: string };
+        Returns: undefined;
+      };
+      set_transfer_freight: {
+        Args: { p_amount: number; p_bill_no: string; p_transfer_id: string; p_vendor_id: string };
         Returns: undefined;
       };
       set_user_brands: { Args: { p_brands: string[]; p_user: string }; Returns: undefined };
@@ -8120,6 +8685,7 @@ export type Database = {
       };
       tenant_scoped_tables: { Args: Record<PropertyKey, never>; Returns: string[] };
       tenant_state_code: { Args: Record<PropertyKey, never>; Returns: string };
+      transfer_recost: { Args: { p_transfer_id: string }; Returns: undefined };
       transfer_stock: {
         Args: {
           p_from_warehouse: string;
