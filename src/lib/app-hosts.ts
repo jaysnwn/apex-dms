@@ -20,6 +20,18 @@ const HOSTS: Record<string, HostApp> = {
   "dms.conqrete.co.in": CONQRETE,
 };
 
+// Every other address is the shared one, which today is Apex's app (Jay, 15 Dec
+// 2026: Apex's logo on the sign-in page and the app icon). Only the look: who
+// may sign in there, and the installed app's identity, are unchanged. When the
+// shared address becomes the DMS's own, change it here (the neutral icon is
+// still in /icons/icon-*.png).
+export const SHARED_LOOK = {
+  iconBase: "apex",
+  logo: "/brand/apex-logo.svg",            // dark letters, for light backgrounds
+  logoWhite: "/brand/apex-logo-white.svg", // white letters, for blue and dark backgrounds
+  logoAlt: "Apex Trading Co.",
+};
+
 // Staging: the stable preview address of this feature's branch opens CONQRETE
 // CORP too, so it can be tested before the domain exists.
 const PREVIEW_PREFIXES: [string, HostApp][] = [["apex-dms-git-feature-conqrete-app-", CONQRETE]];

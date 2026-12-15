@@ -10,12 +10,24 @@ import { AppToaster } from "@/components/toaster";
 import { ConfirmHost } from "@/components/confirm";
 import { PLATFORM_NAME, PLATFORM_TAGLINE } from "@/lib/tenant-shared";
 import { readPrefs } from "@/lib/prefs";
-import { hostApp } from "@/lib/app-hosts";
+import { hostApp, SHARED_LOOK } from "@/lib/app-hosts";
 
 export async function generateMetadata(): Promise<Metadata> {
   // A business's own address (dms.conqrete.co.in) shows its own name and icon in the tab.
   const app = hostApp((await headers()).get("host"));
-  if (!app) return { title: { default: PLATFORM_NAME, template: `%s · ${PLATFORM_NAME}` }, description: PLATFORM_TAGLINE };
+  if (!app) {
+    return {
+      title: { default: PLATFORM_NAME, template: `%s · ${PLATFORM_NAME}` },
+      description: PLATFORM_TAGLINE,
+      icons: {
+        icon: [
+          { url: "/favicon.ico", sizes: "16x16 24x24 32x32 48x48" },
+          { url: `/icons/${SHARED_LOOK.iconBase}-192.png`, sizes: "192x192", type: "image/png" },
+        ],
+        apple: [{ url: `/icons/${SHARED_LOOK.iconBase}-180.png`, sizes: "180x180", type: "image/png" }],
+      },
+    };
+  }
   return {
     title: { default: app.name, template: `%s · ${app.name}` },
     description: PLATFORM_TAGLINE,

@@ -1,6 +1,7 @@
 import { LoginForm } from "./login-form";
 import { OfflineReset } from "./offline-reset";
 import { PLATFORM_NAME, PLATFORM_TAGLINE } from "@/lib/tenant-shared";
+import { SHARED_LOOK } from "@/lib/app-hosts";
 
 const ERRORS: Record<string, string> = {
   inactive: "Your account is not active. Ask the administrator to enable it.",
@@ -8,7 +9,7 @@ const ERRORS: Record<string, string> = {
   device: "You were signed out on this device because your login is now in use on another device (or the office signed it out). Sign in again to use the app here.",
 };
 
-// The sign-in screen. On the shared page (/login) it shows the platform; on a
+// The sign-in screen. On the shared page (/login) it shows the shared look (Apex's logo); on a
 // business's own page (/login/<slug>) it shows that business's name, and the
 // sign-in opens that business directly.
 export function LoginScreen({ next, error, org }: { next?: string; error?: string; org?: { slug: string; name: string; logoUrl?: string | null } }) {
@@ -24,11 +25,14 @@ export function LoginScreen({ next, error, org }: { next?: string; error?: strin
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={org.logoUrl} alt={org.name} className="h-14 w-auto max-w-72 object-contain brightness-[1.04] contrast-[1.04] mix-blend-multiply" />
           </div>
-        ) : (
+        ) : org ? (
           <div className="rise relative flex items-center gap-3">
             <Logo />
-            <span className="text-sm font-medium tracking-[0.2em] text-white/85">{org ? org.name : PLATFORM_NAME}</span>
+            <span className="text-sm font-medium tracking-[0.2em] text-white/85">{org.name}</span>
           </div>
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={SHARED_LOOK.logoWhite} alt={SHARED_LOOK.logoAlt} width={870} height={187} className="rise relative h-auto w-72" />
         )}
         <div className="rise relative bg-white/14 ring-1 ring-white/25 backdrop-blur-md max-w-md rounded-[var(--radius-sheet)] p-7 [animation-delay:120ms]">
           <h1 className="text-[34px] leading-tight font-semibold tracking-[-0.02em]">
@@ -46,10 +50,17 @@ export function LoginScreen({ next, error, org }: { next?: string; error?: strin
           {org?.logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={org.logoUrl} alt={org.name} className="mb-8 h-14 w-auto max-w-full object-contain mix-blend-multiply lg:hidden dark:mix-blend-screen dark:invert dark:hue-rotate-180" />
-          ) : (
+          ) : org ? (
             <div className="mb-8 flex items-center gap-3 lg:hidden">
               <Logo />
-              <span className="text-sm font-semibold tracking-[0.2em] text-text-2">{org ? org.name : PLATFORM_NAME}</span>
+              <span className="text-sm font-semibold tracking-[0.2em] text-text-2">{org.name}</span>
+            </div>
+          ) : (
+            <div className="mb-8 lg:hidden">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={SHARED_LOOK.logo} alt={SHARED_LOOK.logoAlt} width={870} height={187} className="h-auto w-56 dark:hidden" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={SHARED_LOOK.logoWhite} alt={SHARED_LOOK.logoAlt} width={870} height={187} className="hidden h-auto w-56 dark:block" />
             </div>
           )}
           <h2 className="text-2xl font-semibold tracking-[-0.015em] text-text">Sign in</h2>
