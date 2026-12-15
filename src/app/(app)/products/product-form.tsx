@@ -6,6 +6,7 @@ import { ActionForm } from "@/components/action-form";
 import { Input, Label, Select, Textarea, cn } from "@/components/ui";
 import { GST_RATES, inr } from "@/lib/format";
 import { saveProduct } from "./actions";
+import { ITEM_TYPE } from "@/lib/status";
 
 type Option = { id: string; name: string };
 type BrandOption = Option & { brand_id: string };
@@ -34,13 +35,14 @@ export type ProductRow = {
   rack_code: string | null;
   description: string | null;
   is_active: boolean;
+  item_type?: string | null;
 };
 
 // Common rates first; 3% and 40% stay available for the rare cases.
 const RATES = [0, 5, 12, 18, 28, ...GST_RATES.filter((r) => ![0, 5, 12, 18, 28].includes(r))];
 
 export function ProductForm({
-  product, brands, defaultBrandId, categories, units, warehouses,
+  product, brands, defaultBrandId, categories, units, warehouses, supplyChain = false,
 }: {
   product?: ProductRow;
   brands: Option[];
@@ -48,6 +50,7 @@ export function ProductForm({
   categories: BrandOption[];
   units: { code: string; name: string }[];
   warehouses: WarehouseOption[];
+  supplyChain?: boolean; // item type shows where the supply chain is switched on
 }) {
   const isNew = !product;
   const [brand, setBrand] = useState(product?.brand_id ?? defaultBrandId);
@@ -92,6 +95,14 @@ export function ProductForm({
           <Label htmlFor="hsn_code" hint="printed on GST invoice">HSN code</Label>
           <Input id="hsn_code" name="hsn_code" defaultValue={product?.hsn_code ?? ""} inputMode="numeric" maxLength={8} />
         </div>
+        {supplyChain && (
+          <div>
+            <Label htmlFor="item_type" hint="only finished goods can be sold">Item type</Label>
+            <Select id="item_type" name="item_type" defaultValue={product?.item_type ?? "finished"}>
+              {Object.entries(ITEM_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </Select>
+          </div>
+        )}
         <div>
           <Label htmlFor="unit_code">Unit</Label>
           <Select id="unit_code" name="unit_code" defaultValue={product?.unit_code ?? "PCS"}>

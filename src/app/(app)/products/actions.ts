@@ -34,6 +34,7 @@ const productSchema = z
     min_stock_qty: z.coerce.number().min(0, "Cannot be negative"),
     default_warehouse_id: z.string().guid().optional(),
     rack_code: z.string().max(30).optional(),
+    item_type: z.enum(["finished", "component", "packaging", "consumable"]).optional(),
     description: z.string().max(2000).optional(),
     is_active: z.enum(["true", "false"]).optional(),
     opening_qty: z.coerce.number().min(0, "Opening stock cannot be negative").optional(),
@@ -87,6 +88,8 @@ export async function saveProduct(_prev: FormResult, formData: FormData): Promis
     mrp: fields.mrp ?? 0,
     mrp_mode: fields.mrp_mode ?? "inclusive",
     is_active: is_active !== "false",
+    // finished goods are stored as "no type"; the field is sent only where the supply chain is on
+    ...(fields.item_type ? { item_type: fields.item_type === "finished" ? null : fields.item_type } : {}),
   };
 
   if (id) {
