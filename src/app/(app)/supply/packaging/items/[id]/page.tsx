@@ -36,7 +36,7 @@ export default async function PackagingItemPage({ params }: { params: Promise<{ 
     supabase.from("packaging_versions").select("*").eq("item_id", id).order("version_no", { ascending: false }),
     supabase.from("packaging_files").select("id, version_id, sample_id, kind, path, file_name, size_bytes, created_at").eq("item_id", id).order("created_at"),
     supabase.from("packaging_samples").select("*, suppliers(name)").eq("item_id", id).order("created_at", { ascending: false }),
-    isOffice ? supabase.from("packaging_quotes").select("*, suppliers(name)").eq("item_id", id).order("quote_date", { ascending: false }) : Promise.resolve({ data: [] as never[] }),
+    isOffice ? supabase.from("packaging_quotes").select("*, suppliers(name)").eq("item_id", id).order("quote_date", { ascending: false }).order("created_at", { ascending: false }) : Promise.resolve({ data: [] as never[] }),
     supabase.from("supply_order_lines").select("id, qty, unit_price, received_qty, packaging_version_id, supply_orders(id, po_no, status, order_date, currency)").eq("product_id", it.product_id),
     supabase.from("packaging_events").select("id, action, note, version_id, created_by, created_at").eq("item_id", id).order("created_at", { ascending: false }).limit(60),
     supabase.from("tenant_people").select("id, full_name"),
