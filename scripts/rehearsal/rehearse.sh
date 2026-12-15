@@ -41,12 +41,25 @@ if [ "${SKIP_DUMP:-}" != 1 ]; then
   NO_DATA=(auth.sessions auth.refresh_tokens auth.flow_state auth.one_time_tokens
            auth.mfa_challenges auth.audit_log_entries auth.mfa_amr_claims)
   EXCLUDE=(); for t in "${NO_DATA[@]}"; do EXCLUDE+=(--exclude-table-data="$t"); done
-  psql "$SOURCE_URL" -X -qAt -v ON_ERROR_STOP=1 -c "begin isolation level repeatable read read only" \
+  # One snapshot for both the fingerprint and the dump (as backup.sh does), so
+  # work done on production meanwhile (sales, the device heartbeat of 0056)
+  # cannot make the copy look different from production.
+  mkfifo "$WORK/in"
+  psql "$SOURCE_URL" -X -qAt -v ON_ERROR_STOP=1 < "$WORK/in" > "$WORK/holder.out" 2> "$WORK/holder.err" &
+  HOLDER=$!
+  exec 3> "$WORK/in"
+  echo "begin isolation level repeatable read read only; select pg_export_snapshot();" >&3
+  for _ in $(seq 1 60); do [ -s "$WORK/holder.out" ] && break; sleep 1; done
+  SNAP=$(head -n1 "$WORK/holder.out")
+  if [ -z "$SNAP" ]; then cat "$WORK/holder.err" >&2; echo "::error::Could not open a read-only snapshot of production." >&2; exit 1; fi
+  psql "$SOURCE_URL" -X -qAt -v ON_ERROR_STOP=1 \
+    -c "begin isolation level repeatable read read only" -c "set transaction snapshot '$SNAP'" \
     -f "$ROOT/scripts/backup/fingerprint.sql" -c "commit" > "$WORK/source.txt"
-  pg_dump "$SOURCE_URL" --serializable-deferrable --format=custom \
+  pg_dump "$SOURCE_URL" --snapshot="$SNAP" --format=custom \
     --schema=public --schema=auth --schema=storage --schema=supabase_migrations --schema=mt_rollback \
     "${EXCLUDE[@]}" --file="$WORK/db.dump"
-  log "production dumped ($(du -h "$WORK/db.dump" | cut -f1)), read-only"
+  echo "commit;" >&3; exec 3>&-; wait "$HOLDER" || true
+  log "production dumped ($(du -h "$WORK/db.dump" | cut -f1)), read-only, snapshot $SNAP"
   Q -f "$HERE/prep.sql"
   set +e; pg_restore --dbname="$RESTORE_URL" "$WORK/db.dump" 2> "$WORK/restore.err"; set -e
   ERRS=$(grep -c "^pg_restore: error" "$WORK/restore.err" || true)
