@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { headers } from "next/headers";
-import { hostApp } from "@/lib/app-hosts";
+import { hostApp, SHARED_LOOK } from "@/lib/app-hosts";
 
 // The installable app. On a business's own address (dms.conqrete.co.in) it is
 // that business's app, with its own name and icon, so it installs beside the
@@ -33,9 +33,9 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     background_color: "#f5f6f8",
     theme_color: "#F5F6F8",
     icons: [
-      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-      { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: `/icons/${SHARED_LOOK.iconBase}-192.png`, sizes: "192x192", type: "image/png" },
+      { src: `/icons/${SHARED_LOOK.iconBase}-512.png`, sizes: "512x512", type: "image/png" },
+      { src: `/icons/${SHARED_LOOK.iconBase}-maskable-512.png`, sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
 }
