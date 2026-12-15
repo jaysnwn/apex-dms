@@ -325,7 +325,7 @@ function Files({ files, links, removable, empty }: { files: FileRow[]; links: Ma
                 {/* eslint-disable-next-line @next/next/no-img-element -- private file behind the app's signed link */}
                 <img src={links.get(f.path)} alt={f.file_name} className="size-full object-cover" loading="lazy" />
               </a>
-              <span className="absolute left-1 top-1 rounded bg-white/90 px-1 text-[10px] font-medium text-slate-700">{PACKAGING_FILE_KIND[f.kind]}</span>
+              <span className="absolute left-1 top-1 rounded bg-white/90 px-1 text-xs font-medium text-slate-700">{PACKAGING_FILE_KIND[f.kind]}</span>
               {removable && <span className="absolute right-0.5 top-0.5 rounded bg-white/90"><RemoveFileButton fileId={f.id} name={f.file_name} /></span>}
             </div>
           ))}

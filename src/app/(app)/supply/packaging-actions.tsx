@@ -204,20 +204,34 @@ export function UploadFilesButton({ itemId, versionId, sampleId, defaultKind = "
   );
 }
 
-export function RemoveFileButton({ fileId, name }: { fileId: string; name: string }) {
+// Remove with a confirmation, as removing a shipment cost does.
+function ConfirmRemove({ label, title, text, run }: { label: string; title: string; text: string; run: () => Promise<{ error?: string }> }) {
   const done = useDone();
-  const [pending, start] = useTransition();
+  const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
   return (
     <>
-      <button type="button" aria-label={`Remove ${name}`} title="Remove" disabled={pending}
-        className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600 disabled:opacity-50"
-        onClick={() => start(async () => { const r = await removePackagingFile(fileId); if (r.error) setError(r.error); else done(); })}>
-        <Trash2 className="size-4" />
-      </button>
-      {error && <span className="text-xs text-red-600">{error}</span>}
+      <button type="button" onClick={() => { setError(null); setOpen(true); }} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600" aria-label={label} title="Remove"><Trash2 className="size-4" /></button>
+      {open && (
+        <Dialog title={title} onClose={() => setOpen(false)}>
+          <p className="text-sm text-slate-600">{text}</p>
+          {error && <div className="mt-3"><Alert>{error}</Alert></div>}
+          <div className="mt-5 flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setOpen(false)}>Keep</Button>
+            <Button variant="danger" disabled={pending} onClick={() => start(async () => {
+              const res = await run();
+              if (res.error) setError(res.error); else { setOpen(false); done(); }
+            })}>{pending ? "Removing…" : "Remove"}</Button>
+          </div>
+        </Dialog>
+      )}
     </>
   );
+}
+
+export function RemoveFileButton({ fileId, name }: { fileId: string; name: string }) {
+  return <ConfirmRemove label={`Remove ${name}`} title="Remove this file?" text={`${name} is deleted from the draft and from storage.`} run={() => removePackagingFile(fileId)} />;
 }
 
 // ---------------------------------------------------------------------------
@@ -329,15 +343,7 @@ export function ChooseQuoteButton({ quoteId, chosen }: { quoteId: string; chosen
 }
 
 export function DeleteQuoteButton({ quoteId }: { quoteId: string }) {
-  const done = useDone();
-  const [pending, start] = useTransition();
-  return (
-    <button type="button" aria-label="Remove quote" title="Remove" disabled={pending}
-      className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600 disabled:opacity-50"
-      onClick={() => start(async () => { const r = await deletePackagingQuote(quoteId); if (!r.error) done(); })}>
-      <Trash2 className="size-4" />
-    </button>
-  );
+  return <ConfirmRemove label="Remove quote" title="Remove this quote?" text="The quote is taken off this piece; the history keeps a note of it." run={() => deletePackagingQuote(quoteId)} />;
 }
 
 // ---------------------------------------------------------------------------
