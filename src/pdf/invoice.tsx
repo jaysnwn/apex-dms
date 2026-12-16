@@ -169,7 +169,7 @@ function InvoicePage({ data }: { data: InvoicePdfData }) {
               </>
             ) : credit ? (
               <>
-                <Meta k="Credit note no." v={inv.invoice_no} bold />
+                <Meta k="Note no." v={inv.invoice_no} bold />
                 <Meta k="Date" v={d(inv.invoice_date)} />
                 <Meta k="Against invoice" v={credit.invoiceNo} bold />
                 <Meta k="Invoice date" v={d(credit.invoiceDate)} />
