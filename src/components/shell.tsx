@@ -57,7 +57,7 @@ export function Shell({ modules, role, userName, roleLabel, orgName, logoUrl, ca
   const tabs = useMemo(() => tabsFor(role, groups), [role, groups]);
   const allowed = useMemo(() => new Set(modules.map((x) => x.key)), [modules]);
   const actions = useMemo(() => {
-    const list = QUICK_ACTIONS.filter((a) => allowed.has(a.module) && !(role === "warehouse" && a.module === "sales"));
+    const list = QUICK_ACTIONS.filter((a) => allowed.has(a.module) && (!a.roles || a.roles.includes(role)) && !(role === "warehouse" && a.module === "sales"));
     return canSwitchOrg ? [...list, { key: "switch-org", label: "Switch business", href: "/select-org", module: "dashboard" as const, keywords: "company organisation tenant odoo copy" }] : list;
   }, [allowed, role, canSwitchOrg]);
   const { recent, pinned } = useNavStore();

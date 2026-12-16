@@ -14,7 +14,7 @@ export async function productFormOptions() {
   const [categories, units, warehouses, business] = await Promise.all([
     supabase.from("categories").select("id, name, brand_id").eq("is_active", true).in("brand_id", ids).order("name"),
     supabase.from("units").select("code, name").order("code"),
-    supabase.from("warehouses").select("id, name, brand_id").eq("is_active", true).or(warehouseOr(ids)).order("name"),
+    supabase.from("warehouses").select("id, name, brand_id").eq("is_active", true).or("purpose.is.null,purpose.neq.rejected").or(warehouseOr(ids)).order("name"),
     getBusinessSettings(),
   ]);
   return {

@@ -104,7 +104,7 @@ async function creditNoteData(supabase: Db, co: Company, cn: CreditNoteRow): Pro
         cgst_total: cn.cgst_total,
         sgst_total: cn.sgst_total,
         igst_total: cn.igst_total,
-        round_off: 0,
+        round_off: cn.round_off,
         grand_total: cn.grand_total,
         status: cn.status,
         cancel_reason: cn.reason,

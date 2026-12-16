@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { FilePlus2, FileText, ReceiptText, Truck } from "lucide-react";
+import { FilePlus2, FileText, ReceiptText, Truck, Undo2 } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/gst";
@@ -8,8 +8,8 @@ import { SectionBoxes, type Box } from "@/components/section-boxes";
 
 export const metadata: Metadata = { title: "Sales" };
 
-// The start page of Sales: four boxes, one per Sales page. Inside each page the
-// same four show as tabs.
+// The start page of Sales: one box per Sales page. Inside each page the same ones
+// show as tabs. Returns are for the office only.
 export default async function SalesHome() {
   const { profile } = await requireRole("super_admin", "manager", "billing", "salesman", "warehouse");
   const supabase = await createClient();
@@ -35,6 +35,8 @@ export default async function SalesHome() {
     { href: "/sales/invoices", label: salesman ? "My invoices" : "Invoices", icon: ReceiptText,
       line: todayCount === 0 ? "None made today yet." : `${todayCount} made today · ${inrCompact(todayTotal)}` },
   ];
+  if (["super_admin", "manager", "billing"].includes(profile.role))
+    boxes.push({ href: "/sales/returns", label: "Returns", icon: Undo2, line: "Take products back from a shop and give a credit note." });
   const shown = profile.role === "warehouse" ? boxes.slice(2) : boxes;
 
   return <SectionBoxes boxes={shown} />;

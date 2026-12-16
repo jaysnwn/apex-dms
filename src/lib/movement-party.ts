@@ -11,7 +11,7 @@ type Sb = SupabaseClient<Database>;
 export type MovementParty = {
   name: string;
   href: string; // the shop's or supplier's page
-  docHref?: string; // the invoice, for a sale
+  docHref?: string; // the invoice, for a sale; the return, for a credit note
 };
 
 type Ref = { reference_type: string | null; reference_id: string | null };
@@ -41,7 +41,7 @@ export async function movementParties(supabase: Sb, rows: Ref[]): Promise<Map<st
     if (inv && shop) out.set(`dispatch:${d.id}`, { name: shop, href: `/retailers/${inv.retailer_id}`, docHref: `/sales/invoices/${d.invoice_id}` });
   }
   for (const c of cn.data ?? []) {
-    if (c.retailers?.shop_name) out.set(`credit_note:${c.id}`, { name: c.retailers.shop_name, href: `/retailers/${c.retailer_id}` });
+    if (c.retailers?.shop_name) out.set(`credit_note:${c.id}`, { name: c.retailers.shop_name, href: `/retailers/${c.retailer_id}`, docHref: `/sales/returns/${c.id}` });
   }
   for (const p of pur.data ?? []) {
     if (p.suppliers?.name) out.set(`purchase:${p.id}`, { name: p.suppliers.name, href: `/purchases/suppliers/${p.supplier_id}` });

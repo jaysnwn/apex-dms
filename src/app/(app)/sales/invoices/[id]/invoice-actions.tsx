@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Undo2, XCircle } from "lucide-react";
 import { Alert, Button, Input, Label } from "@/components/ui";
 import { Dialog } from "@/components/dialog";
 import { cancelInvoice, createCreditNote, type ReturnSummary } from "../../actions";
 import { inr, qty } from "@/lib/format";
+import type { ReturnCondition } from "@/lib/returns";
+import { ConditionPicker, NO_CONDITION, conditionMissing, type ConditionValue } from "../../condition-picker";
 
 type Line = { id: string; product_name: string; sku: string; qty: number; credited: number };
 
@@ -53,14 +55,27 @@ function CancelDialog({ invoiceId, onClose }: { invoiceId: string; onClose: () =
 }
 
 function ReturnDialog({ invoiceId, lines, dispatched, canCancel, onClose }: { invoiceId: string; lines: Line[]; dispatched: boolean; canCancel: boolean; onClose: () => void }) {
-  const [reason, setReason] = useState("");
-  const [restock, setRestock] = useState(true);
+  const [note, setNote] = useState("");
   const [q, setQ] = useState<Record<string, string>>({});
+  const [states, setStates] = useState<Record<string, ConditionValue>>({});
+  const returnId = useRef(crypto.randomUUID());
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<ReturnSummary | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
-  const picked = Object.entries(q).map(([invoice_line_id, v]) => ({ invoice_line_id, qty: Number(v) })).filter((l) => l.qty > 0);
+  const picked = lines.filter((l) => Number(q[l.id]) > 0).map((l) => ({ line: l, qty: Number(q[l.id]), state: states[l.id] ?? NO_CONDITION }));
+
+  function save() {
+    setError(null);
+    for (const p of picked) {
+      const missing = conditionMissing(p.state);
+      if (missing) return setError(`${p.line.product_name}: ${missing}.`);
+    }
+    start(async () => {
+      const res = await createCreditNote(invoiceId, note, picked.map((p) => ({ invoice_line_id: p.line.id, qty: p.qty, condition: p.state.condition as ReturnCondition, problem: p.state.problem.trim() })), returnId.current);
+      if (res.error) setError(res.error); else if (res.returned) setDone(res.returned); else { onClose(); router.refresh(); }
+    });
+  }
 
   if (done) {
     // money already paid on this bill beyond what it now owes
@@ -71,7 +86,8 @@ function ReturnDialog({ invoiceId, lines, dispatched, canCancel, onClose }: { in
       <Dialog title="Return recorded" onClose={() => { onClose(); router.refresh(); }}>
         <div className="space-y-3 text-sm">
           <Alert tone="green">
-            Return <span className="font-mono">{done.number}</span> for {inr(done.amount)} is recorded{done.restocked ? " and the items are back in stock" : ""}.
+            Return <span className="font-mono">{done.number}</span> for {inr(done.amount)} is recorded.
+            {done.restocked > 0 && ` ${qty(done.restocked)} back in stock.`}{done.damaged > 0 && ` ${qty(done.damaged)} added to the damaged products.`}
           </Alert>
           <dl className="tabular space-y-1.5">
             <div className="flex justify-between"><dt className="text-slate-500">Taken off the shop&apos;s bills</dt><dd>{inr(done.amount)}</dd></div>
@@ -142,20 +158,24 @@ function ReturnDialog({ invoiceId, lines, dispatched, canCancel, onClose }: { in
           </tbody>
         </table>
       </div>
-      <Label>Reason</Label>
-      <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. 2 units returned damaged" />
-      <label className="mt-3 flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={restock} onChange={(e) => setRestock(e.target.checked)} className="size-4" />
-        Put the items back in stock
-      </label>
+      {picked.length > 0 && (
+        <div className="mb-4 space-y-4">
+          {picked.map(({ line, qty: n, state }) => (
+            <div key={line.id}>
+              <div className="mb-1.5 text-[13px] font-medium text-text">Condition of {qty(n)} × {line.product_name}</div>
+              <ConditionPicker name={line.product_name} value={state} onChange={(v) => setStates((s) => ({ ...s, [line.id]: v }))} />
+            </div>
+          ))}
+        </div>
+      )}
+      <Label htmlFor="return-note" hint="optional">Note</Label>
+      <Input id="return-note" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="Printed on the statement, e.g. brought back by Sachin" />
+      <p className="mt-3 text-xs text-slate-500">Some good and some damaged? Record the good ones first, then the damaged ones as a second return.</p>
       <p className="mt-3 text-xs text-slate-500">A GST credit note is made for this return, rounded to whole rupees like the invoice.</p>
       {error && <div className="mt-3"><Alert>{error}</Alert></div>}
       <div className="mt-5 flex justify-end gap-2">
         <Button variant="secondary" onClick={onClose}>Close</Button>
-        <Button disabled={pending || !reason.trim() || picked.length === 0} onClick={() => start(async () => {
-          const res = await createCreditNote(invoiceId, reason, restock, picked);
-          if (res.error) setError(res.error); else if (res.returned) setDone(res.returned); else { onClose(); router.refresh(); }
-        })}>{pending ? "Saving…" : "Record return"}</Button>
+        <Button disabled={pending || picked.length === 0} onClick={save}>{pending ? "Saving…" : "Record return"}</Button>
       </div>
     </Dialog>
   );
