@@ -46,6 +46,7 @@ export type InvoicePdfData = {
   balance?: number;
   brand?: { name: string; color: string; logo: { data: Buffer; format: "png" | "jpg" } | null; gst?: boolean };
   title?: string;   // "TAX INVOICE" or "CREDIT NOTE"
+  creditFor?: { invoiceNo: string; invoiceDate: string; reason: string | null }; // set for a credit note: the invoice it belongs to
   quotation?: { validUntil: string; salesman?: string | null }; // set for a quotation (estimate, not an invoice)
 };
 
@@ -71,6 +72,7 @@ export function InvoiceBundlePdf({ items, title }: { items: InvoicePdfData[]; ti
 function InvoicePage({ data }: { data: InvoicePdfData }) {
   const { company, invoice: inv, lines } = data;
   const q = data.quotation;
+  const credit = data.creditFor;
   const r = inv.retailer_snapshot;
   // GST document (CONQRETE): GSTINs, HSN, tax columns and HSN summary.
   // Non-GST brand (BLUEI): a plain invoice — no GSTIN, no tax columns.
@@ -113,7 +115,7 @@ function InvoicePage({ data }: { data: InvoicePdfData }) {
         : ([["CGST", money(inv.cgst_total)], ["SGST", money(inv.sgst_total)]] as [string, string][]))
       : []),
     ...(Number(inv.round_off) !== 0 ? ([["Round off", money(inv.round_off)]] as [string, string][]) : []),
-    [q ? "Quotation total" : "Invoice total", money(inv.grand_total), true],
+    [q ? "Quotation total" : credit ? "Credit total" : "Invoice total", money(inv.grand_total), true],
   ];
 
   return (
@@ -141,7 +143,7 @@ function InvoicePage({ data }: { data: InvoicePdfData }) {
 
         <View style={[s.row, { gap: 8, marginBottom: 10 }]}>
           <View style={[s.box, { flex: 1.4 }]}>
-            <Text style={[s.small, s.muted]}>{q ? "QUOTATION FOR" : "BILL TO"}</Text>
+            <Text style={[s.small, s.muted]}>{q ? "QUOTATION FOR" : credit ? "CREDIT TO" : "BILL TO"}</Text>
             <Text style={s.h2}>{r.shop_name}</Text>
             {r.owner_name && <Text>{r.owner_name}</Text>}
             {r.billing_address && <Text>{r.billing_address}</Text>}
@@ -164,6 +166,13 @@ function InvoicePage({ data }: { data: InvoicePdfData }) {
                 <Meta k="Valid until" v={d(q.validUntil)} bold />
                 <Meta k="Payment terms" v={Number(inv.credit_days) === 0 ? "Cash" : `${inv.credit_days} days credit`} />
                 {q.salesman && <Meta k="Salesman" v={q.salesman} />}
+              </>
+            ) : credit ? (
+              <>
+                <Meta k="Credit note no." v={inv.invoice_no} bold />
+                <Meta k="Date" v={d(inv.invoice_date)} />
+                <Meta k="Against invoice" v={credit.invoiceNo} bold />
+                <Meta k="Invoice date" v={d(credit.invoiceDate)} />
               </>
             ) : (
               <>
@@ -227,13 +236,19 @@ function InvoicePage({ data }: { data: InvoicePdfData }) {
             {gstDoc && lines.some((l) => l.price_mode === "inclusive") && (
               <Text style={[s.small, s.muted, { marginTop: 4 }]}>* Rate includes GST; taxable value shown after removing GST.</Text>
             )}
-            {company.bank_details && (
+            {credit?.reason && (
+              <View style={{ marginTop: 8 }}>
+                <Text style={[s.small, s.muted]}>REASON</Text>
+                <Text style={s.small}>{credit.reason}</Text>
+              </View>
+            )}
+            {!credit && company.bank_details && (
               <View style={{ marginTop: 8 }}>
                 <Text style={[s.small, s.muted]}>BANK DETAILS</Text>
                 <Text style={s.small}>{company.bank_details}</Text>
               </View>
             )}
-            {company.invoice_terms && (
+            {!credit && company.invoice_terms && (
               <View style={{ marginTop: 8 }}>
                 <Text style={[s.small, s.muted]}>TERMS</Text>
                 <Text style={s.small}>{company.invoice_terms}</Text>
@@ -259,7 +274,7 @@ function InvoicePage({ data }: { data: InvoicePdfData }) {
             </View>
           </View>
         </View>
-        <Footer note={q ? `${inv.invoice_no} · Quotation — not a tax invoice.` : `${inv.invoice_no} · This is a computer generated invoice.`} />
+        <Footer note={q ? `${inv.invoice_no} · Quotation — not a tax invoice.` : `${inv.invoice_no} · This is a computer generated ${credit ? "credit note" : "invoice"}.`} />
       </Page>
   );
 }

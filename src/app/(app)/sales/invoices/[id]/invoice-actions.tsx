@@ -169,9 +169,9 @@ function ReturnDialog({ invoiceId, lines, dispatched, canCancel, onClose }: { in
         </div>
       )}
       <Label htmlFor="return-note" hint="optional">Note</Label>
-      <Input id="return-note" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="Printed on the statement, e.g. brought back by Sachin" />
+      <Input id="return-note" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="Printed on the credit note, e.g. brought back by Sachin" />
       <p className="mt-3 text-xs text-slate-500">Some good and some damaged? Record the good ones first, then the damaged ones as a second return.</p>
-      <p className="mt-3 text-xs text-slate-500">A GST credit note is made for this return, rounded to whole rupees like the invoice.</p>
+      <p className="mt-3 text-xs text-slate-500">A credit note is made for this return, rounded to whole rupees like the invoice.</p>
       {error && <div className="mt-3"><Alert>{error}</Alert></div>}
       <div className="mt-5 flex justify-end gap-2">
         <Button variant="secondary" onClick={onClose}>Close</Button>

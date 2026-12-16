@@ -74,7 +74,7 @@ export default async function DamagedPage({ searchParams }: { searchParams: Prom
           totals={seesCost ? { units, value } : { units }} />
       </div>
       <div className="mb-3 text-sm text-slate-500">
-        {rows.length} product{rows.length === 1 ? "" : "s"} · <span className="tabular font-medium text-slate-900">{qty(units)}</span> units{seesCost && <> · cost value <span className="tabular font-medium text-slate-900">{inr(value, { decimals: false })}</span></>}
+        {rows.length} product{rows.length === 1 ? "" : "s"} · <span className="tabular font-medium text-slate-900">{qty(units)}</span> unit{units === 1 ? "" : "s"}{seesCost && <> · cost value <span className="tabular font-medium text-slate-900">{inr(value, { decimals: false })}</span></>}
       </div>
       <Card className="overflow-x-auto">
         <table className="w-full text-sm">

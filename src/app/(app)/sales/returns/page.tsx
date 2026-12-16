@@ -91,7 +91,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
         {retailer && <Chip href={href({ retailer: undefined })} active>{shop?.shop_name ?? `This ${terms.oneLower}`} only</Chip>}
       </div>
       <div className="mb-3 text-sm text-slate-500">
-        {rows.length} returned item{rows.length === 1 ? "" : "s"} · {qty(units(false) + units(true))} units, <span className="tabular font-medium text-slate-900">{qty(units(true))}</span> damaged or with a problem · credit{" "}
+        {rows.length} returned item{rows.length === 1 ? "" : "s"} · {qty(units(false) + units(true))} unit{units(false) + units(true) === 1 ? "" : "s"}, <span className="tabular font-medium text-slate-900">{qty(units(true))}</span> damaged or with a problem · credit{" "}
         <span className="tabular font-medium text-slate-900">{inr(value, { decimals: false })}</span>
       </div>
       <Card className="overflow-x-auto">

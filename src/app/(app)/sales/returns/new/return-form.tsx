@@ -129,13 +129,13 @@ export function ReturnForm({ initialRetailer, terms }: { initialRetailer: Picker
                 ))}
                 <div className="flex justify-between border-t border-slate-100 pt-1.5 font-semibold"><dt>Total credit, about</dt><dd>{inr(credit.total)}</dd></div>
               </dl>
-              {credit.invoices.length > 1 && <p className="mt-3 text-xs text-slate-500">A GST credit note belongs to one invoice, so this return makes {credit.invoices.length} credit notes.</p>}
+              {credit.invoices.length > 1 && <p className="mt-3 text-xs text-slate-500">A credit note belongs to one invoice, so this return makes {credit.invoices.length} credit notes.</p>}
             </>
           )}
           <p className="mt-3 text-xs text-slate-500">The amount comes off that invoice. If it is already paid, the money goes to the {terms.oneLower}&apos;s other unpaid bills, and the rest stays as shop credit for the next bill.</p>
           <div className="mt-4">
             <Label htmlFor="rnote" hint="optional">Note</Label>
-            <Textarea id="rnote" rows={2} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Printed on the statement, e.g. brought back by Sachin" />
+            <Textarea id="rnote" rows={2} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Printed on the credit note, e.g. brought back by Sachin" />
           </div>
         </Card>
         {error && <Alert>{error}</Alert>}
@@ -170,7 +170,7 @@ function ProductSearch({ products, onPick }: { products: Product[]; onPick: (id:
             <button type="button" disabled={p.left <= 0} onClick={() => { onPick(p.id); setQ(""); }}
               className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-sunken disabled:opacity-60">
               <span className="min-w-0"><span className="font-medium">{p.name}</span><span className="block font-mono text-xs text-slate-500">{p.sku}</span></span>
-              <span className="shrink-0 text-xs text-slate-500">{p.left > 0 ? `${fmtQty(p.left)} with the shop` : "Invoice written off"}</span>
+              <span className="shrink-0 text-xs text-slate-500">{p.left > 0 ? `${fmtQty(p.left)} can come back` : "Invoice written off"}</span>
             </button>
           </li>
         ))}
@@ -184,8 +184,11 @@ function ReturnRowCard({ row, product, lines, take, short, onChange, onRemove }:
   onChange: (p: Partial<Row>) => void; onRemove: () => void;
 }) {
   const manual = row.picks !== null;
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => { card.current?.scrollIntoView({ block: "center" }); }, []); // a new item starts below the product list
   const total = [...take.values()].reduce((s, n) => s + n, 0);
   return (
+    <div ref={card}>
     <Card className="p-5">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div className="min-w-0"><h3 className="font-semibold">{product.name}</h3><div className="font-mono text-xs text-slate-500">{product.sku}</div></div>
@@ -219,7 +222,7 @@ function ReturnRowCard({ row, product, lines, take, short, onChange, onRemove }:
               <div className="min-w-0">
                 <span className="font-mono text-xs font-medium">{l.invoice_no}</span> <span className="text-xs text-slate-500">· {date(l.invoice_date)}</span>
                 <div className="text-xs text-slate-500">
-                  {l.written_off ? "Part of this invoice is written off. Undo the write-off first." : `${fmtQty(left)} of ${fmtQty(l.qty)} left · ${inr(unitPrice(l))} each, with GST`}
+                  {l.written_off ? "Part of this invoice is written off. Undo the write-off first." : `${fmtQty(left)} of ${fmtQty(l.qty)} left · billed at ${inr(unitPrice(l))} each`}
                 </div>
               </div>
               {manual ? (
@@ -232,5 +235,6 @@ function ReturnRowCard({ row, product, lines, take, short, onChange, onRemove }:
       </ul>
       {short > 0 && <p className="mt-2 text-sm text-red-700">{fmtQty(short)} more than the invoices have left to return.</p>}
     </Card>
+    </div>
   );
 }

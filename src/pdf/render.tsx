@@ -88,15 +88,16 @@ async function creditNoteData(supabase: Db, co: Company, cn: CreditNoteRow): Pro
     const ilMap = new Map((ils ?? []).map((l) => [l.id as string, l]));
     const lines = (cls ?? []).map((c, i) => {
       const il = ilMap.get(c.invoice_line_id)!;
-      return { ...il, line_no: i + 1, qty: c.qty, discount_pct: 0, taxable_value: c.taxable_value, cgst: c.cgst, sgst: c.sgst, igst: c.igst, line_total: c.line_total };
+      return { ...il, line_no: i + 1, qty: c.qty, taxable_value: c.taxable_value, cgst: c.cgst, sgst: c.sgst, igst: c.igst, line_total: c.line_total };
     });
     const data = {
       company: co,
       brand: await brandInfo(supabase, cn.brand_id ?? inv?.brand_id),
       title: "CREDIT NOTE",
+      creditFor: { invoiceNo: inv.invoice_no, invoiceDate: inv.invoice_date, reason: cn.reason },
       invoice: {
         ...inv,
-        invoice_no: `${cn.credit_note_no} (against ${inv.invoice_no})`,
+        invoice_no: cn.credit_note_no,
         invoice_date: cn.note_date,
         subtotal: cn.taxable_total,
         discount_total: 0,
