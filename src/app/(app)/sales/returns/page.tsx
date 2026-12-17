@@ -16,7 +16,7 @@ export default async function ReturnsHome() {
         <Input name="q" type="search" required aria-label="Search past returns" placeholder="Search a shop, product or credit note" className="h-12 text-base" />
         <Button type="submit" className="h-12 px-6">Search</Button>
       </form>
-      <SectionBoxes boxes={[
+      <SectionBoxes sideBySide boxes={[
         { href: "/sales/returns/new", label: "New return", icon: Undo2, primary: true, line: "Take a product back and give a credit note." },
         { href: "/sales/returns/past", label: "Past returns", icon: History, line: "Everything shops have returned." },
       ]} />

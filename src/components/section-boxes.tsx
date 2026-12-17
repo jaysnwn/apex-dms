@@ -5,10 +5,10 @@ import { cn } from "@/components/ui";
 export type Box = { href: string; label: string; icon: LucideIcon; line: string; count?: number; primary?: boolean };
 
 // The big boxes on a section start page (Sales, Expenses). Inside each page the same
-// links show as tabs.
-export function SectionBoxes({ boxes }: { boxes: Box[] }) {
+// links show as tabs. sideBySide: two boxes next to each other on a phone too.
+export function SectionBoxes({ boxes, sideBySide = false }: { boxes: Box[]; sideBySide?: boolean }) {
   return (
-    <ul className="grid gap-4 sm:grid-cols-2">
+    <ul className={cn("grid sm:grid-cols-2 sm:gap-4", sideBySide ? "grid-cols-2 gap-3" : "gap-4")}>
       {boxes.map((b) => {
         const Icon = b.icon;
         return (
