@@ -16,7 +16,7 @@ export async function loadSupplyCommand(from: string, to: string, today: string)
   const supabase = await createClient();
   type Rec = Record<string, unknown>;
   const all = <T extends Rec>(make: () => unknown) => fetchAll<T>(make as Parameters<typeof fetchAll>[0]);
-  const [orders, lines, ships, shipLines, costs, receipts, batches, stock, bills, pays, allocs, { data: suppliers }, pkgProjects, pkgPieces, pkgSamples, packJobs, transit] = await Promise.all([
+  const [orders, lines, ships, shipLines, costs, receipts, batches, stock, bills, pays, allocs, { data: suppliers }, pkgProjects, pkgPieces, pkgSamples, packJobs, transit, noFreight] = await Promise.all([
     all<{ id: string; po_no: string; status: string; supplier_id: string; order_date: string; approved_at: string | null; expected_arrival: string | null; currency: string; exchange_rate: number | null; total_inr: number }>(
       () => supabase.from("supply_orders").select("id, po_no, status, supplier_id, order_date, approved_at, expected_arrival, currency, exchange_rate, total_inr").order("id")),
     all<{ id: string; order_id: string; qty: number; received_qty: number; short_qty: number; unit_price: number }>(
@@ -43,6 +43,7 @@ export async function loadSupplyCommand(from: string, to: string, today: string)
       () => supabase.from("packing_jobs").select("id, packed_on, qty, unit_cost, labour_per_unit, status").eq("status", "done").order("id")),
     all<{ transfer_id: string; transfer_no: string; sent_on: string; qty: number; value: number }>(
       () => supabase.from("stock_in_transit").select("transfer_id, transfer_no, sent_on, qty, value").order("transfer_id")),
+    all<{ id: string }>(() => supabase.from("stock_transfers").select("id").eq("status", "received").eq("freight_inr", 0).order("id")),
   ]);
 
   const sName = new Map((suppliers ?? []).map((s) => [s.id as string, s.name as string]));
@@ -164,7 +165,7 @@ export async function loadSupplyCommand(from: string, to: string, today: string)
     perf.set(o.supplier_id, cur);
   }
 
-  // Packaging development (0059): pieces of active projects by stage.
+  // Packaging development (0063): pieces of active projects by stage.
   const activeProjects = pkgProjects.filter((p) => p.status === "active");
   const activeIds = new Set(activeProjects.map((p) => p.id));
   const livePieces = pkgPieces.filter((x) => activeIds.has(x.project_id) && x.stage !== "dropped");
@@ -181,7 +182,7 @@ export async function loadSupplyCommand(from: string, to: string, today: string)
     late: pkgLate.map((p) => ({ id: p.id, name: p.name, date: p.target_date! })),
   };
 
-  // Packing at the packing warehouse and stock on the road (0060).
+  // Packing at the packing warehouse and stock on the road (0064).
   const packedIn = packJobs.filter((j) => j.packed_on >= from && j.packed_on <= to);
   const packing = {
     jobs: packedIn.length,
@@ -210,6 +211,7 @@ export async function loadSupplyCommand(from: string, to: string, today: string)
     { key: "pkg-sample", count: packaging.samplesPending, label: "packaging proofs or samples being checked", href: "/supply/packaging" },
     { key: "pkg-late", count: pkgLate.length, label: "packaging projects past their date", href: "/supply/packaging" },
     { key: "road", count: roadOld, label: "transfers on the road more than 5 days", href: "/supply/transfers" },
+    { key: "freight", count: noFreight.length, label: "received transfers without freight (cost price is short)", href: "/supply/transfers?view=no_freight" },
   ].filter((a) => a.count > 0);
 
   const horizon = addDays(today, 14);

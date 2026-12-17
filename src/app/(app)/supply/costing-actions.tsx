@@ -2,14 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Ban, BadgeIndianRupee, PackageCheck, Save, Search, Trash2, Truck } from "lucide-react";
+import { Ban, BadgeIndianRupee, Receipt, PackageCheck, Save, Search, Trash2, Truck } from "lucide-react";
 import { Alert, Button, Card, Input, Label, Select, Textarea } from "@/components/ui";
 import { Dialog } from "@/components/dialog";
 import { todayIST } from "@/lib/gst";
 import { inr, qty as fmtQty } from "@/lib/format";
 import { CURRENCY_LABEL, CURRENCY_SIGN, ITEM_TYPE } from "@/lib/status";
 import {
-  applyCostingPrice, cancelPacking, cancelTransfer, receiveTransfer, recordPacking, saveBom, saveProductCosting, searchSupplyProducts,
+  addCostExpenseCategories, applyCostingPrice, cancelPacking, cancelTransfer, receiveTransfer, recordPacking, saveBom, saveProductCosting, searchSupplyProducts,
   sendTransfer, setTransferFreight, type SupplyProduct,
 } from "./actions";
 
@@ -180,6 +180,24 @@ export function ApplyPriceButton({ productId, cost, marginPct, price, label }: {
           </div>
         </Dialog>
       )}
+    </>
+  );
+}
+
+// Packing labour and freight are paid through Expenses, under two categories
+// that profit leaves out (they are already in product cost).
+export function CostExpenseCategoriesButton() {
+  const done = useDone();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <>
+      <Button size="sm" variant="secondary" disabled={pending} onClick={() => start(async () => {
+        setError(null);
+        const res = await addCostExpenseCategories();
+        if (res.error) setError(res.error); else done();
+      })}><Receipt className="size-4" /> {pending ? "Adding…" : "Add the two expense categories"}</Button>
+      {error && <div className="mt-2"><Alert>{error}</Alert></div>}
     </>
   );
 }

@@ -669,6 +669,7 @@ export type Database = {
           code: string | null;
           created_at: string;
           id: string;
+          in_product_cost: boolean;
           is_active: boolean;
           name: string;
           receipt_required: boolean;
@@ -684,6 +685,7 @@ export type Database = {
           code?: string | null;
           created_at?: string;
           id?: string;
+          in_product_cost?: boolean;
           is_active?: boolean;
           name: string;
           receipt_required?: boolean;
@@ -698,6 +700,7 @@ export type Database = {
           code?: string | null;
           created_at?: string;
           id?: string;
+          in_product_cost?: boolean;
           is_active?: boolean;
           name?: string;
           receipt_required?: boolean;
@@ -7425,6 +7428,7 @@ export type Database = {
           shop_position: number;
         }[];
       };
+      add_cost_expense_categories: { Args: Record<PropertyKey, never>; Returns: number };
       add_member: {
         Args: { p_email: string; p_role: Database["public"]["Enums"]["app_role"] };
         Returns: string;

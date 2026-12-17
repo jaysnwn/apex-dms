@@ -1,4 +1,4 @@
--- Rollback of 0060 (product costing: BOM, packing jobs, transfers): back to 0059.
+-- Rollback of 0064 (product costing: BOM, packing jobs, transfers): back to 0063.
 -- Refused while any packing job, transfer, bill of materials or cost sheet exists
 -- (they moved stock or carry decisions that would be lost).
 do $$
@@ -7,7 +7,13 @@ begin
      or exists (select 1 from public.bom_lines) or exists (select 1 from public.product_costing) then
     raise exception 'Rollback refused: costing records exist';
   end if;
+  if exists (select 1 from public.expense_categories where in_product_cost) then
+    raise exception 'Rollback refused: expense categories are marked as part of product cost';
+  end if;
 end $$;
+
+drop function public.add_cost_expense_categories();
+alter table public.expense_categories drop column in_product_cost;
 
 drop view public.batch_stock;
 create view public.batch_stock with (security_invoker = true) as

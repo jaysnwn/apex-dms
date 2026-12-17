@@ -395,7 +395,7 @@ export async function cancelSupplyPayment(paymentId: string, reason: string): Pr
 }
 
 // ---------------------------------------------------------------------------
-// Packaging development (0059)
+// Packaging development (0063)
 // ---------------------------------------------------------------------------
 function done(error: PostgrestError | null, id?: unknown): Result {
   if (error) return { error: dbError(error) };
@@ -554,7 +554,7 @@ export async function packagingComment(projectId: string | null, itemId: string 
 }
 
 // ---------------------------------------------------------------------------
-// Product costing: BOM, planning sheet, packing jobs, transfers (0060)
+// Product costing: BOM, planning sheet, packing jobs, transfers (0064)
 // ---------------------------------------------------------------------------
 export async function saveBom(productId: string, lines: { componentId: string; qtyPerUnit: number; notes?: string }[]): Promise<Result> {
   await requireRole(...OFFICE);
@@ -587,6 +587,14 @@ export async function applyCostingPrice(productId: string, cost: number, marginP
   const supabase = await createClient();
   const { error } = await supabase.rpc("apply_costing_price", { p_product_id: productId, p_cost: cost, p_margin_pct: marginPct });
   if (!error) revalidatePath("/products");
+  return done(error);
+}
+
+export async function addCostExpenseCategories(): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("add_cost_expense_categories");
+  if (!error) revalidatePath("/expenses/categories");
   return done(error);
 }
 

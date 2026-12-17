@@ -265,5 +265,33 @@ begin
 end $$;
 reset role;
 
+-- ---------- 9. Packing labour and freight paid through Expenses ----------
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000004', false);  -- warehouse
+set role authenticated;
+do $$
+begin
+  perform public.add_cost_expense_categories();
+  raise exception 'warehouse added expense categories';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);  -- manager
+set role authenticated;
+do $$
+begin
+  assert public.add_cost_expense_categories() = 2, 'two categories added';
+  assert public.add_cost_expense_categories() = 0, 'adding again changes nothing';
+  assert (select count(*) from public.expense_categories where in_product_cost) = 2, 'both are part of product cost';
+  assert (select count(*) from public.expense_categories where name in ('Packing labour', 'Freight between warehouses') and receipt_required and approval_required) = 2, 'they need a receipt and approval';
+end $$;
+reset role;
+-- Both locks are in place: two packings, or a packing and a transfer, of the same parts wait for each other.
+do $$
+begin
+  assert (select prosrc from pg_proc where proname = 'record_packing') like '%for update%', 'packing locks its parts';
+  assert (select prosrc from pg_proc where proname = 'send_transfer') like '%for update%', 'transfer locks its products';
+end $$;
+delete from public.expense_categories where in_product_cost;
+
 update public.company_settings set supply_chain = null;
 \echo 'w9 product costing: all passed'

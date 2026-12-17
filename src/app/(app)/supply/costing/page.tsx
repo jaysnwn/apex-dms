@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { inr } from "@/lib/format";
 import { Badge, Card, cn } from "@/components/ui";
 import { loadProductCosts, total } from "../costing-data";
+import { CostExpenseCategoriesButton } from "../costing-actions";
 
 export const metadata: Metadata = { title: "Product costing" };
 
@@ -21,7 +22,10 @@ export default async function CostingPage({ searchParams }: { searchParams: Prom
   const supabase = await createClient();
   const { data: products } = await supabase.from("products").select("id, name, sku, distributor_price, distributor_price_mode, gst_rate")
     .is("item_type", null).eq("is_active", true).order("name");
-  const costs = await loadProductCosts((products ?? []).map((p) => p.id));
+  const [costs, { data: costCats }] = await Promise.all([
+    loadProductCosts((products ?? []).map((p) => p.id)),
+    supabase.from("expense_categories").select("name").eq("in_product_cost", true).eq("is_active", true).order("sort_order"),
+  ]);
   const rows = (products ?? []).map((p) => ({ p, c: costs.get(p.id)! }))
     .filter(({ c }) => view === "all" || c.planned || c.actual);
 
@@ -37,6 +41,15 @@ export default async function CostingPage({ searchParams }: { searchParams: Prom
           ))}
         </div>
       </div>
+      <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+        <div className="text-slate-600">
+          Pay packing labour and freight between warehouses through <Link href="/expenses" className="font-medium text-fuchsia-700 hover:underline">Expenses</Link>
+          {(costCats ?? []).length > 0
+            ? <>, under {(costCats ?? []).map((c) => `“${c.name}”`).join(" or ")}. They are already in product cost, so profit leaves them out.</>
+            : <>. Add the two categories for it, so profit does not count them twice.</>}
+        </div>
+        {(costCats ?? []).length === 0 && <CostExpenseCategoriesButton />}
+      </Card>
       <Card className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium text-slate-500">

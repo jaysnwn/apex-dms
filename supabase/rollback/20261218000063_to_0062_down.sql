@@ -1,4 +1,4 @@
--- Rollback of 0059 (packaging development): back to 0058.
+-- Rollback of 0063 (packaging development): back to 0062.
 -- Refused while any packaging project exists (a project may have made
 -- packaging products, and its files live on Cloudinary).
 do $$

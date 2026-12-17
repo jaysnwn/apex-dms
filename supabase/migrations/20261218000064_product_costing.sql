@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Product costing: bill of materials, packing jobs, transfers with freight,
--- the cost sheet and the distributor price (0060)
+-- the cost sheet and the distributor price (0064)
 --
 -- Asked by Jay 15 Dec 2026: "firstly we add product cost, then shipping, then
 -- packaging, then warehouse labour, then shipping to Sangamner warehouse, then
@@ -11,7 +11,7 @@
 -- not touched.
 --
 --   1. bom_lines: what one finished product is made of besides its packaging
---      (the bare unit, a cable…). Its packaging pieces (0059) are the rest of
+--      (the bare unit, a cable…). Its packaging pieces (0063) are the rest of
 --      the bill of materials, with their "used per product".
 --   2. product_costing: the planning sheet of a finished product: unit price
 --      (currency and rate), shipping/duty per unit, labour per unit, freight to
@@ -34,7 +34,7 @@
 -- sends and receives transfers, and sees batches and their cost (as it already
 -- does); freight amounts, the planning sheet and prices are office only.
 --
--- Rollback: supabase/rollback/20261215000060_to_0059_down.sql
+-- Rollback: supabase/rollback/20261218000064_to_0063_down.sql
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
@@ -500,6 +500,11 @@ begin
   v_rate := coalesce(p_labour_per_unit, (select labour_per_unit from public.product_costing where product_id = p_product_id), 0);
   if v_rate < 0 then raise exception 'Labour cannot be negative' using errcode = 'P0001'; end if;
 
+  -- Two packings, or a packing and a transfer, of the same parts at once: the
+  -- second waits here, so each counts the stock the other left.
+  perform 1 from public.products where id in (select component_id from public.product_bom where product_id = p_product_id)
+   order by id for update;
+
   -- Everything that is short, at once.
   select string_agg(format('%s: %s there, %s needed', p.name, trim_scale(coalesce(h.have, 0)), trim_scale(round(v_qty * b.qty_per_unit, 3))), '; ' order by p.name)
     into v_short
@@ -600,6 +605,12 @@ begin
   if p_from = p_to then raise exception 'Choose two different warehouses' using errcode = 'P0001'; end if;
   if v_date > (now() at time zone 'Asia/Kolkata')::date then raise exception 'The date cannot be in the future' using errcode = 'P0001'; end if;
   if jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) = 0 then raise exception 'Add what is sent' using errcode = 'P0001'; end if;
+
+  -- The same batch sent twice at once, or sent while it is packed: one waits.
+  perform 1 from public.products
+   where id in (select b.product_id from public.stock_batches b
+                 where b.id in (select (x ->> 'batch_id')::uuid from jsonb_array_elements(p_lines) x))
+   order by id for update;
 
   v_no := public.next_document_number('TRF', v_date);
   insert into public.stock_transfers (transfer_no, from_warehouse_id, to_warehouse_id, sent_on, transporter, vehicle_no, lr_no, notes)
@@ -772,6 +783,37 @@ select b.id as batch_id, b.batch_no, b.product_id, p.name as product_name, p.sku
  group by b.id, p.id, sm.warehouse_id, w.id, s.id;
 
 -- -----------------------------------------------------------------------------
+-- 6. Expenses that are part of product cost (Jay, 18 Dec: labour and freight
+--    are paid through Expenses). Packing labour and freight between warehouses
+--    are already inside the cost of the packed / transferred units, so profit
+--    leaves them out of the expenses; they are compared with what went into
+--    cost instead. add_cost_expense_categories() makes the two categories
+--    (Packing labour, Freight between warehouses) when asked.
+-- -----------------------------------------------------------------------------
+alter table public.expense_categories add column in_product_cost boolean not null default false;
+comment on column public.expense_categories.in_product_cost is
+  'Paid for something already counted in product cost (packing labour, freight between warehouses): left out of profit to avoid counting it twice.';
+
+create or replace function public.add_cost_expense_categories()
+returns integer language plpgsql security definer set search_path = public as $$
+declare v_n integer := 0; v record;
+begin
+  perform public.require_supply_desk();
+  for v in select * from (values ('packing_labour', 'Packing labour', 900), ('transfer_freight', 'Freight between warehouses', 901)) as x(code, name, ord) loop
+    update public.expense_categories set in_product_cost = true, is_active = true
+     where lower(trim(name)) = lower(v.name) and not in_product_cost;
+    if not exists (select 1 from public.expense_categories where lower(trim(name)) = lower(v.name)) then
+      insert into public.expense_categories (code, name, receipt_required, route_required, approval_required, auto_approve_limit, is_active, sort_order, in_product_cost)
+      values (v.code, v.name, true, false, true, 0, true, v.ord, true);
+      v_n := v_n + 1;
+    end if;
+  end loop;
+  return v_n;
+end $$;
+revoke all on function public.add_cost_expense_categories() from public, anon;
+grant execute on function public.add_cost_expense_categories() to authenticated;
+
+-- -----------------------------------------------------------------------------
 -- Owners: every owner-rights function sits inside the fence
 -- -----------------------------------------------------------------------------
 grant create on schema public to app_definer;
@@ -790,6 +832,7 @@ alter function public.transfer_recost(uuid) owner to app_definer;
 alter function public.receive_transfer(uuid, date, jsonb) owner to app_definer;
 alter function public.set_transfer_freight(uuid, numeric, uuid, text) owner to app_definer;
 alter function public.cancel_transfer(uuid, text) owner to app_definer;
+alter function public.add_cost_expense_categories() owner to app_definer;
 revoke create on schema public from app_definer;
 
 -- -----------------------------------------------------------------------------
@@ -800,9 +843,12 @@ begin
   if exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosecdef
                and pg_get_userbyid(p.proowner) <> 'app_definer'
                and p.proname not in (select * from public.platform_definer_allowlist())) then
-    raise exception '0060 check failed: owner-rights function outside the fence';
+    raise exception '0064 check failed: owner-rights function outside the fence';
   end if;
   if exists (select 1 from public.stock_batches where source_type = 'transfer' or cost_parts is not null) then
-    raise exception '0060 check failed: existing batches must be untouched';
+    raise exception '0064 check failed: existing batches must be untouched';
+  end if;
+  if exists (select 1 from public.expense_categories where in_product_cost) then
+    raise exception '0064 check failed: no existing category is part of product cost';
   end if;
 end $$;
