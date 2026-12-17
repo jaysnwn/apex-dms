@@ -7,7 +7,7 @@ import { ReturnForm } from "./return-form";
 
 export const metadata: Metadata = { title: "New return" };
 
-// Take products back from a shop and give a credit note. The shop's oldest invoice
+// Take products back from a shop and give a credit note or a new one. The shop's oldest invoice
 // with the product is used unless another one is picked.
 export default async function NewReturnPage({ searchParams }: { searchParams: Promise<{ retailer?: string }> }) {
   await requireRole("super_admin", "manager", "billing");

@@ -19,6 +19,7 @@ const TONE: Record<string, string> = {
   "Sales return": "bg-teal-50 text-teal-800", "Purchase return": "bg-rose-50 text-rose-800", "Stock adjustment": "bg-violet-50 text-violet-800",
   "Stock verification": "bg-violet-50 text-violet-800", "Transfer in": "bg-sky-50 text-sky-800", "Transfer out": "bg-sky-50 text-sky-800",
   Damaged: "bg-amber-50 text-amber-900", "Stock outward": "bg-rose-50 text-rose-800",
+  "Replaced item back": "bg-teal-50 text-teal-800", "Replacement given": "bg-orange-50 text-orange-800",
 };
 
 export default async function MovementsPage({
