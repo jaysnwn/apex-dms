@@ -19,7 +19,7 @@ export const SCREENS = [
   "/command", "/command/salesman/[id]",
   "/payments", "/payments/[id]", "/payments/new", "/payments/office", "/payments/outstanding", "/payments/promises", "/payments/verify",
   "/products", "/products/[id]", "/products/[id]/edit", "/products/new", "/products/settings",
-  "/purchases", "/purchases/[id]", "/purchases/[id]/edit", "/purchases/bills", "/purchases/new", "/purchases/orders",
+  "/purchases", "/purchases/[id]", "/purchases/[id]/edit", "/purchases/bills", "/purchases/new", "/purchases/orders", "/purchases/group",
   "/purchases/payables", "/purchases/payments", "/purchases/payments/[id]", "/purchases/payments/new", "/purchases/receive",
   "/purchases/reorder", "/purchases/suppliers", "/purchases/suppliers/[id]", "/purchases/suppliers/[id]/edit", "/purchases/suppliers/new",
   "/reports", "/reports/[key]", "/reports/statements",

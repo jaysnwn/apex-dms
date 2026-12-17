@@ -3650,6 +3650,8 @@ export type Database = {
           received_date: string | null;
           round_off: number;
           sgst_total: number;
+          source_invoice_id: string | null;
+          source_invoice_no: string | null;
           status: Database["public"]["Enums"]["purchase_status"];
           subtotal: number;
           supplier_bill_date: string | null;
@@ -3686,6 +3688,8 @@ export type Database = {
           received_date?: string | null;
           round_off?: number;
           sgst_total?: number;
+          source_invoice_id?: string | null;
+          source_invoice_no?: string | null;
           status?: Database["public"]["Enums"]["purchase_status"];
           subtotal?: number;
           supplier_bill_date?: string | null;
@@ -3721,6 +3725,8 @@ export type Database = {
           received_date?: string | null;
           round_off?: number;
           sgst_total?: number;
+          source_invoice_id?: string | null;
+          source_invoice_no?: string | null;
           status?: Database["public"]["Enums"]["purchase_status"];
           subtotal?: number;
           supplier_bill_date?: string | null;
@@ -7703,6 +7709,42 @@ export type Database = {
       gen_random_uuid: { Args: Record<PropertyKey, never>; Returns: string };
       gen_salt: { Args: { "": string }; Returns: string };
       generate_route_visits: { Args: { p_date: string; p_route?: string }; Returns: number };
+      group_invoice_feed: {
+        Args: { p_buyer_gstin: string; p_buyer_tenant: string; p_invoice_id?: string };
+        Returns: {
+          credit_days: number;
+          grand_total: number;
+          invoice_date: string;
+          invoice_id: string;
+          invoice_no: string;
+          is_igst: boolean;
+          lines: Json;
+          seller_gstin: string;
+          seller_name: string;
+          seller_tenant: string;
+          status: string;
+          taxable_total: number;
+        }[];
+      };
+      group_invoices: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          credit_days: number;
+          grand_total: number;
+          invoice_date: string;
+          invoice_id: string;
+          invoice_no: string;
+          lines: Json;
+          purchase_id: string;
+          purchase_no: string;
+          purchase_status: string;
+          seller_gstin: string;
+          seller_name: string;
+          status: string;
+          supplier_id: string;
+          taxable_total: number;
+        }[];
+      };
       gst_brand_ids: { Args: Record<PropertyKey, never>; Returns: string[] };
       has_role: { Args: { p_roles: Database["public"]["Enums"]["app_role"][] }; Returns: boolean };
       incentive_collection_amount: { Args: { p_pct: number; p_slabs: Json }; Returns: number };
@@ -7942,6 +7984,10 @@ export type Database = {
       };
       product_available: { Args: { p_product_id: string }; Returns: number };
       product_avg_cost: { Args: { p_product_id: string }; Returns: number };
+      purchase_from_group_invoice: {
+        Args: { p_invoice_id: string; p_supplier_id: string; p_warehouse_id: string };
+        Returns: string;
+      };
       purchase_open_amount: { Args: { p_purchase_id: string }; Returns: number };
       qc_receipt_line: {
         Args: {

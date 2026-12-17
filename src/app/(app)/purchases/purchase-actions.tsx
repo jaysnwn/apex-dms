@@ -9,13 +9,14 @@ import { addDays, todayIST } from "@/lib/gst";
 import { date } from "@/lib/format";
 import { cancelPurchase, receivePurchase } from "./actions";
 
-export function ReceiveButton({ purchaseId, purchaseNo, creditDays, showCostOption, size = "md", onDone }: {
+export function ReceiveButton({ purchaseId, purchaseNo, creditDays, showCostOption, size = "md", onDone, billNo: presetBillNo, billDate: presetBillDate }: {
   purchaseId: string; purchaseNo: string; creditDays: number; showCostOption: boolean; size?: "sm" | "md"; onDone?: () => void;
+  billNo?: string | null; billDate?: string | null;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [billNo, setBillNo] = useState("");
-  const [billDate, setBillDate] = useState(todayIST());
+  const [billNo, setBillNo] = useState(presetBillNo ?? "");
+  const [billDate, setBillDate] = useState(presetBillDate ?? todayIST());
   const [recvDate, setRecvDate] = useState(todayIST());
   const [updateCost, setUpdateCost] = useState(true);
   const [error, setError] = useState<string | null>(null);
