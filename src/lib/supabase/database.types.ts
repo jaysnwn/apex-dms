@@ -4193,6 +4193,154 @@ export type Database = {
           },
         ];
       };
+      rfq_quotes: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          currency: string;
+          id: string;
+          lead_days: number | null;
+          moq: number | null;
+          notes: string | null;
+          quote_date: string;
+          rfq_id: string;
+          supplier_id: string;
+          tenant_id: string;
+          terms: string | null;
+          unit_price: number;
+          updated_at: string;
+          valid_until: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          currency?: string;
+          id?: string;
+          lead_days?: number | null;
+          moq?: number | null;
+          notes?: string | null;
+          quote_date: string;
+          rfq_id: string;
+          supplier_id: string;
+          tenant_id: string;
+          terms?: string | null;
+          unit_price: number;
+          updated_at?: string;
+          valid_until?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          currency?: string;
+          id?: string;
+          lead_days?: number | null;
+          moq?: number | null;
+          notes?: string | null;
+          quote_date?: string;
+          rfq_id?: string;
+          supplier_id?: string;
+          tenant_id?: string;
+          terms?: string | null;
+          unit_price?: number;
+          updated_at?: string;
+          valid_until?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "rfq_quotes_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "rfq_quotes_tenant_id_rfq_id_fkey";
+            columns: ["tenant_id", "rfq_id"];
+            isOneToOne: false;
+            referencedRelation: "rfqs";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "rfq_quotes_tenant_id_supplier_id_fkey";
+            columns: ["tenant_id", "supplier_id"];
+            isOneToOne: false;
+            referencedRelation: "suppliers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      rfqs: {
+        Row: {
+          awarded_quote_id: string | null;
+          cancel_reason: string | null;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          needed_by: string | null;
+          notes: string | null;
+          product_id: string;
+          qty: number;
+          rfq_no: string;
+          status: string;
+          tenant_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          awarded_quote_id?: string | null;
+          cancel_reason?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          needed_by?: string | null;
+          notes?: string | null;
+          product_id: string;
+          qty: number;
+          rfq_no: string;
+          status?: string;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          awarded_quote_id?: string | null;
+          cancel_reason?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          needed_by?: string | null;
+          notes?: string | null;
+          product_id?: string;
+          qty?: number;
+          rfq_no?: string;
+          status?: string;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "rfqs_awarded_quote_fkey";
+            columns: ["tenant_id", "awarded_quote_id"];
+            isOneToOne: false;
+            referencedRelation: "rfq_quotes";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "rfqs_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "rfqs_tenant_id_product_id_fkey";
+            columns: ["tenant_id", "product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
       route_assignments: {
         Row: {
           created_at: string;
@@ -7474,6 +7622,7 @@ export type Database = {
       };
       approve_incentives: { Args: { p_month: string; p_override?: boolean }; Returns: number };
       approve_stock_count: { Args: { p_count_id: string }; Returns: number };
+      award_rfq: { Args: { p_quote_id: string; p_rfq_id: string }; Returns: undefined };
       batch_cost_parts: { Args: { p_batch_id: string }; Returns: Json };
       brand_document_number: {
         Args: { p_brand: string; p_date?: string; p_kind: string };
@@ -7505,6 +7654,7 @@ export type Database = {
       cancel_purchase: { Args: { p_purchase_id: string; p_reason: string }; Returns: undefined };
       cancel_refund: { Args: { p_reason: string; p_refund_id: string }; Returns: undefined };
       cancel_reimbursement: { Args: { p_id: string; p_reason: string }; Returns: undefined };
+      cancel_rfq: { Args: { p_reason: string; p_rfq_id: string }; Returns: undefined };
       cancel_shipment: { Args: { p_reason: string; p_shipment_id: string }; Returns: undefined };
       cancel_supplier_payment: {
         Args: { p_payment_id: string; p_reason: string };
@@ -7591,6 +7741,7 @@ export type Database = {
       delete_packaging_quote: { Args: { p_quote_id: string }; Returns: undefined };
       delete_push_subscription: { Args: { p_endpoint: string }; Returns: undefined };
       delete_retailer: { Args: { p_id: string }; Returns: string };
+      delete_rfq_quote: { Args: { p_quote_id: string }; Returns: undefined };
       delete_shipment_cost: { Args: { p_cost_id: string }; Returns: undefined };
       device_check: { Args: { p_label?: string }; Returns: Json };
       device_claim: { Args: { p_label?: string }; Returns: undefined };
@@ -8193,6 +8344,30 @@ export type Database = {
         };
         Returns: string;
       };
+      rfq_open: {
+        Args: { p_rfq_id: string };
+        Returns: {
+          awarded_quote_id: string | null;
+          cancel_reason: string | null;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          needed_by: string | null;
+          notes: string | null;
+          product_id: string;
+          qty: number;
+          rfq_no: string;
+          status: string;
+          tenant_id: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "rfqs";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       route_archive: {
         Args: { p_archive: boolean; p_id: string; p_reason?: string };
         Returns: undefined;
@@ -8379,6 +8554,32 @@ export type Database = {
           p_order_id: string;
           p_retailer_id: string;
           p_salesman?: string;
+        };
+        Returns: string;
+      };
+      save_rfq: {
+        Args: {
+          p_needed_by: string;
+          p_notes: string;
+          p_product_id: string;
+          p_qty: number;
+          p_rfq_id: string;
+        };
+        Returns: string;
+      };
+      save_rfq_quote: {
+        Args: {
+          p_currency: string;
+          p_lead_days: number;
+          p_moq: number;
+          p_notes: string;
+          p_quote_date: string;
+          p_quote_id: string;
+          p_rfq_id: string;
+          p_supplier_id: string;
+          p_terms: string;
+          p_unit_price: number;
+          p_valid_until: string;
         };
         Returns: string;
       };

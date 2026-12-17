@@ -37,6 +37,7 @@ export const SCREENS = [
   "/supply/packaging/items/[id]", "/supply/packaging/items/[id]/edit",
   "/supply/costing", "/supply/costing/[productId]", "/supply/packing", "/supply/packing/new", "/supply/packing/[id]",
   "/supply/transfers", "/supply/transfers/new", "/supply/transfers/[id]",
+  "/supply/quotations", "/supply/quotations/new", "/supply/quotations/[id]",
 ];
 
 // A level that has no screen of its own, and the screen that stands for it.

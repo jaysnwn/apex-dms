@@ -11,7 +11,9 @@ export const metadata: Metadata = { title: "New purchase order" };
 // ?packaging=<piece>: start from a packaging piece — its product, and the chosen
 // quote's printer, currency, quantity and price. The line carries the approved
 // design when saved.
-export default async function NewSupplyOrderPage({ searchParams }: { searchParams: Promise<{ packaging?: string }> }) {
+// ?quote=<rfq quote>: start from a supplier's quote — supplier, currency,
+// quantity wanted (at least the MOQ) and price.
+export default async function NewSupplyOrderPage({ searchParams }: { searchParams: Promise<{ packaging?: string; quote?: string }> }) {
   await requireRole("super_admin", "manager");
   const sp = await searchParams;
   const options = await orderOptions();
@@ -40,9 +42,25 @@ export default async function NewSupplyOrderPage({ searchParams }: { searchParam
       }
     }
   }
+  if (sp.quote && !preset) {
+    const supabase = await createClient();
+    const { data: q } = await supabase.from("rfq_quotes")
+      .select("supplier_id, currency, unit_price, moq, rfqs!rfq_quotes_tenant_id_rfq_id_fkey(rfq_no, qty, products(id, name, sku, unit_code, item_type, purchase_cost))").eq("id", sp.quote).maybeSingle();
+    const rfq = q?.rfqs as unknown as { rfq_no: string; qty: number; products: { id: string; name: string; sku: string; unit_code: string; item_type: string | null; purchase_cost: number } } | undefined;
+    if (q && rfq) {
+      const supplierOk = options.suppliers.some((s) => s.id === q.supplier_id);
+      preset = {
+        supplierId: supplierOk ? q.supplier_id : "",
+        currency: q.currency as "INR" | "CNY" | "USD",
+        lines: [{ product: { ...rfq.products, purchase_cost: Number(rfq.products.purchase_cost) }, qty: Math.max(Number(rfq.qty), Number(q.moq ?? 0)), price: Number(q.unit_price), supplierCode: "" }],
+        notes: `As quoted for ${rfq.rfq_no}.`,
+      };
+      note = `${rfq.products.name}: from the quote awarded on ${rfq.rfq_no}.`;
+    }
+  }
   return (
     <>
-      {note && <div className="mb-4"><Alert tone="blue">{note} The order line carries this design.</Alert></div>}
+      {note && <div className="mb-4"><Alert tone="blue">{note}{sp.packaging ? " The order line carries this design." : ""}</Alert></div>}
       <OrderBuilder {...options} preset={preset} />
     </>
   );

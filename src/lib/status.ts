@@ -157,6 +157,12 @@ export const TRANSFER_STATUS: S = {
   cancelled: { label: "Cancelled", tone: "slate" },
 };
 
+export const RFQ_STATUS: S = {
+  open: { label: "Waiting for quotes", tone: "blue" },
+  awarded: { label: "Awarded", tone: "green" },
+  cancelled: { label: "Cancelled", tone: "slate" },
+};
+
 export const ITEM_TYPE: Record<string, string> = {
   finished: "Finished good",
   component: "Imported unit / component",

@@ -661,3 +661,52 @@ export async function cancelTransfer(transferId: string, reason: string): Promis
   if (!error) revalidatePath("/stock");
   return done(error);
 }
+
+// ---------------------------------------------------------------------------
+// Supplier quotations (0066)
+// ---------------------------------------------------------------------------
+export async function saveRfq(r: { rfqId: string | null; productId: string; qty: number; neededBy: string | null; notes: string }): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("save_rfq", {
+    p_rfq_id: r.rfqId as string, p_product_id: r.productId, p_qty: r.qty, p_needed_by: r.neededBy as string, p_notes: r.notes,
+  });
+  return done(error, data);
+}
+
+export type RfqQuoteInput = {
+  quoteId: string | null; rfqId: string; supplierId: string; quoteDate: string; currency: string; unitPrice: number;
+  moq: number | null; leadDays: number | null; validUntil: string | null; terms: string; notes: string;
+};
+
+export async function saveRfqQuote(q: RfqQuoteInput): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("save_rfq_quote", {
+    p_quote_id: q.quoteId as string, p_rfq_id: q.rfqId, p_supplier_id: q.supplierId, p_quote_date: q.quoteDate, p_currency: q.currency,
+    p_unit_price: q.unitPrice, p_moq: q.moq as number, p_lead_days: q.leadDays as number, p_valid_until: q.validUntil as string,
+    p_terms: q.terms, p_notes: q.notes,
+  });
+  return done(error, data);
+}
+
+export async function deleteRfqQuote(quoteId: string): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_rfq_quote", { p_quote_id: quoteId });
+  return done(error);
+}
+
+export async function awardRfq(rfqId: string, quoteId: string | null): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("award_rfq", { p_rfq_id: rfqId, p_quote_id: quoteId as string });
+  return done(error);
+}
+
+export async function cancelRfq(rfqId: string, reason: string): Promise<Result> {
+  await requireRole(...OFFICE);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cancel_rfq", { p_rfq_id: rfqId, p_reason: reason });
+  return done(error);
+}
