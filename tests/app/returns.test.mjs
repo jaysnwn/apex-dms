@@ -44,3 +44,13 @@ ok("the estimate is whole rupees per invoice", () => {
   assert.deepEqual(e.invoices.map((i) => i.amount), [201, 201]);
   assert.equal(e.total, 402);
 });
+ok("units the shop paid for go before older free ones", () => {
+  const f = [line("free", "A", "neck", 2, 0, { line_total: 0 }), line("paid", "B", "neck", 1)];
+  assert.deepEqual(plain(allocateReturn([row("r", "neck", 1)], f).get("r").take), { paid: 1 });
+  assert.deepEqual(plain(allocateReturn([row("r", "neck", 2)], f).get("r").take), { paid: 1, free: 1 });
+});
+ok("a free item comes back for no credit", () => {
+  const f = [line("free", "A", "neck", 2, 0, { line_total: 0 })];
+  const take = allocateReturn([row("r", "neck", 1)], f).get("r").take;
+  assert.deepEqual(estimateCredit([take], f), { invoices: [{ invoiceNo: "A", amount: 0 }], total: 0 });
+});

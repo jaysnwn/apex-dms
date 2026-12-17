@@ -26,10 +26,13 @@ export type ReturnRow = {
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 export const unitPrice = (l: ReturnableLine) => l.line_total / l.qty;
+export const isFree = (l: ReturnableLine) => l.line_total === 0;
 
 // Units of every row, per invoice line. `lines` are oldest invoice first, as the
 // database gives them. Rows picked by hand take theirs first; the others then take
-// what is left, from the oldest invoice on. short = units no invoice covers.
+// what is left, from the oldest invoice on. Units the shop paid for go before free
+// ones (₹0, a gift or scheme item): otherwise an older free unit would be taken
+// first and the shop would get no credit for the one it paid for. short = units no invoice covers.
 export function allocateReturn(rows: ReturnRow[], lines: ReturnableLine[]) {
   const left = new Map(lines.map((l) => [l.invoice_line_id, l.written_off ? 0 : round3(l.qty - l.returned)]));
   const out = new Map<string, { take: Map<string, number>; short: number }>();
@@ -49,10 +52,11 @@ export function allocateReturn(rows: ReturnRow[], lines: ReturnableLine[]) {
     }
     out.set(r.key, { take, short });
   }
+  const paidFirst = [...lines.filter((l) => !isFree(l)), ...lines.filter(isFree)];
   for (const r of rows.filter((x) => !x.picks)) {
     const take = new Map<string, number>();
     let need = Math.max(0, r.qty || 0);
-    for (const l of lines) {
+    for (const l of paidFirst) {
       if (need <= 0) break;
       if (l.product_id !== r.productId) continue;
       const got = grab(l.invoice_line_id, need);

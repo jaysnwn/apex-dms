@@ -38,7 +38,7 @@ export default async function ReturnPage({ params, searchParams }: { params: Pro
     <div className="max-w-5xl space-y-6">
       {isNew && (
         <Alert tone="green">
-          Return recorded: {inr(total)} credited to {shop?.shop_name}.
+          Return recorded: {total > 0 ? `${inr(total)} credited to ${shop?.shop_name}.` : "it was given free, so no credit."}
           {units(false) > 0 && ` ${qty(units(false))} back in stock.`}{bad > 0 && ` ${qty(bad)} added to the damaged products.`}
         </Alert>
       )}

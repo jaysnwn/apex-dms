@@ -8,7 +8,7 @@ import { BarcodeScanButton } from "@/components/barcode-scanner";
 import { date, inr, qty as fmtQty } from "@/lib/format";
 import { searchWords } from "@/lib/search-words";
 import type { Terms } from "@/lib/business-shared";
-import { allocateReturn, estimateCredit, unitPrice, type ReturnableLine, type ReturnCondition } from "@/lib/returns";
+import { allocateReturn, estimateCredit, isFree, unitPrice, type ReturnableLine, type ReturnCondition } from "@/lib/returns";
 import { RetailerSelect } from "../../retailer-select";
 import type { PickerRetailer } from "../../actions";
 import { ConditionPicker, NO_CONDITION, conditionMissing, type ConditionValue } from "../../condition-picker";
@@ -129,6 +129,7 @@ export function ReturnForm({ initialRetailer, terms }: { initialRetailer: Picker
                 ))}
                 <div className="flex justify-between border-t border-slate-100 pt-1.5 font-semibold"><dt>Total credit, about</dt><dd>{inr(credit.total)}</dd></div>
               </dl>
+              {credit.total === 0 && <p className="mt-3 text-sm text-text-2">This was given free, so there is no money to give back. The goods still come back.</p>}
               {credit.invoices.length > 1 && <p className="mt-3 text-xs text-slate-500">A credit note belongs to one invoice, so this return makes {credit.invoices.length} credit notes.</p>}
             </>
           )}
@@ -140,7 +141,7 @@ export function ReturnForm({ initialRetailer, terms }: { initialRetailer: Picker
         </Card>
         {error && <Alert>{error}</Alert>}
         <Button className="h-12 w-full text-base" disabled={pending} onClick={submit}>
-          {pending ? "Saving…" : `Give credit note${credit.total > 0 ? ` of ${inr(credit.total)}` : ""}`}
+          {pending ? "Saving…" : credit.invoices.length > 0 && credit.total === 0 ? "Save return, no credit" : `Give credit note${credit.total > 0 ? ` of ${inr(credit.total)}` : ""}`}
         </Button>
       </div>
     </div>
@@ -222,7 +223,7 @@ function ReturnRowCard({ row, product, lines, take, short, onChange, onRemove }:
               <div className="min-w-0">
                 <span className="font-mono text-xs font-medium">{l.invoice_no}</span> <span className="text-xs text-slate-500">· {date(l.invoice_date)}</span>
                 <div className="text-xs text-slate-500">
-                  {l.written_off ? "Part of this invoice is written off. Undo the write-off first." : `${fmtQty(left)} of ${fmtQty(l.qty)} left · billed at ${inr(unitPrice(l))} each`}
+                  {l.written_off ? "Part of this invoice is written off. Undo the write-off first." : `${fmtQty(left)} of ${fmtQty(l.qty)} left · ${isFree(l) ? "given free" : `billed at ${inr(unitPrice(l))} each`}`}
                 </div>
               </div>
               {manual ? (
