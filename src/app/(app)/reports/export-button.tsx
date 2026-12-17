@@ -24,7 +24,7 @@ export function ExportButton({ title, columns, rows, totals }: { title: string; 
       : [];
     await writeXlsxFile([header, ...body, ...foot] as Data, {
       columns: columns.map((c) => ({ width: Math.max(12, c.label.length + 4) })),
-      sheet: title.slice(0, 30),
+      sheet: title.replace(/[[\]:*?/\\]/g, " ").slice(0, 30), // Excel refuses these in a sheet name (a shop called "A/B")
     }).toFile(`${title.replace(/[^\w]+/g, "_")}.xlsx`);
   }
   function csv() {
