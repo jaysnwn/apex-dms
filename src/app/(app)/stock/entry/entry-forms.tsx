@@ -27,7 +27,7 @@ const TONE: Record<string, string> = {
   violet: "border-violet-500 bg-violet-50 text-violet-800", amber: "border-amber-500 bg-amber-50 text-amber-900",
   sky: "border-sky-500 bg-sky-50 text-sky-800", slate: "border-slate-500 bg-slate-100 text-slate-800",
 };
-const OUT_REASONS = ["Sample to retailer", "Internal use", "Promotion / display", "Sent for repair / replacement", "Lost / missing", "Other"];
+const OUT_REASONS = ["Sample to retailer", "Internal use", "Promotion / display", "Sent for repair / replacement", "Scrapped", "Lost / missing", "Other"];
 const ADJ_REASONS = ["Count difference", "Data entry mistake", "Found extra stock", "Damaged found during count", "Theft / missing", "Other"];
 
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
