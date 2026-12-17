@@ -179,6 +179,77 @@ export function DeliveryNotePdf({ data }: { data: DeliveryNotePdfData }) {
 }
 
 // ---------------------------------------------------------------------------
+// Replacement slip: the faulty item that came back and the new one given for it.
+// No prices: it is not an invoice and changes nothing on one.
+// ---------------------------------------------------------------------------
+export type ReplacementPdfData = {
+  company: Company;
+  replacement_no: string;
+  date: string;
+  brand: { name: string; gst: boolean } | null;
+  note: string | null;
+  shop: { shop_name: string; owner_name: string | null; mobile: string | null; code: string | null; address: string | null; city: string | null; pincode: string | null };
+  lines: { product_name: string; sku: string; unit_code: string; invoice_no: string; problem: string; qty: number; given: number; waiting: number }[];
+};
+
+export function ReplacementPdf({ data }: { data: ReplacementPdfData }) {
+  const cols: Col[] = [
+    { label: "#", w: 0.4 }, { label: "Product", w: 2.9 }, { label: "Invoice", w: 1.6 }, { label: "Problem", w: 2 },
+    { label: "Came back", w: 1, right: true }, { label: "New given", w: 1, right: true }, { label: "Pending", w: 0.9, right: true },
+  ];
+  const sum = (k: "qty" | "given" | "waiting") => data.lines.reduce((t, l) => t + l[k], 0);
+  return (
+    <Document title={data.replacement_no} author={data.company.legal_name}>
+      <Page size="A4" style={s.page}>
+        <CompanyHeader company={data.company} title="REPLACEMENT SLIP" subtitle="No charge · not an invoice" showGstin={data.brand?.gst ?? false} />
+        <View style={[s.row, { gap: 8, marginBottom: 10 }]}>
+          <View style={[s.box, { flex: 1.5 }]}>
+            <Text style={[s.small, s.muted]}>GIVEN TO</Text>
+            <Text style={s.h2}>{data.shop.shop_name}</Text>
+            {data.shop.owner_name && <Text>{data.shop.owner_name}</Text>}
+            {data.shop.address && <Text>{data.shop.address}</Text>}
+            <Text>{[data.shop.city, data.shop.pincode].filter(Boolean).join(" - ")}</Text>
+            {data.shop.mobile && <Text>Mobile: {data.shop.mobile}</Text>}
+            {data.shop.code && <Text style={s.muted}>Retailer ID: {data.shop.code}</Text>}
+          </View>
+          <View style={[s.box, { flex: 1 }]}>
+            <Text style={[s.small, s.muted]}>DETAILS</Text>
+            <Text>Slip no.: <Text style={s.bold}>{data.replacement_no}</Text></Text>
+            <Text>Date: {d(data.date)}</Text>
+            {data.brand && <Text>Brand: {data.brand.name}</Text>}
+          </View>
+        </View>
+        <TableHead cols={cols} />
+        {data.lines.map((l, i) => (
+          <TableRow key={i} cols={cols} shade={i % 2 === 1}
+            cells={[i + 1, `${l.product_name}\n${l.sku}`, l.invoice_no, l.problem, `${num(l.qty)} ${l.unit_code}`, num(l.given), l.waiting > 0 ? num(l.waiting) : "—"]} />
+        ))}
+        <View style={[s.row, { justifyContent: "flex-end", marginTop: 6 }]}>
+          <Text style={s.bold}>Came back: {num(sum("qty"))}  ·  New given: {num(sum("given"))}{sum("waiting") > 0 ? `  ·  Pending: ${num(sum("waiting"))}` : ""}</Text>
+        </View>
+        <Text style={[s.muted, { marginTop: 10 }]}>
+          The new item replaces the faulty one free of charge. The invoice and the amount to pay do not change.
+          {sum("waiting") > 0 ? " Pending items will be given when they are in stock." : ""}
+        </Text>
+        {data.note && <Text style={{ marginTop: 6 }}>Note: {data.note}</Text>}
+        <View style={[s.row, { justifyContent: "space-between", marginTop: 34, gap: 16 }]}>
+          <View style={[s.box, { flex: 1, minHeight: 70 }]}>
+            <Text style={[s.small, s.muted]}>RECEIVED THE NEW ITEMS ABOVE</Text>
+            <Text style={{ marginTop: 26 }}>Name: ____________________  Date: __________</Text>
+            <Text style={[s.small, s.muted, { marginTop: 4 }]}>{"Receiver's signature and shop stamp"}</Text>
+          </View>
+          <View style={[s.box, { flex: 1, minHeight: 70, alignItems: "flex-end" }]}>
+            <Text style={[s.small, s.muted]}>FOR {data.company.legal_name.toUpperCase()}</Text>
+            <Text style={{ marginTop: 34 }}>Authorised signatory</Text>
+          </View>
+        </View>
+        <Footer />
+      </Page>
+    </Document>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Purchase order (to the supplier) / purchase record once received
 // ---------------------------------------------------------------------------
 export type PurchasePdfData = {

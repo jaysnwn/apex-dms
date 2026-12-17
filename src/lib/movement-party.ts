@@ -6,12 +6,12 @@ import type { Database } from "@/lib/supabase/database";
 type Sb = SupabaseClient<Database>;
 
 // Who a stock movement was with: the shop for a sale, a cancelled sale or a sales
-// return; the supplier for a purchase or a purchase return. Read with the
+// return or replacement; the supplier for a purchase or a purchase return. Read with the
 // caller's own permissions, so a role that cannot see the document gets no name.
 export type MovementParty = {
   name: string;
   href: string; // the shop's or supplier's page
-  docHref?: string; // the invoice, for a sale; the return, for a credit note
+  docHref?: string; // the invoice, for a sale; the return, for a credit note or replacement
 };
 
 type Ref = { reference_type: string | null; reference_id: string | null };
@@ -25,13 +25,15 @@ export async function movementParties(supabase: Sb, rows: Ref[]): Promise<Map<st
   const creditIds = ids(rows, "credit_note");
   const purchaseIds = ids(rows, "purchase");
   const returnIds = ids(rows, "purchase_return");
+  const swapIds = ids(rows, "replacement");
   const none = Promise.resolve({ data: null });
 
-  const [dsp, cn, pur, pret] = await Promise.all([
+  const [dsp, cn, pur, pret, rep] = await Promise.all([
     dispatchIds.length ? supabase.from("dispatches").select("id, invoice_id, invoices(retailer_id, retailers(shop_name))").in("id", dispatchIds) : none,
     creditIds.length ? supabase.from("credit_notes").select("id, retailer_id, retailers(shop_name)").in("id", creditIds) : none,
     purchaseIds.length ? supabase.from("purchases").select("id, supplier_id, suppliers(name)").in("id", purchaseIds) : none,
     returnIds.length ? supabase.from("purchase_returns").select("id, supplier_id, suppliers(name)").in("id", returnIds) : none,
+    swapIds.length ? supabase.from("replacements").select("id, retailer_id, retailers(shop_name)").in("id", swapIds) : none,
   ]);
 
   const out = new Map<string, MovementParty>();
@@ -42,6 +44,9 @@ export async function movementParties(supabase: Sb, rows: Ref[]): Promise<Map<st
   }
   for (const c of cn.data ?? []) {
     if (c.retailers?.shop_name) out.set(`credit_note:${c.id}`, { name: c.retailers.shop_name, href: `/retailers/${c.retailer_id}`, docHref: `/sales/returns/${c.id}` });
+  }
+  for (const r of rep.data ?? []) {
+    if (r.retailers?.shop_name) out.set(`replacement:${r.id}`, { name: r.retailers.shop_name, href: `/retailers/${r.retailer_id}`, docHref: `/sales/returns/${r.id}` });
   }
   for (const p of pur.data ?? []) {
     if (p.suppliers?.name) out.set(`purchase:${p.id}`, { name: p.suppliers.name, href: `/purchases/suppliers/${p.supplier_id}` });

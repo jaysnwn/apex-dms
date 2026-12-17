@@ -36,7 +36,7 @@ export default async function SalesHome() {
       line: todayCount === 0 ? "None made today yet." : `${todayCount} made today · ${inrCompact(todayTotal)}` },
   ];
   if (["super_admin", "manager", "billing"].includes(profile.role))
-    boxes.push({ href: "/sales/returns", label: "Returns", icon: Undo2, line: "Take products back from a shop and give a credit note." });
+    boxes.push({ href: "/sales/returns", label: "Returns", icon: Undo2, line: "Take products back from a shop and give a credit note or a new one." });
   const shown = profile.role === "warehouse" ? boxes.slice(2) : boxes;
 
   return <SectionBoxes boxes={shown} />;
