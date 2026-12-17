@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { MapPin, Pencil, Phone, ShoppingCart, Wallet } from "lucide-react";
+import { MapPin, Pencil, Phone, ShoppingCart, Undo2, Wallet } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { date, dateTime, inr } from "@/lib/format";
@@ -66,6 +66,7 @@ export default async function RetailerPage({ params, searchParams }: { params: P
           <>
             <a href={`tel:${r.mobile}`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-surface px-3 text-sm font-medium hover:bg-slate-50"><Phone className="size-4" /> <span className="hidden sm:inline">Call</span></a>
             {canSell && <LinkButton href={`/payments/new?retailer=${id}`}><Wallet className="size-4" /> <span className="hidden sm:inline">Payment</span></LinkButton>}
+            {canEdit && <LinkButton href={`/sales/returns/new?retailer=${id}`}><Undo2 className="size-4" /> <span className="hidden sm:inline">Return</span></LinkButton>}
             {canSell && <LinkButton href={`/sales/new?retailer=${id}`} variant="primary"><ShoppingCart className="size-4" /> New sale</LinkButton>}
             {canEdit && <LinkButton href={`/retailers/${id}/edit`}><Pencil className="size-4" /></LinkButton>}
           </>
@@ -110,6 +111,7 @@ export default async function RetailerPage({ params, searchParams }: { params: P
 
       <div className="mb-5 flex flex-wrap gap-2">
         {TABS.map((t) => <Chip key={t.k} href={`/retailers/${id}?tab=${t.k}`} active={tab === t.k}>{t.label}</Chip>)}
+        {canEdit && <Chip href={`/sales/returns/past?retailer=${id}`} active={false}>Returned items</Chip>}
       </div>
 
       {tab === "statement" && <Statement id={id} from={sp.from} to={sp.to} />}

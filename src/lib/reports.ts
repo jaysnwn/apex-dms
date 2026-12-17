@@ -339,12 +339,13 @@ export const REPORTS: ReportDef[] = [
     key: "stock-movement", title: "Stock movement", description: "Opening, in, out and closing per product for the period.", group: "Stock", roles: [...OFFICE, "warehouse"], filters: ["brand"],
     run: async (sb, f) => {
       const [moves, cat] = await Promise.all([
-        fetchAll<{ product_id: string; movement_type: string; qty: number; created_at: string }>(() => sb.from("stock_movements").select("product_id, movement_type, qty, created_at").lte("created_at", `${f.to}T23:59:59+05:30`)),
+        fetchAll<{ product_id: string; movement_type: string; qty: number; created_at: string; warehouses: { purpose: string | null } | null }>(() => sb.from("stock_movements").select("product_id, movement_type, qty, created_at, warehouses(purpose)").lte("created_at", `${f.to}T23:59:59+05:30`)),
         fetchAll<{ id: string; name: string; sku: string; brand_id: string; brand_name: string }>(() => sb.from("catalog").select("id, name, sku, brand_id, brand_name")),
       ]);
       const start = Date.parse(`${f.from}T00:00:00+05:30`);
       const m = new Map<string, Record<string, number>>();
       for (const mv of moves) {
+        if (mv.warehouses?.purpose === "rejected") continue; // damaged goods: not stock that can be sold
         const g = m.get(mv.product_id) ?? { opening: 0, received: 0, dispatched: 0, transfers: 0, adjustments: 0, damaged: 0, returns: 0, closing: 0 };
         const q = n(mv.qty);
         if (Date.parse(mv.created_at) < start) g.opening += q;

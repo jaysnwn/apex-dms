@@ -20,6 +20,7 @@ export default async function SalesLayout({ children }: { children: React.ReactN
           { href: "/sales/quotations", label: "Quotations", count: q.count ?? 0 },
           { href: "/sales/pending", label: "Pending for dispatch", count: p.count ?? 0 },
           { href: "/sales/invoices", label: profile.role === "salesman" ? "My invoices" : "Invoices" },
+          ...(profile.role === "salesman" ? [] : [{ href: "/sales/returns", label: "Returns" }]),
         ]}
       />
       {children}

@@ -1,0 +1,2 @@
+ERROR:  Someone else is changing this invoice right now. Nothing was saved; try again in a moment.
+CONTEXT:  PL/pgSQL function record_shop_return(uuid,jsonb,text,uuid) line 22 at RAISE

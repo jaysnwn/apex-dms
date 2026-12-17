@@ -36,7 +36,7 @@ export default async function WarehousesPage() {
                 <div>
                   <h2 className="flex items-center gap-2 font-semibold">{w.name} {w.brand_id ? <BrandBadge name={brandOf.get(w.brand_id)?.name ?? ""} code={brandOf.get(w.brand_id)?.code} /> : <BrandBadge name="All brands" />}</h2>
                   {w.address && <p className="text-sm text-slate-500">{w.address}</p>}
-                  {supplyChain && (w.site || w.purpose) && (
+                  {(w.purpose || (supplyChain && w.site)) && (
                     <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
                       {w.site && <>Site {w.site}</>}
                       {w.purpose ? <Badge tone={w.purpose === "rejected" ? "red" : w.purpose === "qc_hold" ? "amber" : "blue"}>{WAREHOUSE_PURPOSE[w.purpose]}</Badge> : <Badge tone="green">Saleable stock</Badge>}

@@ -241,7 +241,9 @@ export type Database = {
           id: string;
           igst: number;
           invoice_line_id: string;
+          item_condition: string | null;
           line_total: number;
+          problem: string | null;
           qty: number;
           sgst: number;
           taxable_value: number;
@@ -254,7 +256,9 @@ export type Database = {
           id?: string;
           igst?: number;
           invoice_line_id: string;
+          item_condition?: string | null;
           line_total: number;
+          problem?: string | null;
           qty: number;
           sgst?: number;
           taxable_value: number;
@@ -266,7 +270,9 @@ export type Database = {
           id?: string;
           igst?: number;
           invoice_line_id?: string;
+          item_condition?: string | null;
           line_total?: number;
+          problem?: string | null;
           qty?: number;
           sgst?: number;
           taxable_value?: number;
@@ -312,6 +318,7 @@ export type Database = {
           reason: string;
           restock: boolean;
           retailer_id: string;
+          return_id: string | null;
           round_off: number;
           sgst_total: number;
           status: Database["public"]["Enums"]["credit_note_status"];
@@ -334,6 +341,7 @@ export type Database = {
           reason: string;
           restock?: boolean;
           retailer_id: string;
+          return_id?: string | null;
           round_off?: number;
           sgst_total?: number;
           status?: Database["public"]["Enums"]["credit_note_status"];
@@ -355,6 +363,7 @@ export type Database = {
           reason?: string;
           restock?: boolean;
           retailer_id?: string;
+          return_id?: string | null;
           round_off?: number;
           sgst_total?: number;
           status?: Database["public"]["Enums"]["credit_note_status"];
@@ -6096,6 +6105,35 @@ export type Database = {
         ComputedFields: never;
         Relationships: [];
       };
+      returned_items: {
+        Row: {
+          billing_city: string | null;
+          brand_id: string | null;
+          condition: string | null;
+          created_at: string;
+          created_by: string | null;
+          credit_note_id: string;
+          credit_note_no: string;
+          id: string;
+          invoice_date: string;
+          invoice_id: string;
+          invoice_no: string;
+          line_total: number;
+          note_date: string;
+          problem: string | null;
+          product_id: string;
+          product_name: string;
+          qty: number;
+          reason: string;
+          retailer_id: string;
+          return_id: string | null;
+          shop_name: string;
+          sku: string;
+          unit_code: string;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
       sales_costs: {
         Row: {
           cost: number | null;
@@ -6444,6 +6482,10 @@ export type Database = {
       };
       current_auth_session: { Args: Record<PropertyKey, never>; Returns: string };
       current_tenant_id: { Args: Record<PropertyKey, never>; Returns: string };
+      damaged_goods_warehouse: {
+        Args: { p_from_warehouse: string; p_product_id: string };
+        Returns: string;
+      };
       dearmor: { Args: { "": string }; Returns: string };
       delete_push_subscription: { Args: { p_endpoint: string }; Returns: undefined };
       delete_retailer: { Args: { p_id: string }; Returns: string };
@@ -6826,6 +6868,10 @@ export type Database = {
         };
         Returns: string;
       };
+      record_shop_return: {
+        Args: { p_lines: Json; p_note?: string; p_retailer_id: string; p_return_id?: string };
+        Returns: string[];
+      };
       record_supplier_payment: {
         Args: {
           p_allocations?: Json;
@@ -6909,6 +6955,7 @@ export type Database = {
       require_route_admin: { Args: Record<PropertyKey, never>; Returns: undefined };
       require_supply_chain: { Args: Record<PropertyKey, never>; Returns: undefined };
       require_supply_office: { Args: Record<PropertyKey, never>; Returns: undefined };
+      returnable_items: { Args: { p_retailer_id: string }; Returns: Json };
       reverse_journal: {
         Args: {
           p_date: string;

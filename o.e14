@@ -1,0 +1,8 @@
+ERROR:  deadlock detected
+DETAIL:  Process 4139 waits for AccessExclusiveLock on tuple (19,10) of relation 58390 of database 57788; blocked by process 4137.
+Process 4137 waits for ShareLock on transaction 5329; blocked by process 4133.
+Process 4133 waits for AccessExclusiveLock on tuple (14,2) of relation 58502 of database 57788; blocked by process 4141.
+Process 4141 waits for ShareLock on transaction 5330; blocked by process 4139.
+HINT:  See server log for query details.
+CONTEXT:  SQL statement "SELECT 1 from public.retailers where id = v_inv.retailer_id for update"
+PL/pgSQL function edit_invoice(uuid,jsonb,text,boolean) line 44 at PERFORM
