@@ -38,7 +38,10 @@ trap 'rm -f "$TMP" "$ERR"; psql -q -d postgres -c "drop database if exists $DB" 
 RAW=$(mktemp /tmp/apex-types-raw-XXXXXX)
 trap 'rm -f "$TMP" "$ERR" "$RAW"; psql -q -d postgres -c "drop database if exists $DB" >/dev/null 2>&1 || true' EXIT
 
-npx --yes supabase@3 gen types typescript --db-url "$URL" >"$RAW" 2>"$ERR" || true
+# Exact versions: 3.7.0 (17 Dec 2026) writes some columns differently, which turned the
+# check red on code that had passed half an hour before. To move up: change the number,
+# run this script, commit the result.
+npx --yes supabase@3.6.0 gen types typescript --db-url "$URL" >"$RAW" 2>"$ERR" || true
 
 # The CLI puts notes of its own on standard output, among them one about
 # connecting without TLS, which is true and harmless here: the database is a
@@ -62,7 +65,7 @@ fi
 # Formatting only: if oxfmt cannot run, say so rather than stopping, and let
 # the comparison below decide, so a formatter problem is never mistaken for
 # the types having drifted.
-if ! npx --yes oxfmt "$TMP" >"$ERR" 2>&1; then
+if ! npx --yes oxfmt@0.83.0 "$TMP" >"$ERR" 2>&1; then
   echo "generate.sh: oxfmt could not format the generated file. What it said:" >&2
   cat "$ERR" >&2
   exit 1
