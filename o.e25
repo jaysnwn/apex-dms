@@ -1,0 +1,2 @@
+ERROR:  280 of Type-C Cable 1m already came back on a return; the quantity cannot go below that
+CONTEXT:  PL/pgSQL function edit_invoice(uuid,jsonb,text,boolean) line 80 at RAISE

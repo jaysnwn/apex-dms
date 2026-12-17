@@ -67,7 +67,8 @@ export async function updateSession(request: NextRequest) {
     // The login's device in use stays signed in until they sign out (KEEP_COOKIE, every role since 0056).
     const keep = request.cookies.get(KEEP_COOKIE)?.value === userId;
     if (seen && now - seen > IDLE_LIMIT_MS && !keep) {
-      await supabase.auth.signOut();
+      // this browser only: the login may be in use on another device right now
+      await supabase.auth.signOut({ scope: "local" });
       const url = request.nextUrl.clone();
       url.pathname = "/login";
       url.search = "?expired=1";
@@ -86,6 +87,8 @@ export async function updateSession(request: NextRequest) {
   const owner = request.cookies.get(OWNER_COOKIE)?.value;
   if (userId && owner !== userId) response.cookies.set(OWNER_COOKIE, userId, tenantCookieOptions);
   if (!userId && owner) response.cookies.set(OWNER_COOKIE, "", { path: "/", maxAge: 0 });
+  // Nobody signed in: the next person's 12 hours start at their own sign-in.
+  if (!userId && request.cookies.has(IDLE_COOKIE)) response.cookies.set(IDLE_COOKIE, "", { path: "/", maxAge: 0 });
 
   // Server actions (POST with a Next-Action header) must not be redirected here:
   // the browser would get an HTML page instead of an action result. The action
@@ -104,8 +107,10 @@ export async function updateSession(request: NextRequest) {
     return redirectTo(url);
   }
 
-  // Signed in already: a business's own sign-in page opens that business.
-  if (userId && (path === "/login" || path.startsWith("/login/"))) {
+  // Signed in already: a business's own sign-in page opens that business. Not for
+  // the sign-in form itself (a server action), sent from a tab left open: that got
+  // a redirect where it needs an answer ("An unexpected response was received").
+  if (userId && !isServerAction && (path === "/login" || path.startsWith("/login/"))) {
     const url = request.nextUrl.clone();
     const slug = path.startsWith("/login/") ? path.slice("/login/".length).split("/")[0] : (app?.slug ?? "");
     url.pathname = slug ? `/o/${slug}` : "/dashboard";

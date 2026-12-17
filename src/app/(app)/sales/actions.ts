@@ -11,6 +11,7 @@ import { searchSource, searchWords } from "@/lib/search-words";
 import { brandKey } from "@/lib/brand-key";
 import type { WriteOffReason } from "@/lib/write-off";
 import { flushPushLater } from "@/lib/push";
+import type { ReturnCondition } from "@/lib/returns";
 
 export type SavedDoc = { orderId: string; orderNo?: string; invoiceId?: string; invoiceNo?: string; brandId: string; brandName: string; total: number };
 export type SaveResult = { ok?: boolean; error?: string; hint?: string; orderId?: string; invoiceId?: string; invoiceNo?: string; paid?: number; docs?: SavedDoc[] };
@@ -237,9 +238,9 @@ export async function cancelInvoice(invoiceId: string, reason: string): Promise<
 
 export async function createCreditNote(
   invoiceId: string,
-  reason: string,
-  restock: boolean,
-  lines: { invoice_line_id: string; qty: number }[]
+  note: string,
+  lines: { invoice_line_id: string; qty: number; condition: ReturnCondition; problem: string }[],
+  returnId: string // the same id again = the same return, not a second one
 ): Promise<SaveResult & { creditNoteId?: string; returned?: ReturnSummary }> {
   await requireRole("super_admin", "manager", "billing");
   const supabase = await createClient();
@@ -247,39 +248,37 @@ export async function createCreditNote(
   if (disp?.status !== "dispatched" && disp?.status !== "delivered")
     return { error: "These goods have not been dispatched yet. Cancel the invoice and make a new one, or dispatch it first and then record the return." };
   const { data: inv } = await supabase.from("invoices").select("retailer_id").eq("id", invoiceId).maybeSingle();
-  const [before, invBefore] = inv
-    ? await Promise.all([
-        supabase.from("retailer_balances").select("outstanding, unallocated").eq("retailer_id", inv.retailer_id).maybeSingle(),
-        supabase.from("invoice_balances").select("balance").eq("invoice_id", invoiceId).maybeSingle(),
-      ])
-    : [null, null];
-  const { data, error } = await supabase.rpc("create_credit_note", {
-    p_invoice_id: invoiceId,
-    p_reason: reason,
-    p_restock: restock,
-    p_lines: lines.filter((l) => l.qty > 0),
-  });
+  if (!inv) return { error: "Invoice not found." };
+  const [before, invBefore] = await Promise.all([
+    supabase.from("retailer_balances").select("outstanding, unallocated").eq("retailer_id", inv.retailer_id).maybeSingle(),
+    supabase.from("invoice_balances").select("balance").eq("invoice_id", invoiceId).maybeSingle(),
+  ]);
+  const picked = lines.filter((l) => l.qty > 0);
+  const { data: ids, error } = await supabase.rpc("record_shop_return", { p_retailer_id: inv.retailer_id, p_lines: picked, p_note: note.trim() || null, p_return_id: returnId });
   if (error) return { error: error.message };
+  const noteId = ids?.[0];
+  if (!noteId) return { error: "Could not save the return. Try again." };
   const [{ data: cn }, after] = await Promise.all([
-    supabase.from("credit_notes").select("credit_note_no, grand_total, restock").eq("id", data as string).maybeSingle(),
-    inv ? supabase.from("retailer_balances").select("outstanding, unallocated").eq("retailer_id", inv.retailer_id).maybeSingle() : Promise.resolve({ data: null }),
+    supabase.from("credit_notes").select("credit_note_no, grand_total").eq("id", noteId).maybeSingle(),
+    supabase.from("retailer_balances").select("outstanding, unallocated").eq("retailer_id", inv.retailer_id).maybeSingle(),
   ]);
   revalidatePath(`/sales/invoices/${invoiceId}`);
-  if (inv) revalidatePath(`/retailers/${inv.retailer_id}`);
-  revalidatePath("/payments/outstanding");
-  const credit = Number(after?.data?.unallocated ?? 0);
+  for (const p of [`/retailers/${inv.retailer_id}`, "/payments/outstanding", "/sales/returns/past", "/stock", "/stock/damaged"]) revalidatePath(p);
+  const units = (good: boolean) => picked.filter((l) => (l.condition === "good") === good).reduce((t, l) => t + l.qty, 0);
+  const credit = Number(after.data?.unallocated ?? 0);
   return {
     ok: true,
-    creditNoteId: data as string,
+    creditNoteId: noteId,
     returned: {
       number: cn?.credit_note_no ?? "",
       amount: Number(cn?.grand_total ?? 0),
-      restocked: !!cn?.restock,
-      outstanding: Number(after?.data?.outstanding ?? 0),
-      outstandingBefore: Number(before?.data?.outstanding ?? 0),
+      restocked: units(true),
+      damaged: units(false),
+      outstanding: Number(after.data?.outstanding ?? 0),
+      outstandingBefore: Number(before.data?.outstanding ?? 0),
       credit,
-      creditBefore: Number(before?.data?.unallocated ?? 0),
-      invoiceUnpaidBefore: Math.max(0, Number(invBefore?.data?.balance ?? 0)),
+      creditBefore: Number(before.data?.unallocated ?? 0),
+      invoiceUnpaidBefore: Math.max(0, Number(invBefore.data?.balance ?? 0)),
     },
   };
 }
@@ -287,7 +286,8 @@ export async function createCreditNote(
 export type ReturnSummary = {
   number: string;
   amount: number;
-  restocked: boolean;
+  restocked: number; // units back in stock
+  damaged: number; // units on the damaged products list
   outstanding: number;
   outstandingBefore: number;
   credit: number;

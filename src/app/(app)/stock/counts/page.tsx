@@ -26,7 +26,7 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
 
   const [{ data: counts }, { data: warehouses }, { data: people }] = await Promise.all([
     supabase.from("stock_counts").select("id, warehouse_id, brand_id, status, notes, counted_by, approved_by, created_at, approved_at").in("brand_id", scope).order("created_at", { ascending: false }).limit(50),
-    supabase.from("warehouses").select("id, name, brand_id").eq("is_active", true).or(warehouseOr(scope)).order("name"),
+    supabase.from("warehouses").select("id, name, brand_id").eq("is_active", true).or(warehouseOr(scope)).order("purpose", { nullsFirst: true }).order("name"),
     supabase.from("tenant_people").select("id, full_name"),
   ]);
   const wMap = new Map((warehouses ?? []).map((w) => [w.id as string, w.name as string]));

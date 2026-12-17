@@ -69,6 +69,9 @@ self.addEventListener("fetch", (event) => {
 // ---------------------------------------------------------------------------
 // Phone notifications (Web Push): targets hit, expense approved, collection
 // verified, order invoiced... The server sends {title, body, url, tone, badge}.
+// The icon beside a notification is the app's own: CONQRETE's on its address.
+const APP_ICON = self.location.hostname === "dms.conqrete.co.in" ? "/icons/conqrete-192.png" : "/icons/apex-192.png";
+
 self.addEventListener("push", (event) => {
   let d = {};
   try {
@@ -80,7 +83,7 @@ self.addEventListener("push", (event) => {
   const celebrate = d.tone === "celebrate";
   const options = {
     body: d.body || "",
-    icon: "/icons/icon-192.png",
+    icon: APP_ICON,
     badge: "/icons/badge-96.png",
     tag: d.id || undefined,
     renotify: false,

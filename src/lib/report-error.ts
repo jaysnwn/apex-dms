@@ -1,6 +1,7 @@
 "use client";
 
 import { createClient } from "@/lib/supabase/client";
+import { isConnectionLost } from "@/lib/app-errors";
 
 // Sends an error seen in this browser to the error log (System health page).
 // Never throws, never blocks the screen, and sends the same error at most once
@@ -10,6 +11,7 @@ const sent = new Map<string, number>();
 
 export function reportError(error: unknown, extra: { digest?: string; detail?: string } = {}) {
   try {
+    if (isConnectionLost(error)) return; // the network, not the app
     const e = error as { message?: string; stack?: string; digest?: string } | undefined;
     const message = (e?.message ?? String(error ?? "Unknown error")).slice(0, 500);
     const key = `${message}|${location.pathname}`;

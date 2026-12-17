@@ -11,7 +11,7 @@ export async function builderOptions() {
   const ids = ctx.brands.map((b) => b.id);
   const [suppliers, { data: wh }, { data: co }] = await Promise.all([
     listSuppliers(),
-    supabase.from("warehouses").select("id, name, brand_id").eq("is_active", true).or(warehouseOr(ids)).order("name"),
+    supabase.from("warehouses").select("id, name, brand_id").eq("is_active", true).or("purpose.is.null,purpose.neq.rejected").or(warehouseOr(ids)).order("name"),
     supabase.from("company_settings").select("state_code").maybeSingle(),
   ]);
   return {

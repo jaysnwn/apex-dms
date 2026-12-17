@@ -27,20 +27,22 @@ const TONE: Record<string, string> = {
   violet: "border-violet-500 bg-violet-50 text-violet-800", amber: "border-amber-500 bg-amber-50 text-amber-900",
   sky: "border-sky-500 bg-sky-50 text-sky-800", slate: "border-slate-500 bg-slate-100 text-slate-800",
 };
-const OUT_REASONS = ["Sample to retailer", "Internal use", "Promotion / display", "Sent for repair / replacement", "Lost / missing", "Other"];
+const OUT_REASONS = ["Sample to retailer", "Internal use", "Promotion / display", "Sent for repair / replacement", "Scrapped", "Lost / missing", "Other"];
 const ADJ_REASONS = ["Count difference", "Data entry mistake", "Found extra stock", "Damaged found during count", "Theft / missing", "Other"];
 
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 
 export function EntryForms({
-  brandId, brandName, warehouses, initialType, allowed, canSetCost, today,
+  brandId, brandName, warehouses, initialType, allowed, canSetCost, today, initialProduct = null, initialWarehouse,
 }: {
   brandId: string | null; brandName: string; warehouses: Warehouse[]; initialType: EntryType; allowed: EntryType[]; canSetCost: boolean; today: string;
+  // Opened for one product in one warehouse (Damaged products).
+  initialProduct?: PickedProduct | null; initialWarehouse?: string;
 }) {
   const [type, setType] = useState<EntryType>(initialType);
   const [formKey, setFormKey] = useState(newId());   // new id after each save → protects against double submit
   const current = ENTRY_TYPES.find((t) => t.key === type)!;
-  const defaultWh = warehouses[0]?.id;
+  const defaultWh = initialWarehouse ?? warehouses[0]?.id;
   const switchTo = (t: EntryType) => { setType(t); setFormKey(newId()); };
 
   if (!warehouses.length) {
@@ -69,14 +71,14 @@ export function EntryForms({
           ) : (
             <ActionForm key={formKey} action={transferStock} submitLabel="Record transfer">
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="sm:col-span-2"><Label>Product</Label><ProductPicker brandId={brandId} /></div>
+                <div className="sm:col-span-2"><Label>Product</Label><ProductPicker brandId={brandId} initial={initialProduct} /></div>
                 <div>
                   <Label htmlFor="from_warehouse">From</Label>
                   <Select id="from_warehouse" name="from_warehouse" defaultValue={defaultWh}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</Select>
                 </div>
                 <div>
                   <Label htmlFor="to_warehouse">To</Label>
-                  <Select id="to_warehouse" name="to_warehouse" defaultValue={warehouses[1]?.id}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</Select>
+                  <Select id="to_warehouse" name="to_warehouse" defaultValue={warehouses.find((w) => w.id !== defaultWh)?.id}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</Select>
                 </div>
                 <div><Label htmlFor="qty">Quantity</Label><Input id="qty" name="qty" type="number" min={0} step="any" required /></div>
                 <div><Label htmlFor="reason" hint="optional">Note</Label><Input id="reason" name="reason" /></div>
@@ -88,7 +90,7 @@ export function EntryForms({
             <input type="hidden" name="type" value={type} />
             <IdempotencyKey />
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2"><Label>Product</Label><ProductPicker brandId={brandId} /></div>
+              <div className="sm:col-span-2"><Label>Product</Label><ProductPicker brandId={brandId} initial={initialProduct} /></div>
               <div>
                 <Label htmlFor="warehouse_id">Warehouse</Label>
                 <Select id="warehouse_id" name="warehouse_id" defaultValue={defaultWh}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</Select>

@@ -2,7 +2,8 @@
 
 import { AlertTriangle, RotateCw } from "lucide-react";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { isConnectionLost, isOldVersion, reopenOnce } from "@/lib/app-errors";
 import { reportError } from "@/lib/report-error";
 
 // Shown in place of a page that failed to load. The rest of the app (menu,
@@ -14,10 +15,15 @@ export function ErrorScreen({ error, reset, home = "/dashboard", compact = false
   home?: string;
   compact?: boolean;
 }) {
-  const offline = typeof navigator !== "undefined" && !navigator.onLine;
+  const offline = (typeof navigator !== "undefined" && !navigator.onLine) || isConnectionLost(error);
+  const [reopening, setReopening] = useState(false);
   useEffect(() => {
-    if (!offline) reportError(error);
+    if (offline) return;
+    // a new version went live while this tab was open: open the page again
+    if (isOldVersion(error) && reopenOnce(true)) return setReopening(true);
+    reportError(error);
   }, [error, offline]);
+  if (reopening) return <p role="status" className="p-4 text-sm text-text-2">The app was updated. Opening this page again…</p>;
 
   return (
     <div role="alert" className={compact ? "p-4" : "mx-auto max-w-lg py-16"}>

@@ -25,7 +25,7 @@ async function load(o: Opts) {
   const supabase = await createClient();
   const [{ data: brand }, { data: whs }] = await Promise.all([
     supabase.from("brands").select("id, name, code, logo_path").eq("id", o.brandId).maybeSingle(),
-    supabase.from("warehouses").select("id, name").or(warehouseOr([o.brandId])).order("name"),
+    supabase.from("warehouses").select("id, name, purpose").or(warehouseOr([o.brandId])).order("name"),
   ]);
   const { data: allowed } = await supabase.rpc("can_access_brand", { p_brand: o.brandId });
   if (!brand || !allowed) return null;
@@ -38,7 +38,9 @@ async function load(o: Opts) {
     o.withValue ? fetchAll<{ product_id: string; avg_cost: number }>(() => supabase.from("inventory_valuation").select("product_id, avg_cost").eq("brand_id", o.brandId)) : Promise.resolve([]),
   ]);
   const qty = new Map<string, number>();
-  for (const r of onHand) if (!wh || r.warehouse_id === wh.id) qty.set(r.product_id as string, (qty.get(r.product_id as string) ?? 0) + Number(r.on_hand));
+  // "All warehouses" leaves out damaged goods, like the stock shown everywhere else.
+  const rejected = new Set((whs ?? []).filter((w) => w.purpose === "rejected").map((w) => w.id));
+  for (const r of onHand) if (wh ? r.warehouse_id === wh.id : !rejected.has(r.warehouse_id)) qty.set(r.product_id as string, (qty.get(r.product_id as string) ?? 0) + Number(r.on_hand));
   const cost = new Map(val.map((v) => [v.product_id, Number(v.avg_cost)]));
   const items: Item[] = products.map((p) => {
     const q = qty.get(p.id) ?? 0;

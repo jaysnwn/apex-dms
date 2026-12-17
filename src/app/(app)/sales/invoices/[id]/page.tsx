@@ -284,7 +284,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
               <ul className="space-y-3 text-sm">
                 {(cns ?? []).map((c) => (
                   <li key={c.id}>
-                    <div className="flex justify-between"><span className="font-mono text-xs">{c.credit_note_no}</span><span className="tabular font-medium text-violet-700">− {inr(c.grand_total)}</span></div>
+                    <div className="flex justify-between">{isOffice ? <Link href={`/sales/returns/${c.id}`} className="font-mono text-xs hover:underline">{c.credit_note_no}</Link> : <span className="font-mono text-xs">{c.credit_note_no}</span>}<span className="tabular font-medium text-violet-700">− {inr(c.grand_total)}</span></div>
                     <div className="text-xs text-slate-500">{date(c.note_date)} · {c.reason}</div>
                     <div className="mt-1"><DocButtons kind="credit-note" id={c.id} size="sm" /></div>
                   </li>

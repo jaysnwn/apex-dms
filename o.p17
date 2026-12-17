@@ -1,0 +1,8 @@
+ERROR:  deadlock detected
+DETAIL:  Process 4209 waits for AccessExclusiveLock on tuple (14,2) of relation 58502 of database 57788; blocked by process 4208.
+Process 4208 waits for ShareLock on transaction 5339; blocked by process 4202.
+Process 4202 waits for ShareLock on transaction 5338; blocked by process 4209.
+HINT:  See server log for query details.
+CONTEXT:  PL/pgSQL function fifo_allocate(uuid) line 14 at FOR over SELECT rows
+SQL statement "SELECT public.fifo_allocate(v_id)"
+PL/pgSQL function record_payment(uuid,numeric,payment_method,date,text,date,text,text,jsonb,uuid,uuid,uuid,boolean) line 77 at PERFORM

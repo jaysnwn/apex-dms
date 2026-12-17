@@ -85,6 +85,15 @@ export const COST_BASIS: Record<string, string> = { value: "By value", qty: "By 
 export const CURRENCY_LABEL: Record<string, string> = { CNY: "RMB", USD: "USD", INR: "INR" };
 export const CURRENCY_SIGN: Record<string, string> = { CNY: "¥", USD: "$", INR: "₹" };
 
+// What state a returned item came back in (0061). not_stocked = a return from before
+// the condition was asked, whose items did not go back to stock.
+export const RETURN_CONDITION: S = {
+  good: { label: "Good", tone: "green" },
+  damaged: { label: "Damaged", tone: "red" },
+  defective: { label: "Has a problem", tone: "amber" },
+  not_stocked: { label: "Not put in stock", tone: "slate" },
+};
+
 export const WAREHOUSE_PURPOSE: Record<string, string> = {
   receiving: "Receiving",
   qc_hold: "QC hold",

@@ -64,10 +64,11 @@ export function tabsFor(role: AppRole, groups: NavGroup[]): NavItem[] {
 }
 
 // Quick actions for the command palette and shortcuts.
-export type QuickAction = { key: string; label: string; href: string; module: ModuleKey; shortcut?: string; keywords?: string };
+export type QuickAction = { key: string; label: string; href: string; module: ModuleKey; shortcut?: string; keywords?: string; roles?: AppRole[] };
 export const QUICK_ACTIONS: QuickAction[] = [
   { key: "new-invoice", label: "New sale", href: "/sales/new", module: "sales", shortcut: "N", keywords: "bill billing invoice sale create quote order" },
   { key: "invoices", label: "Invoices", href: "/sales/invoices", module: "sales", shortcut: "I", keywords: "bills orders sales" },
+  { key: "new-return", label: "New return (credit note)", href: "/sales/returns/new", module: "sales", roles: ["super_admin", "manager", "billing"], keywords: "damaged defective take back" },
   { key: "record-payment", label: "Record payment", href: "/payments/new", module: "payments", shortcut: "P", keywords: "collection receipt money" },
   { key: "new-retailer", label: "Add retailer", href: "/retailers/new", module: "retailers", keywords: "shop customer outlet" },
   { key: "stock-entry", label: "Stock entry", href: "/stock/entry", module: "stock", keywords: "inward outward adjust" },

@@ -63,7 +63,7 @@ jobs:
         with:
           node-version: 22
       - name: Install the Postgres client
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client >/dev/null
+        run: (grep -rl packages.microsoft.com /etc/apt/sources.list.d | xargs -r sudo rm -f) && sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client >/dev/null
       - name: All migrations, then every database test suite
         run: bash tests/db/run.sh
       # The app's database contract is generated from the migrations
