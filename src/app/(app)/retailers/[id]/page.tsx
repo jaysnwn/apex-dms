@@ -111,7 +111,7 @@ export default async function RetailerPage({ params, searchParams }: { params: P
 
       <div className="mb-5 flex flex-wrap gap-2">
         {TABS.map((t) => <Chip key={t.k} href={`/retailers/${id}?tab=${t.k}`} active={tab === t.k}>{t.label}</Chip>)}
-        {canEdit && <Chip href={`/sales/returns?retailer=${id}`} active={false}>Returned items</Chip>}
+        {canEdit && <Chip href={`/sales/returns/past?retailer=${id}`} active={false}>Returned items</Chip>}
       </div>
 
       {tab === "statement" && <Statement id={id} from={sp.from} to={sp.to} />}

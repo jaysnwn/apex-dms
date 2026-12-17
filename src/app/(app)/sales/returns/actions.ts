@@ -31,6 +31,6 @@ export async function recordReturn(input: { retailerId: string; lines: ReturnLin
   const ids = data ?? [];
   const { data: notes } = await supabase.from("credit_notes").select("invoice_id").in("id", ids);
   for (const n of notes ?? []) revalidatePath(`/sales/invoices/${n.invoice_id}`);
-  for (const p of ["/sales/returns", "/stock", "/stock/damaged", "/payments/outstanding", `/retailers/${input.retailerId}`]) revalidatePath(p);
+  for (const p of ["/sales/returns/past", "/stock", "/stock/damaged", "/payments/outstanding", `/retailers/${input.retailerId}`]) revalidatePath(p);
   return { ids };
 }

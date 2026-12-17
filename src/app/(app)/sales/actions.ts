@@ -263,7 +263,7 @@ export async function createCreditNote(
     supabase.from("retailer_balances").select("outstanding, unallocated").eq("retailer_id", inv.retailer_id).maybeSingle(),
   ]);
   revalidatePath(`/sales/invoices/${invoiceId}`);
-  for (const p of [`/retailers/${inv.retailer_id}`, "/payments/outstanding", "/sales/returns", "/stock", "/stock/damaged"]) revalidatePath(p);
+  for (const p of [`/retailers/${inv.retailer_id}`, "/payments/outstanding", "/sales/returns/past", "/stock", "/stock/damaged"]) revalidatePath(p);
   const units = (good: boolean) => picked.filter((l) => (l.condition === "good") === good).reduce((t, l) => t + l.qty, 0);
   const credit = Number(after.data?.unallocated ?? 0);
   return {

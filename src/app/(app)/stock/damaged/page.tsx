@@ -66,7 +66,7 @@ export default async function DamagedPage({ searchParams }: { searchParams: Prom
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-2xl text-sm text-slate-600">
           Products that came back damaged or with a problem and are still here. They are kept apart from the stock you can sell.
-          {seesCost && <> Everything ever returned is under <Link href="/sales/returns" className="font-medium underline">Sales → Returns</Link>.</>}
+          {seesCost && <> Everything ever returned is under <Link href="/sales/returns/past" className="font-medium underline">Past returns</Link>.</>}
         </p>
         <ExportButton title="Damaged products"
           columns={[{ key: "product", label: "Product" }, { key: "sku", label: "Model / SKU" }, { key: "brand", label: "Brand" }, { key: "units", label: "Units", type: "num" }, { key: "warehouse", label: "Kept in" }, { key: "from", label: "Came back from" }, ...(seesCost ? [{ key: "value", label: "Cost value", type: "money" }] : [])]}

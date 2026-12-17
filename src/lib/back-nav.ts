@@ -27,7 +27,7 @@ export const SCREENS = [
   "/routes", "/routes/assignments", "/routes/incentives", "/routes/incentives/[salesman]", "/routes/incentives/scheme",
   "/routes/manage", "/routes/manage/[id]", "/routes/places", "/routes/plan", "/routes/targets", "/routes/today",
   "/sales", "/sales/invoices", "/sales/invoices/[id]", "/sales/invoices/[id]/edit", "/sales/new", "/sales/orders/[id]",
-  "/sales/orders/[id]/edit", "/sales/pending", "/sales/quotations", "/sales/returns", "/sales/returns/[id]", "/sales/returns/new",
+  "/sales/orders/[id]/edit", "/sales/pending", "/sales/quotations", "/sales/returns", "/sales/returns/[id]", "/sales/returns/new", "/sales/returns/past",
   "/stock", "/stock/counts", "/stock/counts/[id]", "/stock/damaged", "/stock/entry", "/stock/movements", "/stock/reports", "/stock/warehouses",
   "/supply", "/supply/batches", "/supply/orders", "/supply/orders/[id]", "/supply/orders/[id]/edit", "/supply/orders/[id]/receive",
   "/supply/orders/new", "/supply/receiving", "/supply/shipments", "/supply/shipments/[id]", "/supply/shipments/[id]/edit",
