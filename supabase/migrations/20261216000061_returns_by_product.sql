@@ -15,8 +15,8 @@
 --      "Damaged goods" the first time something damaged comes back. Its stock is
 --      not available for sale and cannot be dispatched (0055).
 --   4. create_credit_note(): same arguments; each line may carry condition and
---      problem. Good → back to the warehouse it left from; the other two →
---      Damaged goods. Lines without a condition behave exactly as before. Also
+--      problem. Good → back to the warehouse it left from (an open one if
+--      that is closed now); the other two → Damaged goods. Lines without a condition behave exactly as before. Also
 --      fixed: the same invoice line twice on one note could return more than
 --      was sold.
 --   5. returnable_items(shop): every dispatched invoice line with something left
@@ -97,6 +97,7 @@ declare
   v_done  numeric;
   v_r     numeric;
   v_wh    uuid;
+  v_back  uuid;
   v_to    uuid;
   v_cond  text;
   v_prob  text;
@@ -117,6 +118,11 @@ begin
   perform 1 from public.retailers where id = v_inv.retailer_id for update;   -- serialise money moves per shop
   if coalesce(jsonb_array_length(p_lines), 0) = 0 then raise exception 'Choose at least one line' using errcode = 'P0001'; end if;
   select warehouse_id into v_wh from public.dispatches where invoice_id = p_invoice_id and status in ('dispatched', 'delivered');
+  -- Good items go back where they left from; if that warehouse is closed now, to
+  -- an open one goods are sold from (same site first, then the oldest).
+  select w.id into v_back from public.warehouses w, public.warehouses o
+   where o.id = v_wh and (w.id = v_wh or (w.is_active and w.purpose is null and (w.brand_id is null or w.brand_id = v_inv.brand_id)))
+   order by (w.id = v_wh and w.is_active) desc, (w.is_active) desc, (w.site is not distinct from o.site) desc, w.created_at, w.id limit 1;
 
   insert into public.credit_notes (credit_note_no, fy, invoice_id, retailer_id, note_date, reason, restock,
                                    taxable_total, grand_total, created_by)
@@ -155,11 +161,11 @@ begin
     insert into public.credit_note_lines (credit_note_id, invoice_line_id, qty, taxable_value, cgst, sgst, igst, line_total, item_condition, problem)
     values (v_cn, v_il.id, v_qty, v_tx, v_c, v_s, v_g, v_tx + v_c + v_s + v_g, v_cond, case when v_cond <> 'good' then v_prob end);
     t_tx := t_tx + v_tx; t_c := t_c + v_c; t_s := t_s + v_s; t_g := t_g + v_g;
-    -- Good items go back to the warehouse they left from; damaged ones and ones
-    -- with a problem to the Damaged goods warehouse, which is never sold from.
+    -- Good items go back into stock; damaged ones and ones with a problem to the
+    -- Damaged goods warehouse, which is never sold from.
     v_to := case
               when v_cond is null then case when coalesce(p_restock, false) then v_wh end
-              when v_cond = 'good' then v_wh
+              when v_cond = 'good' then v_back
               else public.damaged_goods_warehouse(v_wh, v_il.product_id)
             end;
     if v_to is not null then
@@ -168,7 +174,7 @@ begin
               case when coalesce(v_cond, 'good') = 'good' then 'Returned on credit note'
                    else concat_ws(': ', case v_cond when 'damaged' then 'Returned damaged' else 'Returned with a problem' end, v_prob) end,
               auth.uid());
-      v_good := v_good or v_to = v_wh;
+      v_good := v_good or v_cond is null or v_cond = 'good';
     end if;
   end loop;
 
@@ -251,6 +257,17 @@ begin
   end if;
   perform 1 from public.retailers where id = p_retailer_id for update;   -- serialise money moves per shop
   if not found then raise exception 'Retailer not found' using errcode = 'P0002'; end if;
+  -- Shop first, then its invoices, like a payment. An invoice edit goes the other
+  -- way round, so do not wait for one: say so, instead of both being stuck.
+  if jsonb_typeof(p_lines) = 'array' then
+    begin
+      perform 1 from public.invoices
+       where id in (select il.invoice_id from jsonb_array_elements(p_lines) l join public.invoice_lines il on il.id = (l ->> 'invoice_line_id')::uuid)
+       order by id for update nowait;
+    exception when lock_not_available then
+      raise exception 'Someone else is changing this invoice right now. Nothing was saved; try again in a moment.' using errcode = 'P0001';
+    end;
+  end if;
 
   -- the same return sent twice: give back what the first one made
   select array_agg(id order by credit_note_no) into v_ids

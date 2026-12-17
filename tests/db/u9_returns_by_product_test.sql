@@ -190,4 +190,52 @@ begin
   assert jsonb_array_length(j) = 1 and (j -> 0 ->> 'written_off')::boolean, 'written-off invoice marked';
 end $$;
 reset role;
+
+-- ---------- 7. a paid invoice, a closed warehouse, the audit log ----------
+insert into public.warehouses (name) values ('Closing Soon');
+insert into rp select 'closing', id from public.warehouses where name = 'Closing Soon';
+insert into public.stock_movements (product_id, warehouse_id, movement_type, qty, reason)
+select '30000000-0000-0000-0000-000000000002', v, 'stock_in', 5, 'test stock' from rp where k = 'closing';
+insert into public.retailers (shop_name, mobile, billing_city, billing_state_code) values ('Paid Shop', '9311100093', 'Sangamner', '27');
+insert into rp select 'paid', id from public.retailers where mobile = '9311100093';
+set role authenticated;
+do $$
+declare v_s uuid := (select v from rp where k = 'paid'); v_o uuid; v_i uuid;
+begin
+  v_o := public.save_quotation(null, v_s, 15, null, '[{"product_id":"30000000-0000-0000-0000-000000000002","qty":2}]'::jsonb);
+  v_i := public.confirm_order(v_o);
+  perform public.dispatch_invoice(v_i, (select v from rp where k = 'closing'), null);
+  perform public.record_payment(v_s, (select grand_total from public.invoices where id = v_i), 'cash');
+  insert into rp select 'line_paid', id from public.invoice_lines where invoice_id = v_i;
+end $$;
+reset role;
+update public.warehouses set is_active = false where id = (select v from rp where k = 'closing');
+set role authenticated;
+do $$
+declare v_s uuid := (select v from rp where k = 'paid'); v_ids uuid[]; v_to uuid;
+begin
+  v_ids := public.record_shop_return(v_s, jsonb_build_array(jsonb_build_object('invoice_line_id', (select v from rp where k = 'line_paid'), 'qty', 1, 'condition', 'good')));
+  select warehouse_id into v_to from public.stock_movements where reference_type = 'credit_note' and reference_id = v_ids[1];
+  assert (select is_active and purpose is null from public.warehouses where id = v_to), 'a good item goes to an open warehouse when its own is closed';
+  assert (select outstanding = 0 and unallocated = 176 from public.retailer_balances where retailer_id = v_s), 'paid bill: the credit stays with the shop';
+  assert (select closing from public.account_statement('retailer', v_s, null, null)) = -176, 'and the statement agrees';
+end $$;
+reset role;
+do $$
+begin
+  assert not exists (select 1 from public.credit_notes c where c.return_id is not null and not exists (
+    select 1 from public.audit_log a where a.table_name = 'credit_notes' and a.record_id = c.id::text and a.action = 'INSERT' and a.changed_by = c.created_by)),
+    'every credit note is in the audit log with who made it';
+  assert not exists (select 1 from public.credit_note_lines l where l.item_condition is not null and not exists (
+    select 1 from public.audit_log a where a.table_name = 'credit_note_lines' and a.record_id = l.id::text and a.new_data ->> 'item_condition' = l.item_condition)),
+    'every returned item is in the audit log with its condition';
+  assert not exists (select 1 from public.stock_movements m where m.movement_type = 'credit_note_return' and not exists (
+    select 1 from public.audit_log a where a.table_name = 'stock_movements' and a.record_id = m.id::text)),
+    'every stock movement of a return is in the audit log';
+  -- every unit returned with a condition is in stock exactly once
+  assert not exists (select 1 from public.credit_notes c where c.return_id is not null
+    and (select sum(l.qty) from public.credit_note_lines l where l.credit_note_id = c.id)
+        is distinct from (select sum(m.qty) from public.stock_movements m where m.reference_type = 'credit_note' and m.reference_id = c.id)),
+    'units returned = units put in stock';
+end $$;
 select 'u9 returns by product: all passed' as result;

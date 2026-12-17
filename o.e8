@@ -1,0 +1,7 @@
+ERROR:  deadlock detected
+DETAIL:  Process 4074 waits for ShareLock on transaction 5319; blocked by process 4073.
+Process 4073 waits for ShareLock on transaction 5320; blocked by process 4074.
+HINT:  See server log for query details.
+CONTEXT:  while locking tuple (19,10) in relation "retailers"
+SQL statement "SELECT 1 from public.retailers where id = v_inv.retailer_id for update"
+PL/pgSQL function edit_invoice(uuid,jsonb,text,boolean) line 44 at PERFORM

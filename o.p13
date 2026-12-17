@@ -1,0 +1,8 @@
+ERROR:  deadlock detected
+DETAIL:  Process 4137 waits for ShareLock on transaction 5329; blocked by process 4133.
+Process 4133 waits for ShareLock on transaction 5331; blocked by process 4141.
+Process 4141 waits for AccessExclusiveLock on tuple (19,10) of relation 58390 of database 57788; blocked by process 4137.
+HINT:  See server log for query details.
+CONTEXT:  while locking tuple (19,10) in relation "retailers"
+SQL statement "SELECT 1 from public.retailers where id = p_retailer_id for update"
+PL/pgSQL function record_payment(uuid,numeric,payment_method,date,text,date,text,text,jsonb,uuid,uuid,uuid,boolean) line 47 at PERFORM
