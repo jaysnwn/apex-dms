@@ -36,6 +36,10 @@ jobs:
 
       - name: Install PostgreSQL 17 client
         run: |
+          # GitHub's machine also lists Microsoft's package site. Nothing here comes from
+          # it, and when it refuses (17 Dec 2026) the whole step failed.
+          grep -rl packages.microsoft.com /etc/apt/sources.list.d | xargs -r sudo rm -f
+          echo 'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-common gnupg jq
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y

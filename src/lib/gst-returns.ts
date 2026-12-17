@@ -136,7 +136,9 @@ export function build(d: GstPeriodData): GstBuild {
   const b2c = issued.filter((i) => !i.gstin && !(i.igst && i.total > B2CL_LIMIT));
   const cancelled = d.invoices.filter((i) => i.status === "cancelled");
 
-  const cns = d.credit_notes.filter((c) => c.status === "issued");
+  // A ₹0 credit note (a free item that came back, 0062) has no value or tax to
+  // report; it still counts as an issued document below.
+  const cns = d.credit_notes.filter((c) => c.status === "issued" && c.total !== 0);
   const cdnr = cns.filter((c) => c.gstin);
   const cdnur = cns.filter((c) => !c.gstin && c.igst && c.invoice_total > B2CL_LIMIT);
   const cnB2c = cns.filter((c) => !c.gstin && !(c.igst && c.invoice_total > B2CL_LIMIT));

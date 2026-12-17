@@ -1,12 +1,17 @@
 "use client";
 
 import { useEffect } from "react";
+import { isOldVersion, reopenOnce } from "@/lib/app-errors";
 import { reportError } from "@/lib/report-error";
 
 // Last line of defence: the whole app shell failed. Plain HTML and inline
 // styles only, because the app's own styles may be what failed.
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  useEffect(() => reportError(error), [error]);
+  useEffect(() => {
+    // a new version went live while this page was open (often the sign-in page): open it again
+    if (isOldVersion(error) && reopenOnce(false)) return;
+    reportError(error);
+  }, [error]);
   return (
     <html lang="en">
       <body style={{ fontFamily: "system-ui, sans-serif", margin: 0, display: "grid", placeItems: "center", minHeight: "100dvh", background: "#f8fafc" }}>

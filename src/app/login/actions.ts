@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { BRAND_COOKIE } from "@/lib/brand";
 import { isOpenTenant, pickDefault, type TenantSummary } from "@/lib/tenant";
-import { safeNext, SLUG_RE, TENANT_COOKIE, tenantCookieOptions } from "@/lib/tenant-shared";
+import { IDLE_COOKIE, safeNext, SLUG_RE, TENANT_COOKIE, tenantCookieOptions } from "@/lib/tenant-shared";
 import { allowAttempt, clientIp, TOO_MANY } from "@/lib/rate-limit";
 
 export type LoginState = { error?: string };
@@ -53,6 +53,10 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
 
   const jar = await cookies();
   jar.set(BRAND_COOKIE, "", { path: "/", maxAge: 0 });
+  // A new sign-in starts a new "last seen". With the old one (from before the
+  // last sign-out, over 12 hours ago) the middleware signed the person straight
+  // out again, and they had to sign in twice.
+  jar.set(IDLE_COOKIE, "", { path: "/", maxAge: 0 });
   if (!pick) {
     jar.set(TENANT_COOKIE, "", { path: "/", maxAge: 0 });
     redirect(`/select-org?next=${encodeURIComponent(next)}`);

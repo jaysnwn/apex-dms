@@ -16,6 +16,9 @@ npx esbuild@0.25 ../../src/lib/offline-reset.ts --format=esm --outfile=build/off
 npx esbuild@0.25 ../../src/lib/due-windows.ts --bundle --format=esm --outfile=build/due-windows.mjs --log-level=error
 npx esbuild@0.25 ../../src/lib/back-nav.ts --format=esm --outfile=build/back-nav.mjs --log-level=error
 npx esbuild@0.25 ../../src/lib/returns.ts --format=esm --outfile=build/returns.mjs --log-level=error
+npx esbuild@0.25 ../../src/lib/app-errors.ts --format=esm --outfile=build/app-errors.mjs --log-level=error
+npx esbuild@0.25 ../../src/lib/supabase/middleware.ts --bundle --format=cjs --platform=node --tsconfig=../../tsconfig.json --outfile=build/middleware.cjs \
+  --external:next --external:next/server --define:process.env.NODE_ENV='"production"' --log-level=error
 python3 client-imports.check.py
 # zod's .uuid() rejects ids Postgres accepts (e.g. 31000000-0000-0000-0000-000000000001),
 # so forms silently refused those records. Use .guid() for database ids.
