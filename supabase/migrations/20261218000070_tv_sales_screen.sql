@@ -1,7 +1,8 @@
 -- Office TV sales screen: live total, graph and a celebration on every confirmed sale.
 -- The TV signs in with its own login. That login belongs to one screen, is never a member
 -- of a business, and can read nothing in the DMS except tv_snapshot() and its own live channel.
--- Applied to dms-staging on 2026-12-18 (as tv_sales_screen + tv_sales_screen_login). Not yet on apex-dms.
+-- Applied to dms-staging on 2026-12-18 (as tv_sales_screen + tv_sales_screen_login). Renumbered 0063 -> 0070 for release:
+-- replacements already holds version 0063, and HR is 0069.
 
 create table if not exists public.tv_screens (
   id           uuid primary key default gen_random_uuid(),
