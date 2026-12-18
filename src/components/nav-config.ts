@@ -1,5 +1,5 @@
 import {
-  Activity, BarChart3, Gauge, FileSpreadsheet, Boxes, LayoutDashboard, Package, PackagePlus, Receipt, Route, ScrollText,
+  Activity, BarChart3, IdCard, Gauge, FileSpreadsheet, Boxes, LayoutDashboard, Package, PackagePlus, Receipt, Route, ScrollText,
   Settings, Ship, ShoppingCart, Store, Truck, Upload, Users, Wallet, type LucideIcon,
 } from "lucide-react";
 import type { AppRole, ModuleDef, ModuleKey } from "@/lib/roles";
@@ -25,6 +25,8 @@ const ITEMS: (Omit<NavItem, "match"> & { match?: NavItem["match"]; group: string
   { key: "dispatch", module: "dispatch", label: "Dispatch", href: "/dispatch", icon: Truck, group: "Dispatch" },
   { key: "payments", module: "payments", label: "Payments", href: "/payments", icon: Wallet, group: "Accounts" },
   { key: "expenses", module: "expenses", label: "Expenses", href: "/expenses", icon: Receipt, group: "Accounts" },
+  // Everyone: Super Admin / Manager run HR, the others see My leave & payslips there.
+  { key: "hr", module: "hr", label: "HR", href: "/hr", icon: IdCard, group: "People" },
   { key: "reports", module: "reports", label: "Reports", href: "/reports", icon: BarChart3, group: "Reports" },
   { key: "gst", module: "gst", label: "GST filing", short: "GST", href: "/gst", icon: FileSpreadsheet, group: "Reports" },
   { key: "import", module: "import", label: "Import", href: "/import", icon: Upload, group: "Settings" },
@@ -75,6 +77,9 @@ export const QUICK_ACTIONS: QuickAction[] = [
   { key: "new-purchase", label: "New purchase", href: "/purchases/new", module: "purchases", keywords: "supplier order buy" },
   { key: "outstanding", label: "Outstanding & ageing", href: "/payments/outstanding", module: "payments", keywords: "overdue dues credit" },
   { key: "verify", label: "Verify collections", href: "/payments/verify", module: "payments", keywords: "salesman cash" },
+  { key: "leave", label: "Apply for leave", href: "/hr/me", module: "hr", keywords: "holiday off absent vacation sick" },
+  { key: "leave-requests", label: "Leave requests", href: "/hr/leave", module: "hr", roles: ["super_admin", "manager"], keywords: "approve leave holiday off" },
+  { key: "payroll", label: "Payroll", href: "/hr/payroll", module: "hr", roles: ["super_admin"], keywords: "salary wages payslip pay staff" },
 ];
 
 // "G then …" jumps.

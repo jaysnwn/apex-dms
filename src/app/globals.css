@@ -680,6 +680,11 @@ html[data-motion="reduce"] *::after {
 
 @media print {
   :root, .dark { --bg: #fff; --surface: #fff; }
+  /* A payslip prints alone, without the menu and top bar around it. */
+  body:has(.print-alone) * { visibility: hidden; }
+  body:has(.print-alone) .print-alone, body:has(.print-alone) .print-alone * { visibility: visible; }
+  body:has(.print-alone) .print-alone { position: absolute; inset: 0 0 auto 0; box-shadow: none; border: 0; }
+  .print-alone .print-hide { display: none; }
 }
 
 /* ---------- Salesman targets (home) ---------- */

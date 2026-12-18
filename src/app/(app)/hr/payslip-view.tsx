@@ -1,0 +1,76 @@
+import { Badge, Card, cn } from "@/components/ui";
+import { date, inr } from "@/lib/format";
+import { monthLabel } from "@/lib/incentive";
+import { PAY_METHOD_LABEL, PAY_TYPE_LABEL, days } from "@/lib/hr";
+
+export type PayslipData = {
+  id: string; month: string; pay_type: string; rate: number; days_in_month: number; weekly_off_days: number; holiday_days: number; worked_days: number;
+  paid_leave_days: number; unpaid_leave_days: number; absent_days: number; not_employed_days: number; payable_days: number;
+  base_pay: number; earnings: number; deductions: number; net_pay: number; paid_at: string | null; paid_on: string | null; paid_method: string | null; paid_reference: string | null;
+};
+export type PayslipLine = { id: string; kind: string; label: string; amount: number; source: string; edited: boolean };
+
+// The payslip itself: what the employee sees, prints and what the office pays.
+export function PayslipView({ slip, lines, employee, company, editor }: {
+  slip: PayslipData; lines: PayslipLine[]; company: string;
+  employee: { full_name: string; emp_code: string; designation: string | null; join_date: string };
+  editor?: React.ReactNode;
+}) {
+  const earn = lines.filter((l) => l.kind === "earning");
+  const ded = lines.filter((l) => l.kind === "deduction");
+  const row = (label: string, value: string, strong = false) => (
+    <div className={cn("flex justify-between gap-3 py-1.5", strong && "font-semibold")}><span>{label}</span><span className="tabular">{value}</span></div>
+  );
+  return (
+    <Card className="print-alone max-w-3xl p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
+        <div>
+          <p className="text-xs font-medium tracking-wide text-text-2 uppercase">{company}</p>
+          <h2 className="text-xl font-semibold">Payslip · {monthLabel(slip.month)}</h2>
+        </div>
+        {slip.paid_at ? <Badge tone="green">Paid {date(slip.paid_on)}</Badge> : <Badge tone="amber">Not paid yet</Badge>}
+      </div>
+      <dl className="grid gap-x-6 gap-y-2 border-b border-slate-200 py-4 text-sm sm:grid-cols-4">
+        <div><dt className="text-xs text-text-2">Name</dt><dd className="font-medium">{employee.full_name}</dd></div>
+        <div><dt className="text-xs text-text-2">Code</dt><dd className="font-medium">{employee.emp_code}</dd></div>
+        <div><dt className="text-xs text-text-2">Designation</dt><dd className="font-medium">{employee.designation ?? "—"}</dd></div>
+        <div><dt className="text-xs text-text-2">{PAY_TYPE_LABEL[slip.pay_type]}</dt><dd className="tabular font-medium">{inr(slip.rate, { decimals: false })}{slip.pay_type === "daily" ? " a day" : ""}</dd></div>
+      </dl>
+
+      <div className="grid gap-x-8 border-b border-slate-200 py-4 text-sm sm:grid-cols-2">
+        <div>
+          <h3 className="mb-1 text-xs font-medium text-text-2 uppercase">Days</h3>
+          {slip.pay_type === "monthly" && row("Days in the month", String(slip.days_in_month))}
+          {row("Days worked", days(slip.worked_days))}
+          {row("Weekly offs", days(slip.weekly_off_days))}
+          {row("Holidays", days(slip.holiday_days))}
+          {Number(slip.paid_leave_days) > 0 && row("Paid leave", days(slip.paid_leave_days))}
+          {Number(slip.unpaid_leave_days) > 0 && row("Unpaid leave", days(slip.unpaid_leave_days))}
+          {Number(slip.absent_days) > 0 && row("Absent", days(slip.absent_days))}
+          {Number(slip.not_employed_days) > 0 && row("Before joining / after leaving", days(slip.not_employed_days))}
+          {row("Paid days", days(slip.payable_days), true)}
+        </div>
+        <div>
+          <h3 className="mb-1 text-xs font-medium text-text-2 uppercase">Earnings</h3>
+          {row(slip.pay_type === "daily" ? `Wages (${days(slip.payable_days)} × ${inr(slip.rate, { decimals: false })})` : "Salary", inr(slip.base_pay))}
+          {earn.map((l) => <div key={l.id}>{row(l.label, inr(l.amount))}</div>)}
+          {row("Total earnings", inr(slip.earnings), true)}
+          {ded.length > 0 && (
+            <>
+              <h3 className="mt-3 mb-1 text-xs font-medium text-text-2 uppercase">Deductions</h3>
+              {ded.map((l) => <div key={l.id}>{row(l.label, inr(l.amount))}</div>)}
+              {row("Total deductions", inr(slip.deductions), true)}
+            </>
+          )}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-end justify-between gap-3 pt-4">
+        <div className="text-sm text-text-2">
+          {slip.paid_at ? <>Paid by {PAY_METHOD_LABEL[slip.paid_method ?? ""] ?? slip.paid_method}{slip.paid_reference ? ` · ${slip.paid_reference}` : ""} on {date(slip.paid_on)}</> : null}
+        </div>
+        <div className="text-right"><p className="text-xs text-text-2">Net pay</p><p className="tabular text-3xl font-bold">{inr(slip.net_pay)}</p></div>
+      </div>
+      {editor && <div className="print-hide mt-6 border-t border-slate-200 pt-4">{editor}</div>}
+    </Card>
+  );
+}
