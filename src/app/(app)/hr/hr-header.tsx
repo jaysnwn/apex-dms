@@ -10,7 +10,7 @@ import { LinkButton } from "@/components/chip";
 // the leave types page have their own heading and back link.
 export function HrHeader({ items, admin }: { items: TabItem[]; admin: boolean }) {
   const pathname = usePathname();
-  if (/^\/hr\/employees\/[^/]+/.test(pathname) || pathname.startsWith("/hr/leave/types") || /^\/hr\/payroll\/[^/]+\/[^/]+/.test(pathname) || pathname.startsWith("/hr/me/payslips")) return null;
+  if ((/^\/hr\/employees\/[^/]+/.test(pathname) && pathname !== "/hr/employees/new") || pathname.startsWith("/hr/leave/types") || /^\/hr\/payroll\/[^/]+\/[^/]+/.test(pathname) || pathname.startsWith("/hr/me/payslips")) return null;
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
