@@ -28,6 +28,8 @@ ok("one level up when opened from a link", () => {
   assert.equal(parentOf("/sales/invoices/abc", D), "/sales/invoices");
   assert.equal(parentOf("/sales/invoices/abc/edit", D), "/sales/invoices/abc");
   assert.equal(parentOf("/sales/orders/abc", D), "/sales/quotations");
+  assert.equal(parentOf("/supply/packaging/items/abc", D), "/supply/packaging");
+  assert.equal(parentOf("/supply/packaging/abc/items/new", D), "/supply/packaging/abc");
   assert.equal(parentOf("/gst/2026-11/sales", D), D);
   assert.equal(parentOf("/admin/users", D), D);
   assert.equal(parentOf("/sales", D), D);

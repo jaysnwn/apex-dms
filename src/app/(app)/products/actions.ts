@@ -200,6 +200,7 @@ const masterSchema = z.object({
   code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,4}$/, "Short code is 2 to 4 letters or digits, e.g. CQ").optional(),
   brand_id: z.string().guid().optional(),
   is_active: z.enum(["true", "false"]).optional(),
+  supply_chain: z.enum(["true", "false"]).optional(),
 });
 
 export async function saveMaster(_prev: FormResult, formData: FormData): Promise<FormResult> {
@@ -208,7 +209,7 @@ export async function saveMaster(_prev: FormResult, formData: FormData): Promise
   for (const k of Object.keys(raw)) if (raw[k] === "") delete raw[k];
   const parsed = masterSchema.safeParse(raw);
   if (!parsed.success) return { error: zodMessage(parsed.error) };
-  const { kind, id, name, code, brand_id, is_active } = parsed.data;
+  const { kind, id, name, code, brand_id, is_active, supply_chain } = parsed.data;
 
   const supabase = await createClient();
   const row = { name, is_active: is_active !== "false" };
@@ -220,7 +221,7 @@ export async function saveMaster(_prev: FormResult, formData: FormData): Promise
   if (kind === "brands") {
     if (profile.role !== "super_admin") return { error: "Only the Super Admin can add or change brands." };
     if (id) {
-      ({ error } = await supabase.from("brands").update(row).eq("id", id));
+      ({ error } = await supabase.from("brands").update(supply_chain ? { ...row, supply_chain: supply_chain === "true" } : row).eq("id", id));
     } else {
       if (!code) return { error: "Enter a 2-letter short code for the brand (used in invoice numbers)." };
       ({ error } = await supabase.from("brands").insert({ ...row, code }));

@@ -204,6 +204,7 @@ const CategoryInput = z.object({
   auto_approve_limit: z.number().min(0).max(1000000),
   is_active: z.boolean(),
   sort_order: z.number().int().min(0).max(100000),
+  in_product_cost: z.boolean().optional(),
 });
 
 export async function saveExpenseCategory(input: z.input<typeof CategoryInput>): Promise<Result> {

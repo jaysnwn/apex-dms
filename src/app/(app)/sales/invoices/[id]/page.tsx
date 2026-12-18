@@ -33,7 +33,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   if (!inv) notFound();
 
   const isMgr = profile.role === "super_admin" || profile.role === "manager";
-  const [{ data: lines }, { data: bal }, { data: dispatch }, { data: allocs }, { data: cns }, { data: order }, { data: changes }, { data: writeOffs }] = await Promise.all([
+  const [{ data: lines }, { data: bal }, { data: dispatch }, { data: allocs }, { data: cns }, { data: order }, { data: changes }, { data: writeOffs }, { data: swaps }] = await Promise.all([
     supabase.from("invoice_lines").select("id, line_no, product_name, sku, hsn_code, unit_code, qty, unit_price, price_mode, discount_pct, taxable_value, gst_rate, cgst, sgst, igst, line_total").eq("invoice_id", id).order("line_no"),
     supabase.from("invoice_balances").select("*").eq("invoice_id", id).maybeSingle(),
     supabase.from("dispatches").select("*").eq("invoice_id", id).maybeSingle(),
@@ -47,6 +47,8 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
           .in("table_name", ["invoice_date", "invoice_edit", "invoice_terms", "order_salesman"]).order("changed_at", { ascending: false })
       : Promise.resolve({ data: [] }),
     supabase.from("invoice_write_offs").select("id, write_off_no, write_off_date, amount, reason, note, status, created_by, undone_by, undo_reason").eq("invoice_id", id).order("created_at"),
+    // office only: others are given no rows
+    supabase.from("returned_items").select("id, replacement_id, replacement_no, note_date, product_name, qty, waiting_qty, problem").eq("invoice_id", id).not("replacement_id", "is", null).order("created_at"),
   ]);
   const salesmanOf = (d: unknown) => ((d ?? {}) as Record<string, unknown>).salesman_id as string | null | undefined;
   const peopleIds = [...new Set([
@@ -287,6 +289,20 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
                     <div className="flex justify-between">{isOffice ? <Link href={`/sales/returns/${c.id}`} className="font-mono text-xs hover:underline">{c.credit_note_no}</Link> : <span className="font-mono text-xs">{c.credit_note_no}</span>}<span className="tabular font-medium text-violet-700">− {inr(c.grand_total)}</span></div>
                     <div className="text-xs text-slate-500">{date(c.note_date)} · {c.reason}</div>
                     <div className="mt-1"><DocButtons kind="credit-note" id={c.id} size="sm" /></div>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
+          {(swaps ?? []).length > 0 && (
+            <Card className="p-5">
+              <h3 className="mb-2 font-semibold">Replacements</h3>
+              <ul className="space-y-3 text-sm">
+                {(swaps ?? []).map((s) => (
+                  <li key={s.id}>
+                    <div className="flex justify-between gap-3"><Link href={`/sales/returns/${s.replacement_id}`} className="font-mono text-xs hover:underline">{s.replacement_no}</Link>{Number(s.waiting_qty) > 0 && <Badge tone="amber">{qty(s.waiting_qty)} pending</Badge>}</div>
+                    <div className="text-xs text-slate-500">{date(s.note_date)} · {qty(s.qty)} {s.product_name}{s.problem ? ` · ${s.problem}` : ""}</div>
                   </li>
                 ))}
               </ul>

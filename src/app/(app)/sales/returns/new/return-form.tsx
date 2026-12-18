@@ -8,21 +8,26 @@ import { BarcodeScanButton } from "@/components/barcode-scanner";
 import { date, inr, qty as fmtQty } from "@/lib/format";
 import { searchWords } from "@/lib/search-words";
 import type { Terms } from "@/lib/business-shared";
-import { allocateReturn, estimateCredit, isFree, unitPrice, type ReturnableLine, type ReturnCondition } from "@/lib/returns";
+import { allocateReturn, estimateCredit, isFree, replaceNow, unitPrice, type ReturnableLine, type ReturnCondition, type ReturnGive } from "@/lib/returns";
 import { RetailerSelect } from "../../retailer-select";
 import type { PickerRetailer } from "../../actions";
 import { ConditionPicker, NO_CONDITION, conditionMissing, type ConditionValue } from "../../condition-picker";
 import { recordReturn, returnableItems, type ReturnLineInput } from "../actions";
 
-type Row = { key: string; productId: string; qty: string; picks: Record<string, string> | null; state: ConditionValue };
+type Row = { key: string; productId: string; qty: string; picks: Record<string, string> | null; state: ConditionValue; give: ReturnGive };
 type Product = { id: string; name: string; sku: string; barcode: string | null; left: number };
 
 const num = (v: string) => Number(v) || 0;
+// Only a faulty item is replaced: choosing Good puts it back to a credit note.
+const isBad = (r: Row) => r.state.condition === "damaged" || r.state.condition === "defective";
+const isSwap = (r: Row) => r.give === "replacement" && isBad(r);
+const units = (take?: Map<string, number>) => [...(take?.values() ?? [])].reduce((s, n) => s + n, 0);
 
 export function ReturnForm({ initialRetailer, terms }: { initialRetailer: PickerRetailer | null; terms: Terms }) {
   const router = useRouter();
   const [retailer, setRetailer] = useState<PickerRetailer | null>(initialRetailer);
   const [lines, setLines] = useState<ReturnableLine[] | null>(null);
+  const [stock, setStock] = useState<Record<string, number>>({});
   const [rows, setRows] = useState<Row[]>([]);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +43,7 @@ export function ReturnForm({ initialRetailer, terms }: { initialRetailer: Picker
     returnableItems(retailer.id).then((res) => {
       if (!live) return;
       setLines(res.lines ?? []);
+      setStock(res.stock ?? {});
       if (res.error) setError(res.error);
     });
     return () => { live = false; };
@@ -60,10 +66,20 @@ export function ReturnForm({ initialRetailer, terms }: { initialRetailer: Picker
     })), lines ?? []),
     [rows, lines],
   );
-  const credit = useMemo(() => estimateCredit([...alloc.values()].map((a) => a.take), lines ?? []), [alloc, lines]);
+  const credit = useMemo(() => estimateCredit(rows.filter((r) => !isSwap(r)).map((r) => alloc.get(r.key)?.take ?? new Map()), lines ?? []), [rows, alloc, lines]);
+  // Per product: two entries of the same product share what is in stock.
+  const swaps = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of rows) if (isSwap(r)) m.set(r.productId, (m.get(r.productId) ?? 0) + units(alloc.get(r.key)?.take));
+    return [...m].filter(([, n]) => n > 0).map(([id, n]) => ({ id, name: products.find((p) => p.id === id)?.name ?? "Item", n, ...replaceNow(n, stock[id] ?? 0) }));
+  }, [rows, alloc, products, stock]);
+  const credits = credit.invoices.length > 0;
+  const saveLabel = swaps.length > 0
+    ? credits ? `Save: replacement${credit.total > 0 ? ` and ${inr(credit.total)} credit` : " and return"}` : swaps.every((s) => s.now === 0) ? "Save, replacement pending" : "Give replacement"
+    : credits && credit.total === 0 ? "Save return, no credit" : `Give credit note${credit.total > 0 ? ` of ${inr(credit.total)}` : ""}`;
 
   const patch = (key: string, p: Partial<Row>) => setRows((s) => s.map((r) => (r.key === key ? { ...r, ...p } : r)));
-  const add = (productId: string) => setRows((s) => [...s, { key: crypto.randomUUID(), productId, qty: "1", picks: null, state: NO_CONDITION }]);
+  const add = (productId: string) => setRows((s) => [...s, { key: crypto.randomUUID(), productId, qty: "1", picks: null, state: NO_CONDITION, give: "credit" }]);
 
   function submit() {
     setError(null);
@@ -77,7 +93,7 @@ export function ReturnForm({ initialRetailer, terms }: { initialRetailer: Picker
       if (a.short > 0) return setError(`${name}: ${fmtQty(a.short)} more than this ${terms.oneLower}'s invoices have left to return.`);
       const missing = conditionMissing(r.state);
       if (missing) return setError(`${name}: ${missing}.`);
-      for (const [invoice_line_id, n] of a.take) payload.push({ invoice_line_id, qty: n, condition: r.state.condition as ReturnCondition, problem: r.state.problem.trim() });
+      for (const [invoice_line_id, n] of a.take) payload.push({ invoice_line_id, qty: n, condition: r.state.condition as ReturnCondition, problem: r.state.problem.trim(), give: isSwap(r) ? "replacement" : "credit" });
     }
     start(async () => {
       const res = await recordReturn({ retailerId: retailer.id, lines: payload, note, returnId: returnId.current });
@@ -109,16 +125,28 @@ export function ReturnForm({ initialRetailer, terms }: { initialRetailer: Picker
 
         {rows.map((r) => (
           <ReturnRowCard key={r.key} row={r} product={products.find((p) => p.id === r.productId)!}
-            lines={(lines ?? []).filter((l) => l.product_id === r.productId)} take={alloc.get(r.key)?.take ?? new Map()} short={alloc.get(r.key)?.short ?? 0}
+            lines={(lines ?? []).filter((l) => l.product_id === r.productId)} take={alloc.get(r.key)?.take ?? new Map()} short={alloc.get(r.key)?.short ?? 0} available={stock[r.productId] ?? 0}
             onChange={(p) => patch(r.key, p)} onRemove={() => setRows((s) => s.filter((x) => x.key !== r.key))} />
         ))}
       </div>
 
       <div className="space-y-6">
         <Card className="p-5">
-          <h2 className="mb-3 font-semibold">Credit note</h2>
-          {credit.invoices.length === 0 ? (
-            <p className="text-sm text-slate-500">Add a product to see the amount.</p>
+          <h2 className="mb-3 font-semibold">What the shop gets</h2>
+          {swaps.length > 0 && (
+            <ul className={cn("space-y-2 text-sm", credits && "mb-3 border-b border-slate-100 pb-3")}>
+              {swaps.map((s) => (
+                <li key={s.id}>
+                  <div className="flex justify-between gap-3"><span className="text-slate-500">New {s.name}</span><span className="tabular font-semibold">{fmtQty(s.n)}</span></div>
+                  {s.wait > 0 && <p className="text-xs text-red-700">{s.now > 0 ? `${fmtQty(s.now)} from stock now, ${fmtQty(s.wait)}` : "Out of stock:"} pending until stock comes.</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {!credits && swaps.length > 0 ? (
+            <p className="mt-2 text-sm text-text-2">No money changes. The invoice stays as it is.</p>
+          ) : !credits ? (
+            <p className="text-sm text-slate-500">Add a product to see it here.</p>
           ) : (
             <>
               <dl className="tabular space-y-1.5 text-sm">
@@ -133,15 +161,15 @@ export function ReturnForm({ initialRetailer, terms }: { initialRetailer: Picker
               {credit.invoices.length > 1 && <p className="mt-3 text-xs text-slate-500">A credit note belongs to one invoice, so this return makes {credit.invoices.length} credit notes.</p>}
             </>
           )}
-          <p className="mt-3 text-xs text-slate-500">The amount comes off that invoice. If it is already paid, the money goes to the {terms.oneLower}&apos;s other unpaid bills, and the rest stays as shop credit for the next bill.</p>
+          {(credits || swaps.length === 0) && <p className="mt-3 text-xs text-slate-500">The amount comes off that invoice. If it is already paid, the money goes to the {terms.oneLower}&apos;s other unpaid bills, and the rest stays as shop credit for the next bill.</p>}
           <div className="mt-4">
             <Label htmlFor="rnote" hint="optional">Note</Label>
-            <Textarea id="rnote" rows={2} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Printed on the credit note, e.g. brought back by Sachin" />
+            <Textarea id="rnote" rows={2} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Printed on the paper, e.g. brought back by Sachin" />
           </div>
         </Card>
         {error && <Alert>{error}</Alert>}
         <Button className="h-12 w-full text-base" disabled={pending} onClick={submit}>
-          {pending ? "Saving…" : credit.invoices.length > 0 && credit.total === 0 ? "Save return, no credit" : `Give credit note${credit.total > 0 ? ` of ${inr(credit.total)}` : ""}`}
+          {pending ? "Saving…" : saveLabel}
         </Button>
       </div>
     </div>
@@ -180,14 +208,16 @@ function ProductSearch({ products, onPick }: { products: Product[]; onPick: (id:
   );
 }
 
-function ReturnRowCard({ row, product, lines, take, short, onChange, onRemove }: {
-  row: Row; product: Product; lines: ReturnableLine[]; take: Map<string, number>; short: number;
+const GIVE: { key: ReturnGive; label: string }[] = [{ key: "credit", label: "Credit note" }, { key: "replacement", label: "Replacement" }];
+
+function ReturnRowCard({ row, product, lines, take, short, available, onChange, onRemove }: {
+  row: Row; product: Product; lines: ReturnableLine[]; take: Map<string, number>; short: number; available: number;
   onChange: (p: Partial<Row>) => void; onRemove: () => void;
 }) {
   const manual = row.picks !== null;
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => { card.current?.scrollIntoView({ block: "center" }); }, []); // a new item starts below the product list
-  const total = [...take.values()].reduce((s, n) => s + n, 0);
+  const total = units(take);
   return (
     <div ref={card}>
     <Card className="p-5">
@@ -204,6 +234,25 @@ function ReturnRowCard({ row, product, lines, take, short, onChange, onRemove }:
         <div>
           <div className="mb-1.5 text-[13px] font-medium text-text">Condition</div>
           <ConditionPicker name={product.name} value={row.state} onChange={(state) => onChange({ state })} />
+          {isBad(row) && (
+            <div className="mt-4">
+              <div className="mb-1.5 text-[13px] font-medium text-text">Give the shop</div>
+              <div role="group" aria-label={`What the shop gets for ${product.name}`} className="grid grid-cols-2 gap-2">
+                {GIVE.map((g) => (
+                  <button key={g.key} type="button" aria-pressed={row.give === g.key} onClick={() => onChange({ give: g.key })}
+                    className={cn("rounded-lg border px-2 py-2 text-sm font-medium",
+                      row.give === g.key ? "border-primary bg-primary-soft text-primary-text" : "border-slate-300 bg-surface hover:border-slate-400")}>
+                    {g.label}
+                  </button>
+                ))}
+              </div>
+              {row.give === "replacement" && (
+                <p className={cn("mt-1.5 text-xs", available >= total ? "text-slate-500" : "text-red-700")}>
+                  Same product, new. {available > 0 ? `${fmtQty(available)} in stock.` : "Out of stock now: it stays pending until you give it."}
+                </p>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

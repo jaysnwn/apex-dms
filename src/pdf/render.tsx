@@ -4,7 +4,7 @@ import { renderToBuffer } from "@react-pdf/renderer";
 import { createClient } from "@/lib/supabase/server";
 import { registerFonts, type Company } from "./base";
 import { InvoiceBundlePdf, InvoicePdf, type InvoicePdfData } from "./invoice";
-import { DeliveryNotePdf, PickingPdf, PurchasePdf, ReceiptPdf, type PurchasePdfData } from "./documents";
+import { DeliveryNotePdf, PickingPdf, PurchasePdf, ReceiptPdf, ReplacementPdf, type PurchasePdfData } from "./documents";
 import { AccountStatementPdf } from "./account-statement";
 import { SCOPE_LABEL, readPeriod, statementFilename, type StatementScope } from "@/lib/account-statement";
 import { statementEntries, statementShops, statementSubject } from "@/lib/account-statement-data";
@@ -16,6 +16,7 @@ import type { Tables } from "@/lib/supabase/database.types";
 import { getCompanyLogoFile } from "@/lib/branding";
 import { fetchMedia } from "@/lib/media";
 import { brandTone } from "@/lib/brand-style";
+import { RETURN_CONDITION } from "@/lib/status";
 import { allRows } from "@/lib/all-rows";
 import { cachedFile } from "@/lib/file-cache";
 export type { PdfKind };
@@ -190,6 +191,34 @@ export async function renderPdf(kind: PdfKind, id: string, params: URLSearchPara
     const buffer = await renderToBuffer(<InvoicePdf data={data} />);
     const snap = inv.retailer_snapshot as { shop_name: string; mobile: string };
     return { buffer, filename: `${safe(cn.credit_note_no)}.pdf`, phone: snap.mobile, shareText: `Credit note ${cn.credit_note_no} for ₹${Number(cn.grand_total).toLocaleString("en-IN")} against invoice ${inv.invoice_no}. — ${co.legal_name}` };
+  }
+
+  if (kind === "replacement") {
+    const { data: rep } = await supabase.from("replacements").select("*").eq("id", id).maybeSingle();
+    if (!rep) return null;
+    const [{ data: r }, { data: items }, brand] = await Promise.all([
+      supabase.from("retailers").select("shop_name, owner_name, code, mobile, billing_address, billing_city, billing_pincode").eq("id", rep.retailer_id).single(),
+      supabase.from("returned_items").select("product_name, sku, unit_code, invoice_no, condition, problem, qty, given_qty, waiting_qty").eq("replacement_id", id).order("product_name").order("id"),
+      brandInfo(supabase, rep.brand_id),
+    ]);
+    if (!r) return null;
+    const lines = (items ?? []).map((i) => ({
+      product_name: i.product_name ?? "", sku: i.sku ?? "", unit_code: i.unit_code ?? "", invoice_no: i.invoice_no ?? "",
+      problem: i.problem ?? RETURN_CONDITION[i.condition ?? "not_stocked"].label, qty: Number(i.qty), given: Number(i.given_qty), waiting: Number(i.waiting_qty),
+    }));
+    const given = lines.reduce((t, l) => t + l.given, 0);
+    const waiting = lines.reduce((t, l) => t + l.waiting, 0);
+    const buffer = await renderToBuffer(<ReplacementPdf data={{
+      company: co, replacement_no: rep.replacement_no, date: rep.replace_date, note: rep.note, lines,
+      brand: brand ? { name: brand.name, gst: brand.gst ?? false } : null,
+      shop: { shop_name: r.shop_name, owner_name: r.owner_name, mobile: r.mobile, code: r.code, address: r.billing_address, city: r.billing_city, pincode: r.billing_pincode },
+    }} />);
+    return {
+      buffer,
+      filename: `${safe(rep.replacement_no)}.pdf`,
+      phone: r.mobile ?? undefined,
+      shareText: `Dear ${r.shop_name}, replacement slip ${rep.replacement_no}: ${given > 0 ? `${given} new item${given === 1 ? "" : "s"} given` : "faulty item received"}${waiting > 0 ? `, ${waiting} pending until in stock` : ""}. No charge. — ${co.legal_name}`,
+    };
   }
 
   if (kind === "receipt") {

@@ -19,7 +19,7 @@ export const SCREENS = [
   "/command", "/command/salesman/[id]",
   "/payments", "/payments/[id]", "/payments/new", "/payments/office", "/payments/outstanding", "/payments/promises", "/payments/verify",
   "/products", "/products/[id]", "/products/[id]/edit", "/products/new", "/products/settings",
-  "/purchases", "/purchases/[id]", "/purchases/[id]/edit", "/purchases/bills", "/purchases/new", "/purchases/orders",
+  "/purchases", "/purchases/[id]", "/purchases/[id]/edit", "/purchases/bills", "/purchases/new", "/purchases/orders", "/purchases/group",
   "/purchases/payables", "/purchases/payments", "/purchases/payments/[id]", "/purchases/payments/new", "/purchases/receive",
   "/purchases/reorder", "/purchases/suppliers", "/purchases/suppliers/[id]", "/purchases/suppliers/[id]/edit", "/purchases/suppliers/new",
   "/reports", "/reports/[key]", "/reports/statements",
@@ -33,11 +33,17 @@ export const SCREENS = [
   "/supply/orders/new", "/supply/receiving", "/supply/shipments", "/supply/shipments/[id]", "/supply/shipments/[id]/edit",
   "/supply/shipments/new", "/supply/money", "/supply/money/bills/[id]", "/supply/money/bills/new", "/supply/money/payments/[id]",
   "/supply/money/payments/new", "/command/supply", "/command/business",
+  "/supply/packaging", "/supply/packaging/new", "/supply/packaging/[id]", "/supply/packaging/[id]/edit", "/supply/packaging/[id]/items/new",
+  "/supply/packaging/items/[id]", "/supply/packaging/items/[id]/edit",
+  "/supply/costing", "/supply/costing/[productId]", "/supply/packing", "/supply/packing/new", "/supply/packing/[id]",
+  "/supply/transfers", "/supply/transfers/new", "/supply/transfers/[id]",
+  "/supply/quotations", "/supply/quotations/new", "/supply/quotations/[id]",
 ];
 
 // A level that has no screen of its own, and the screen that stands for it.
 const STANDS_FOR: Record<string, string> = {
   "/sales/orders": "/sales/quotations",
+  "/supply/packaging/items": "/supply/packaging",
 };
 
 // Pages that only send you on to one of their own screens (Purchases opens Orders,

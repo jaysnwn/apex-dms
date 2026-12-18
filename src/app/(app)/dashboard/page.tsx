@@ -18,6 +18,7 @@ import { Reveal } from "@/components/anim/reveal";
 import { ColumnChart, RankBars } from "@/components/charts";
 import { SERIES } from "@/lib/chart-colors";
 import { allRows } from "@/lib/all-rows";
+import { ReadyToBill } from "./ready-to-bill";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -114,6 +115,7 @@ async function OfficeDash({ showProfit }: { showProfit: boolean }) {
 
   return (
     <div className="space-y-6">
+      {showProfit && <ReadyToBill />}
       <section aria-labelledby="dash-attn">
         <h2 id="dash-attn" className="mb-3 text-sm font-medium text-text-2">Needs attention</h2>
         <Reveal className="grid grid-cols-2 gap-3 lg:grid-cols-4">

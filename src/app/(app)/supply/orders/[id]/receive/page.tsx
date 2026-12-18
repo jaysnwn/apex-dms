@@ -15,7 +15,7 @@ export default async function ReceiveSupplyOrderPage({ params, searchParams }: {
   if (!o) notFound();
   if (!["approved", "ordered", "in_production", "ready", "partly_received"].includes(o.status)) redirect(`/supply/orders/${id}`);
   const [{ data: lines }, { data: warehouses }] = await Promise.all([
-    supabase.from("supply_order_lines").select("id, line_no, qty, received_qty, short_qty, products(name, sku, unit_code)").eq("order_id", id).order("line_no"),
+    supabase.from("supply_order_lines").select("id, line_no, qty, received_qty, short_qty, products(name, sku, unit_code), packaging_versions(version_no, item_id)").eq("order_id", id).order("line_no"),
     supabase.from("warehouses").select("id, name, site").eq("is_active", true).in("purpose", ["qc_hold", "receiving"]).order("name"),
   ]);
   const lineIds = (lines ?? []).map((l) => l.id);
@@ -55,7 +55,8 @@ export default async function ReceiveSupplyOrderPage({ params, searchParams }: {
       defaultShipmentId={list.some((x) => x.id === shipment) ? shipment! : list.length === 1 ? list[0].id : null}
       lines={(lines ?? []).map((l) => {
         const p = l.products as unknown as { name: string; sku: string; unit_code: string };
-        return { id: l.id, name: p.name, sku: p.sku, unit: p.unit_code, open: Number(l.qty) - Number(l.received_qty) - Number(l.short_qty), ordered: Number(l.qty) };
+        const pv = l.packaging_versions as unknown as { version_no: number; item_id: string } | null;
+        return { id: l.id, name: p.name, sku: p.sku, unit: p.unit_code, open: Number(l.qty) - Number(l.received_qty) - Number(l.short_qty), ordered: Number(l.qty), design: pv ? { no: pv.version_no, itemId: pv.item_id } : null };
       })}
     />
   );

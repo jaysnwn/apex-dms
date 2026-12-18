@@ -11,7 +11,7 @@ export default async function ExpenseCategoriesPage() {
   await requireRole("super_admin", "manager");
   const supabase = await createClient();
   const [{ data: cats }, { data: used }] = await Promise.all([
-    supabase.from("expense_categories").select("id, code, name, receipt_required, route_required, approval_required, auto_approve_limit, is_active, sort_order").order("sort_order").order("name"),
+    supabase.from("expense_categories").select("id, code, name, receipt_required, route_required, approval_required, auto_approve_limit, is_active, sort_order, in_product_cost").order("sort_order").order("name"),
     supabase.from("expenses").select("category_id").limit(10000),
   ]);
   const counts: Record<string, number> = {};

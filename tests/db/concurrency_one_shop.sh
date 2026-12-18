@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Ten kinds of office work on one shop at the same moment: edits, payments, returns,
-# write-offs, re-allocations, new invoices, date changes, 25 of each. Before 0062
+# Eleven kinds of office work on one shop at the same moment: edits, payments, returns,
+# replacements, write-offs, re-allocations, new invoices, date changes, 25 of each. Before 0062
 # about 160 of them were refused with "deadlock detected"; now none may be, and no
 # invoice may end below zero.
 # Usage: PGHOST=/tmp PGPORT=5544 PGUSER=postgres tests/db/concurrency_one_shop.sh
@@ -52,13 +52,15 @@ run cn "with x as (select $inv id) select public.create_credit_note(x.id, 'test'
 run ret "with x as (select $inv id) select public.record_shop_return((select v from zz where k='shop'), (select jsonb_agg(jsonb_build_object('invoice_line_id', l.id, 'qty', 1, 'condition','good')) from public.invoice_lines l where l.invoice_id = x.id)) from x;"
 run wo "select public.write_off_invoice($inv, 1, 'rounding');"
 run re "select public.reallocate_payment((select v from zz where k='pay' order by random() limit 1), null);"
+run swap "with x as (select $inv id) select public.record_return((select v from zz where k='shop'), (select jsonb_agg(jsonb_build_object('invoice_line_id', l.id, 'qty', 1, 'condition','damaged','give','replacement')) from public.invoice_lines l where l.invoice_id = x.id)) from x;"
 run conf "select public.confirm_order((select v from zz where k='quote' and not exists (select 1 from public.invoices i where i.order_id = v) order by random() limit 1), true, true);"
 run date "select public.change_invoice_date($inv, (now() at time zone 'Asia/Kolkata')::date - (random()*3)::int, 'test');"
 wait
 dead=$(cat "$OUT"/* | grep -c "deadlock detected" || true)
-other=$(cat "$OUT"/* | grep ERROR | grep -v -E "deadlock detected|written off|has a return|already the invoice date|Someone else is changing|can still be returned|Nothing is left|cannot be after|financial year|Only ₹" || true)
+other=$(cat "$OUT"/* | grep ERROR | grep -v -E "deadlock detected|written off|has a return|already the invoice date|Someone else is changing|can still be returned|can be replaced|waiting for a replacement|Nothing is left|cannot be after|financial year|Only ₹" || true)
 below=$($P -c "select count(*) from public.invoice_balances where balance < 0")
-echo "   deadlocks: $dead, invoices below zero: $below"
+neg=$($P -c "select count(*) from public.stock_on_hand where on_hand < 0")
+echo "   deadlocks: $dead, invoices below zero: $below, stock below zero: $neg"
 [ -z "$other" ] || { echo "FAIL: $other" | head -5; exit 1; }
-[ "$dead" = "0" ] && [ "$below" = "0" ] || { echo "FAIL"; exit 1; }
+[ "$dead" = "0" ] && [ "$below" = "0" ] && [ "$neg" = "0" ] || { echo "FAIL"; exit 1; }
 echo "ok  one shop, everyone at once"

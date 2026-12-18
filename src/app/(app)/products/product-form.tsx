@@ -45,7 +45,7 @@ export function ProductForm({
   product, brands, defaultBrandId, categories, units, warehouses, supplyChain = false,
 }: {
   product?: ProductRow;
-  brands: Option[];
+  brands: (Option & { supplyChain?: boolean })[];
   defaultBrandId: string;
   categories: BrandOption[];
   units: { code: string; name: string }[];
@@ -59,6 +59,9 @@ export function ProductForm({
   const cats = categories.filter((c) => c.brand_id === brand);
   const whs = warehouses.filter((w) => w.brand_id === null || w.brand_id === brand);
   const brandName = brands.find((b) => b.id === brand)?.name ?? "";
+  // A brand kept out of the supply chain (e.g. BLUEI at CONQRETE CORP) is only
+  // bought and sold: no parts or packaging, so no item type.
+  const brandInSupply = supplyChain && (brands.find((b) => b.id === brand)?.supplyChain ?? true);
 
   return (
     <ActionForm action={saveProduct} submitLabel={isNew ? "Create product" : "Save product"}>
@@ -95,7 +98,7 @@ export function ProductForm({
           <Label htmlFor="hsn_code" hint="printed on GST invoice">HSN code</Label>
           <Input id="hsn_code" name="hsn_code" defaultValue={product?.hsn_code ?? ""} inputMode="numeric" maxLength={8} />
         </div>
-        {supplyChain && (
+        {brandInSupply && (
           <div>
             <Label htmlFor="item_type" hint="only finished goods can be sold">Item type</Label>
             <Select id="item_type" name="item_type" defaultValue={product?.item_type ?? "finished"}>
