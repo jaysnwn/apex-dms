@@ -1106,6 +1106,704 @@ export type Database = {
           },
         ];
       };
+      hr_advances: {
+        Row: {
+          amount: number;
+          created_at: string;
+          created_by: string | null;
+          employee_id: string;
+          given_on: string;
+          id: string;
+          method: Database["public"]["Enums"]["payment_method"];
+          monthly_recovery: number;
+          note: string | null;
+          reference: string | null;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          created_at?: string;
+          created_by?: string | null;
+          employee_id: string;
+          given_on: string;
+          id?: string;
+          method?: Database["public"]["Enums"]["payment_method"];
+          monthly_recovery: number;
+          note?: string | null;
+          reference?: string | null;
+          tenant_id: string;
+        };
+        Update: {
+          amount?: number;
+          created_at?: string;
+          created_by?: string | null;
+          employee_id?: string;
+          given_on?: string;
+          id?: string;
+          method?: Database["public"]["Enums"]["payment_method"];
+          monthly_recovery?: number;
+          note?: string | null;
+          reference?: string | null;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hr_advances_tenant_id_employee_id_fkey";
+            columns: ["tenant_id", "employee_id"];
+            isOneToOne: false;
+            referencedRelation: "hr_employees";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "hr_advances_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      hr_attendance: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          day: string;
+          employee_id: string;
+          id: string;
+          mark: string;
+          note: string | null;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          day: string;
+          employee_id: string;
+          id?: string;
+          mark: string;
+          note?: string | null;
+          tenant_id: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          day?: string;
+          employee_id?: string;
+          id?: string;
+          mark?: string;
+          note?: string | null;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hr_attendance_tenant_id_employee_id_fkey";
+            columns: ["tenant_id", "employee_id"];
+            isOneToOne: false;
+            referencedRelation: "hr_employees";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "hr_attendance_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      hr_employees: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          department: string | null;
+          designation: string | null;
+          emp_code: string;
+          exit_date: string | null;
+          full_name: string;
+          id: string;
+          incentive: boolean;
+          join_date: string;
+          mobile: string | null;
+          notes: string | null;
+          pay_mode: string | null;
+          tenant_id: string;
+          updated_at: string;
+          user_id: string | null;
+          weekly_offs: number[];
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          department?: string | null;
+          designation?: string | null;
+          emp_code: string;
+          exit_date?: string | null;
+          full_name: string;
+          id?: string;
+          incentive?: boolean;
+          join_date: string;
+          mobile?: string | null;
+          notes?: string | null;
+          pay_mode?: string | null;
+          tenant_id: string;
+          updated_at?: string;
+          user_id?: string | null;
+          weekly_offs?: number[];
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          department?: string | null;
+          designation?: string | null;
+          emp_code?: string;
+          exit_date?: string | null;
+          full_name?: string;
+          id?: string;
+          incentive?: boolean;
+          join_date?: string;
+          mobile?: string | null;
+          notes?: string | null;
+          pay_mode?: string | null;
+          tenant_id?: string;
+          updated_at?: string;
+          user_id?: string | null;
+          weekly_offs?: number[];
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hr_employees_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "hr_employees_tenant_id_user_id_fkey";
+            columns: ["tenant_id", "user_id"];
+            isOneToOne: true;
+            referencedRelation: "tenant_members";
+            referencedColumns: ["tenant_id", "user_id"];
+          },
+        ];
+      };
+      hr_holidays: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          holiday_date: string;
+          id: string;
+          name: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          holiday_date: string;
+          id?: string;
+          name: string;
+          tenant_id: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          holiday_date?: string;
+          id?: string;
+          name?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hr_holidays_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      hr_leave_adjustments: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          days: number;
+          employee_id: string;
+          fy: string;
+          id: string;
+          leave_type_id: string;
+          reason: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          days: number;
+          employee_id: string;
+          fy: string;
+          id?: string;
+          leave_type_id: string;
+          reason: string;
+          tenant_id: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          days?: number;
+          employee_id?: string;
+          fy?: string;
+          id?: string;
+          leave_type_id?: string;
+          reason?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hr_leave_adjustments_tenant_id_employee_id_fkey";
+            columns: ["tenant_id", "employee_id"];
+            isOneToOne: false;
+            referencedRelation: "hr_employees";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "hr_leave_adjustments_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "hr_leave_adjustments_tenant_id_leave_type_id_fkey";
+            columns: ["tenant_id", "leave_type_id"];
+            isOneToOne: false;
+            referencedRelation: "hr_leave_types";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      hr_leave_types: {
+        Row: {
+          carry_forward: number;
+          code: string;
+          created_at: string;
+          half_day: boolean;
+          id: string;
+          is_active: boolean;
+          is_paid: boolean;
+          name: string;
+          sort_order: number;
+          tenant_id: string;
+          yearly_days: number | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          carry_forward?: number;
+          code: string;
+          created_at?: string;
+          half_day?: boolean;
+          id?: string;
+          is_active?: boolean;
+          is_paid: boolean;
+          name: string;
+          sort_order?: number;
+          tenant_id: string;
+          yearly_days?: number | null;
+        };
+        Update: {
+          carry_forward?: number;
+          code?: string;
+          created_at?: string;
+          half_day?: boolean;
+          id?: string;
+          is_active?: boolean;
+          is_paid?: boolean;
+          name?: string;
+          sort_order?: number;
+          tenant_id?: string;
+          yearly_days?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hr_leave_types_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      hr_leaves: {
+        Row: {
+          applied_at: string;
+          applied_by: string | null;
+          days: number;
+          decided_at: string | null;
+          decided_by: string | null;
+          decision_note: string | null;
+          employee_id: string;
+          from_date: string;
+          half_day: boolean;
+          id: string;
+          leave_type_id: string;
+          reason: string | null;
+          status: string;
+          tenant_id: string;
+          to_date: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          applied_at?: string;
+          applied_by?: string | null;
+          days: number;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_note?: string | null;
+          employee_id: string;
+          from_date: string;
+          half_day?: boolean;
+          id?: string;
+          leave_type_id: string;
+          reason?: string | null;
+          status?: string;
+          tenant_id: string;
+          to_date: string;
+        };
+        Update: {
+          applied_at?: string;
+          applied_by?: string | null;
+          days?: number;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_note?: string | null;
+          employee_id?: string;
+          from_date?: string;
+          half_day?: boolean;
+          id?: string;
+          leave_type_id?: string;
+          reason?: string | null;
+          status?: string;
+          tenant_id?: string;
+          to_date?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hr_leaves_tenant_id_employee_id_fkey";
+            columns: ["tenant_id", "employee_id"];
+            isOneToOne: false;
+            referencedRelation: "hr_employees";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "hr_leaves_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "hr_leaves_tenant_id_leave_type_id_fkey";
+            columns: ["tenant_id", "leave_type_id"];
+            isOneToOne: false;
+            referencedRelation: "hr_leave_types";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      hr_payroll_runs: {
+        Row: {
+          approved_at: string | null;
+          approved_by: string | null;
+          calculated_at: string | null;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          month: string;
+          skipped: NonNullable<Json>;
+          status: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          approved_at?: string | null;
+          approved_by?: string | null;
+          calculated_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          month: string;
+          skipped?: NonNullable<Json>;
+          status?: string;
+          tenant_id: string;
+        };
+        Update: {
+          approved_at?: string | null;
+          approved_by?: string | null;
+          calculated_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          month?: string;
+          skipped?: NonNullable<Json>;
+          status?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hr_payroll_runs_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      hr_payslip_lines: {
+        Row: {
+          advance_id: string | null;
+          amount: number;
+          created_at: string;
+          edited: boolean;
+          id: string;
+          incentive_payout_id: string | null;
+          kind: string;
+          label: string;
+          payslip_id: string;
+          sort_order: number;
+          source: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          advance_id?: string | null;
+          amount: number;
+          created_at?: string;
+          edited?: boolean;
+          id?: string;
+          incentive_payout_id?: string | null;
+          kind: string;
+          label: string;
+          payslip_id: string;
+          sort_order?: number;
+          source?: string;
+          tenant_id: string;
+        };
+        Update: {
+          advance_id?: string | null;
+          amount?: number;
+          created_at?: string;
+          edited?: boolean;
+          id?: string;
+          incentive_payout_id?: string | null;
+          kind?: string;
+          label?: string;
+          payslip_id?: string;
+          sort_order?: number;
+          source?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hr_payslip_lines_tenant_id_advance_id_fkey";
+            columns: ["tenant_id", "advance_id"];
+            isOneToOne: false;
+            referencedRelation: "hr_advance_list";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "hr_payslip_lines_tenant_id_advance_id_fkey";
+            columns: ["tenant_id", "advance_id"];
+            isOneToOne: false;
+            referencedRelation: "hr_advances";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "hr_payslip_lines_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "hr_payslip_lines_tenant_id_incentive_payout_id_fkey";
+            columns: ["tenant_id", "incentive_payout_id"];
+            isOneToOne: false;
+            referencedRelation: "incentive_payouts";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "hr_payslip_lines_tenant_id_payslip_id_fkey";
+            columns: ["tenant_id", "payslip_id"];
+            isOneToOne: false;
+            referencedRelation: "hr_payslips";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      hr_payslips: {
+        Row: {
+          absent_days: number;
+          base_pay: number;
+          days_in_month: number;
+          deductions: number;
+          earnings: number;
+          employee_id: string;
+          holiday_days: number;
+          id: string;
+          month: string;
+          net_pay: number;
+          not_employed_days: number;
+          paid_at: string | null;
+          paid_by: string | null;
+          paid_leave_days: number;
+          paid_method: Database["public"]["Enums"]["payment_method"] | null;
+          paid_on: string | null;
+          paid_reference: string | null;
+          pay_type: string;
+          payable_days: number;
+          rate: number;
+          run_id: string;
+          tenant_id: string;
+          unpaid_leave_days: number;
+          updated_at: string;
+          weekly_off_days: number;
+          worked_days: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          absent_days?: number;
+          base_pay?: number;
+          days_in_month: number;
+          deductions?: number;
+          earnings?: number;
+          employee_id: string;
+          holiday_days?: number;
+          id?: string;
+          month: string;
+          net_pay?: number;
+          not_employed_days?: number;
+          paid_at?: string | null;
+          paid_by?: string | null;
+          paid_leave_days?: number;
+          paid_method?: Database["public"]["Enums"]["payment_method"] | null;
+          paid_on?: string | null;
+          paid_reference?: string | null;
+          pay_type: string;
+          payable_days?: number;
+          rate: number;
+          run_id: string;
+          tenant_id: string;
+          unpaid_leave_days?: number;
+          updated_at?: string;
+          weekly_off_days?: number;
+          worked_days?: number;
+        };
+        Update: {
+          absent_days?: number;
+          base_pay?: number;
+          days_in_month?: number;
+          deductions?: number;
+          earnings?: number;
+          employee_id?: string;
+          holiday_days?: number;
+          id?: string;
+          month?: string;
+          net_pay?: number;
+          not_employed_days?: number;
+          paid_at?: string | null;
+          paid_by?: string | null;
+          paid_leave_days?: number;
+          paid_method?: Database["public"]["Enums"]["payment_method"] | null;
+          paid_on?: string | null;
+          paid_reference?: string | null;
+          pay_type?: string;
+          payable_days?: number;
+          rate?: number;
+          run_id?: string;
+          tenant_id?: string;
+          unpaid_leave_days?: number;
+          updated_at?: string;
+          weekly_off_days?: number;
+          worked_days?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hr_payslips_tenant_id_employee_id_fkey";
+            columns: ["tenant_id", "employee_id"];
+            isOneToOne: false;
+            referencedRelation: "hr_employees";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "hr_payslips_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "hr_payslips_tenant_id_run_id_fkey";
+            columns: ["tenant_id", "run_id"];
+            isOneToOne: false;
+            referencedRelation: "hr_payroll_runs";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      hr_salaries: {
+        Row: {
+          amount: number;
+          created_at: string;
+          created_by: string | null;
+          effective_from: string;
+          employee_id: string;
+          id: string;
+          note: string | null;
+          pay_type: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          created_at?: string;
+          created_by?: string | null;
+          effective_from: string;
+          employee_id: string;
+          id?: string;
+          note?: string | null;
+          pay_type: string;
+          tenant_id: string;
+        };
+        Update: {
+          amount?: number;
+          created_at?: string;
+          created_by?: string | null;
+          effective_from?: string;
+          employee_id?: string;
+          id?: string;
+          note?: string | null;
+          pay_type?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hr_salaries_tenant_id_employee_id_fkey";
+            columns: ["tenant_id", "employee_id"];
+            isOneToOne: false;
+            referencedRelation: "hr_employees";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "hr_salaries_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       incentive_payouts: {
         Row: {
           approved_at: string;
@@ -7246,6 +7944,41 @@ export type Database = {
         ComputedFields: never;
         Relationships: [];
       };
+      hr_advance_list: {
+        Row: {
+          amount: number;
+          created_at: string;
+          emp_code: string;
+          employee_id: string;
+          full_name: string;
+          given_on: string;
+          id: string;
+          method: Database["public"]["Enums"]["payment_method"];
+          monthly_recovery: number;
+          note: string | null;
+          outstanding: number | null;
+          recovered: number | null;
+          reference: string | null;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "hr_advances_tenant_id_employee_id_fkey";
+            columns: ["tenant_id", "employee_id"];
+            isOneToOne: false;
+            referencedRelation: "hr_employees";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "hr_advances_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       inventory_valuation: {
         Row: {
           avg_cost: number | null;
@@ -7780,6 +8513,17 @@ export type Database = {
         Args: { p_cost: number; p_margin_pct: number; p_product_id: string };
         Returns: number;
       };
+      apply_leave: {
+        Args: {
+          p_employee: string;
+          p_from: string;
+          p_half?: boolean;
+          p_reason?: string;
+          p_to: string;
+          p_type: string;
+        };
+        Returns: string;
+      };
       apply_supply_payment: {
         Args: { p_amount: number; p_bill_id: string; p_payment_id: string };
         Returns: undefined;
@@ -7814,6 +8558,7 @@ export type Database = {
       can_see_expense: { Args: { p_brand: string; p_employee: string }; Returns: boolean };
       can_see_retailer: { Args: { p_retailer_id: string }; Returns: boolean };
       cancel_invoice: { Args: { p_invoice_id: string; p_reason: string }; Returns: undefined };
+      cancel_leave: { Args: { p_leave: string; p_note?: string }; Returns: undefined };
       cancel_packing: { Args: { p_job_id: string; p_reason: string }; Returns: undefined };
       cancel_purchase: { Args: { p_purchase_id: string; p_reason: string }; Returns: undefined };
       cancel_refund: { Args: { p_reason: string; p_refund_id: string }; Returns: undefined };
@@ -7899,6 +8644,10 @@ export type Database = {
         Returns: string;
       };
       dearmor: { Args: { "": string }; Returns: string };
+      decide_leave: {
+        Args: { p_approve: boolean; p_leave: string; p_note?: string };
+        Returns: undefined;
+      };
       decide_packaging_sample: {
         Args: { p_note?: string; p_result: string; p_sample_id: string };
         Returns: undefined;
@@ -8025,6 +8774,18 @@ export type Database = {
       gen_random_uuid: { Args: Record<PropertyKey, never>; Returns: string };
       gen_salt: { Args: { "": string }; Returns: string };
       generate_route_visits: { Args: { p_date: string; p_route?: string }; Returns: number };
+      give_advance: {
+        Args: {
+          p_amount: number;
+          p_date: string;
+          p_employee: string;
+          p_method?: Database["public"]["Enums"]["payment_method"];
+          p_monthly: number;
+          p_note?: string;
+          p_reference?: string;
+        };
+        Returns: string;
+      };
       give_replacement: { Args: { p_replacement_id: string }; Returns: number };
       give_replacement_line: { Args: { p_line_id: string }; Returns: number };
       group_invoice_feed: {
@@ -8065,6 +8826,104 @@ export type Database = {
       };
       gst_brand_ids: { Args: Record<PropertyKey, never>; Returns: string[] };
       has_role: { Args: { p_roles: Database["public"]["Enums"]["app_role"][] }; Returns: boolean };
+      hr_add_usual_leave_types: { Args: Record<PropertyKey, never>; Returns: number };
+      hr_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      hr_calc_payslip: { Args: { p_employee: string; p_run: string }; Returns: string };
+      hr_check_unlocked: { Args: { p_from: string; p_to: string }; Returns: undefined };
+      hr_days: {
+        Args: { p_employee: string; p_from: string; p_to: string };
+        Returns: {
+          absent: number;
+          day: string;
+          holiday: string;
+          kind: string;
+          leave_code: string;
+          leave_id: string;
+          leave_type_id: string;
+          paid_leave: number;
+          unpaid_leave: number;
+          worked: number;
+        }[];
+      };
+      hr_fy_start: { Args: { p_fy: string }; Returns: string };
+      hr_leave_balance: {
+        Args: { p_employee: string; p_fy: string; p_type: string };
+        Returns: {
+          adjusted: number;
+          available: number;
+          balance: number;
+          carried: number;
+          entitled: number;
+          pending: number;
+          taken: number;
+        }[];
+      };
+      hr_leave_balances: {
+        Args: { p_employee: string; p_fy: string };
+        Returns: {
+          adjusted: number;
+          available: number;
+          balance: number;
+          carried: number;
+          code: string;
+          entitled: number;
+          is_paid: boolean;
+          leave_type_id: string;
+          name: string;
+          pending: number;
+          taken: number;
+          yearly_days: number;
+        }[];
+      };
+      hr_leave_days: {
+        Args: { p_employee: string; p_from: string; p_half?: boolean; p_to: string };
+        Returns: number;
+      };
+      hr_mark_day: {
+        Args: { p_day: string; p_employee: string; p_mark: string; p_note?: string };
+        Returns: undefined;
+      };
+      hr_month_locked: { Args: { p_day: string }; Returns: boolean };
+      hr_my_employee_id: { Args: Record<PropertyKey, never>; Returns: string };
+      hr_my_leave_url: { Args: { p_user: string }; Returns: string };
+      hr_notify_admins: {
+        Args: {
+          p_body: string;
+          p_dedupe: string;
+          p_except: string;
+          p_kind: string;
+          p_title: string;
+          p_url: string;
+        };
+        Returns: undefined;
+      };
+      hr_payroll_calc: { Args: { p_month: string }; Returns: string };
+      hr_payslip_totals: { Args: { p_payslip: string }; Returns: undefined };
+      hr_recount_leaves: {
+        Args: { p_employee: string; p_from: string; p_to: string };
+        Returns: undefined;
+      };
+      hr_run_open: { Args: { p_run: string }; Returns: boolean };
+      hr_salary_for: {
+        Args: { p_employee: string; p_month: string };
+        Returns: {
+          amount: number;
+          created_at: string;
+          created_by: string | null;
+          effective_from: string;
+          employee_id: string;
+          id: string;
+          note: string | null;
+          pay_type: string;
+          tenant_id: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "hr_salaries";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       incentive_collection_amount: { Args: { p_pct: number; p_slabs: Json }; Returns: number };
       incentive_scheme_for: {
         Args: { p_month: string };
@@ -8281,6 +9140,30 @@ export type Database = {
       };
       password_reset_allowed: { Args: { p_user: string }; Returns: boolean };
       payment_refund_guard: { Args: { p_payment_id: string }; Returns: undefined };
+      payroll_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      payroll_approve: { Args: { p_month: string }; Returns: undefined };
+      payroll_calculate: { Args: { p_month: string }; Returns: number };
+      payroll_reopen: { Args: { p_month: string }; Returns: undefined };
+      payslip_line_delete: { Args: { p_line: string }; Returns: undefined };
+      payslip_line_save: {
+        Args: {
+          p_amount: number;
+          p_kind: string;
+          p_label: string;
+          p_line: string;
+          p_payslip: string;
+        };
+        Returns: string;
+      };
+      payslip_pay: {
+        Args: {
+          p_date?: string;
+          p_method: Database["public"]["Enums"]["payment_method"];
+          p_payslip: string;
+          p_reference?: string;
+        };
+        Returns: undefined;
+      };
       pgp_armor_headers: { Args: { "": string }; Returns: Record<string, unknown>[] };
       plan_route: {
         Args: { p_date: string; p_notes?: string; p_route_id: string; p_salesman_id: string };
