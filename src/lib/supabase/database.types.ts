@@ -7518,6 +7518,45 @@ export type Database = {
           },
         ];
       };
+      tv_screens: {
+        Row: {
+          created_at: string;
+          daily_target: number | null;
+          id: string;
+          is_active: boolean;
+          name: string;
+          tenant_id: string;
+          user_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          daily_target?: number | null;
+          id?: string;
+          is_active?: boolean;
+          name?: string;
+          tenant_id: string;
+          user_id?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          daily_target?: number | null;
+          id?: string;
+          is_active?: boolean;
+          name?: string;
+          tenant_id?: string;
+          user_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tv_screens_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       units: {
         Row: {
           code: string;
@@ -10049,6 +10088,9 @@ export type Database = {
         };
         Returns: string;
       };
+      tv_attach_login: { Args: { p_email: string; p_screen: string }; Returns: undefined };
+      tv_my_topic: { Args: Record<PropertyKey, never>; Returns: string };
+      tv_snapshot: { Args: Record<PropertyKey, never>; Returns: Json };
       undo_write_off: { Args: { p_reason: string; p_write_off_id: string }; Returns: undefined };
       verify_payments: { Args: { p_ids: string[] }; Returns: number };
       visit_check_in: {

@@ -1295,13 +1295,8 @@ end $$;
 revoke all on function public.hr_add_usual_leave_types() from public, anon;
 grant execute on function public.hr_add_usual_leave_types() to authenticated;
 
--- Every business already on the DMS starts with them.
-insert into public.hr_leave_types (tenant_id, code, name, is_paid, yearly_days, carry_forward, half_day, sort_order)
-select t.id, v.code, v.name, v.is_paid, v.yearly_days, v.carry_forward, true, v.sort_order
-  from public.tenants t
- cross join (values ('PL', 'Paid leave', true, 12::numeric, 12::numeric, 10),
-                    ('SL', 'Sick leave', true, 6::numeric, 0::numeric, 20),
-                    ('UL', 'Unpaid leave', false, null::numeric, 0::numeric, 30)) v(code, name, is_paid, yearly_days, carry_forward, sort_order);
+-- No leave types are written here: a migration changes no business data. Each business
+-- adds them once from HR -> Leave types ("Add Paid, Sick and Unpaid leave").
 
 -- -----------------------------------------------------------------------------
 -- Owners: every owner-rights function sits inside the fence
@@ -1351,8 +1346,5 @@ begin
                and pg_get_userbyid(p.proowner) <> 'app_definer'
                and p.proname not in (select * from public.platform_definer_allowlist())) then
     raise exception '0069 check failed: owner-rights function outside the fence';
-  end if;
-  if (select count(*) from public.hr_leave_types) <> 3 * (select count(*) from public.tenants) then
-    raise exception '0069 check failed: every business gets the three usual leave types';
   end if;
 end $$;

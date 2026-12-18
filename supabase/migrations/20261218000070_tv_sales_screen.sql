@@ -8,7 +8,7 @@ create table if not exists public.tv_screens (
   id           uuid primary key default gen_random_uuid(),
   tenant_id    uuid not null references public.tenants(id) on delete cascade,
   name         text not null default 'Office TV',
-  user_id      uuid unique references auth.users(id) on delete set null,
+  user_id      uuid unique,   -- an auth.users id; no foreign key, as no business table has a single-column one
   daily_target numeric check (daily_target is null or daily_target > 0),
   is_active    boolean not null default true,
   created_at   timestamptz not null default now()
@@ -17,6 +17,15 @@ comment on table public.tv_screens is 'Office TV sales screens. Row level securi
 comment on column public.tv_screens.user_id is 'The TV''s own login. It must not be a member of any business.';
 comment on column public.tv_screens.daily_target is 'Rupees for the day. Empty: the sum of the salesmen''s targets for today.';
 alter table public.tv_screens enable row level security;
+-- Stamped and audited like every business table; still no reading rights for logins.
+create trigger aa_tenant_stamp before insert or update of tenant_id on public.tv_screens
+  for each row execute function public.tenant_stamp();
+create trigger tv_screens_audit after insert or delete or update on public.tv_screens
+  for each row execute function public.audit_row();
+revoke all on public.tv_screens from public, anon, authenticated;
+create policy definer_tenant_fence on public.tv_screens for all to app_definer
+  using (tenant_id = (select public.current_tenant_id())) with check (tenant_id = (select public.current_tenant_id()));
+grant all on public.tv_screens to app_definer;
 create index if not exists tv_screens_tenant_idx on public.tv_screens (tenant_id) where is_active;
 
 -- Today's confirmed sales (IST) for the signed-in TV.
@@ -167,6 +176,28 @@ begin
 end
 $function$;
 revoke all on function public.tv_attach_login(uuid, text) from public, anon, authenticated;
+
+-- The TV login is a member of no business, so these owner-rights functions cannot sit
+-- inside the business fence; each one finds its screen (and so its business) itself.
+create or replace function public.platform_definer_allowlist()
+returns setof text language sql immutable set search_path = public as $$
+  select unnest(array[
+    'current_tenant_id', 'is_platform_admin', 'my_tenants',            -- decide the tenant
+    'is_tenant_member',
+    'current_app_role', 'has_role', 'is_active_user',                  -- role in that tenant
+    'handle_new_user', 'profile_sync_membership', 'guard_last_owner',  -- identity + membership
+    'tenant_stamp', 'audit_row', 'audit_log_tenant_default',           -- stamp / audit every row
+    'storage_object_tenant', 'storage_user_folder',                    -- storage paths
+    'tenant_public_profile',                                           -- branded login page
+    'member_tenant_count', 'find_user_id_by_email',                    -- not callable from the API
+    'system_health', 'report_app_error',                               -- ops (0025)
+    'rate_limit_hit',                                                  -- rate limits (0027)
+    'group_invoice_feed',                                              -- 0066, not callable from the API
+    'tv_snapshot', 'tv_my_topic', 'tv_on_order', 'tv_attach_login',    -- 0070, the TV login is in no business
+    'rls_auto_enable'                                                  -- Supabase-managed
+  ])
+$$;
+revoke all on function public.platform_definer_allowlist() from public, anon, authenticated;
 
 -- Setting up a TV:
 -- 1. Supabase dashboard > Authentication > Users > Add user: an email just for the TV, a password, auto-confirm.

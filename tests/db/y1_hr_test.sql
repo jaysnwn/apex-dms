@@ -20,7 +20,8 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002
 set role authenticated;
 do $$
 begin
-  assert (select count(*) from public.hr_leave_types) = 3, 'the three usual leave types';
+  assert (select count(*) from public.hr_leave_types) = 0, 'the migration adds no leave types (no business data)';
+  assert public.hr_add_usual_leave_types() = 3, 'the button adds the three usual leave types';
   assert public.hr_add_usual_leave_types() = 0, 'adding them again adds nothing';
   insert into public.hr_holidays (holiday_date, name) values ('2026-11-09', 'Diwali (test)');
   insert into public.hr_employees (full_name, join_date, designation) values ('Test Clerk', '2026-04-01', 'Clerk');
