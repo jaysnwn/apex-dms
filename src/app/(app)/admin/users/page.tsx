@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { ROLE_LABELS, ROLES, type AppRole } from "@/lib/roles";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { CreateUserForm, EditUserForm, type UserRow } from "./user-forms";
+import { TvLoginCard } from "./tv-form";
+import { readTvLogin } from "./tv-login";
 
 export const metadata: Metadata = { title: "Users" };
 
@@ -13,9 +15,10 @@ export default async function UsersPage() {
   // People of this business only, with their role and status here.
   const { data } = await supabase.rpc("list_members");
   const users = ((data ?? []) as (UserRow & { role: AppRole })[]);
-  const [{ data: brands }, { data: access }] = await Promise.all([
+  const [{ data: brands }, { data: access }, tv] = await Promise.all([
     supabase.from("brands").select("id, name").eq("is_active", true).order("name"),
     supabase.from("profile_brands").select("user_id, brand_id"),
+    readTvLogin(tenant.id).catch(() => null),
   ]);
   const brandList = brands ?? [];
   const accessOf = (id: string) => (access ?? []).filter((a) => a.user_id === id).map((a) => a.brand_id as string);
@@ -44,6 +47,15 @@ export default async function UsersPage() {
           If the email already has a login (for another organization), that person is added here and keeps their password.
         </p>
         <CreateUserForm brands={brandList} />
+      </Card>
+
+      <Card className="mb-8 p-5">
+        <h2 className="mb-1 font-semibold text-slate-900">Office TV</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          The TV&apos;s own login. On the TV, open the DMS sign-in page and sign in with it: the TV shows today&apos;s
+          sales live and stays signed in. It can see nothing else in the DMS.
+        </p>
+        <TvLoginCard tv={tv} />
       </Card>
 
       <h2 className="mb-3 text-sm font-semibold text-slate-900">All users ({users.length})</h2>

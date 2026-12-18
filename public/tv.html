@@ -226,11 +226,7 @@
   <div id="start">
     <h1>SALES FLOOR · LIVE</h1>
     <p id="startText">Connecting…</p>
-    <form id="loginForm" class="hidden" autocomplete="on">
-      <input id="email" type="email" placeholder="TV login email" autocomplete="username" required>
-      <input id="password" type="password" placeholder="Password" autocomplete="current-password" required>
-      <button id="loginBtn" type="submit">SIGN IN</button>
-    </form>
+    <button id="loginBtn" class="hidden" type="button">OPEN SIGN-IN</button>
     <button id="startBtn" class="hidden">START</button>
   </div>
 </div>
@@ -510,7 +506,7 @@ function poll() {
     if (snap.screen_id && snap.screen_id !== screenId) { screenId = snap.screen_id; connectLive(); }
   }).catch(function (e) {
     setStatus(); console.warn('poll failed', e);
-    if (e.code === '42501') signedOut('This login is not set up as a TV screen.');
+    if (e.code === '42501' || e.code === 'signed-out') signedOut(e.code === 'signed-out' ? '' : 'This login is not set up as a TV screen.');
     throw e;
   });
 }
@@ -848,16 +844,37 @@ function show(id, on) { $(id).className = on ? '' : 'hidden'; }
 function askToStart() {
   $('start').className = '';
   $('startText').innerHTML = 'Press <b>OK</b> on the remote to start. This switches on the sound.';
-  show('loginForm', false); show('startBtn', true); $('startBtn').focus();
+  show('loginBtn', false); show('startBtn', true); $('startBtn').focus();
   if (AUTOSTART || Sound.canAutoplay()) begin();
 }
 function signedOut(msg) {
   started = false;
   $('start').className = '';
-  $('startText').innerHTML = (msg ? '<span class="err">' + msg + '</span><br>' : '') + 'Sign in with the TV\'s own login. You only do this once.';
-  show('loginForm', true); show('startBtn', false);
-  if (client) client.auth.signOut().catch(function () {});
-  setTimeout(function () { $('email').focus(); }, 50);
+  $('startText').innerHTML = (msg ? '<span class="err">' + msg + '</span><br>' : '') +
+    'This TV is signed out.<br>Open the DMS sign-in page and sign in with the TV\'s login (Users \u2192 Office TV).';
+  show('loginBtn', true); show('startBtn', false);
+  setTimeout(function () { $('loginBtn').focus(); }, 50);
+}
+// The TV signs in on the DMS's own sign-in page, like every other login. This page
+// borrows that sign-in's access token from /api/tv/token (the server keeps the
+// session fresh); it never holds a password or a refresh token of its own.
+var tvToken = null, tvTokenUntil = 0;
+function getToken() {
+  if (tvToken && Date.now() < tvTokenUntil) return Promise.resolve(tvToken);
+  return fetch('/api/tv/token', { cache: 'no-store', credentials: 'same-origin' }).then(function (res) {
+    if (res.status === 401 || res.status === 403) {
+      tvToken = null;
+      var e = new Error('signed out'); e.code = res.status === 403 ? '42501' : 'signed-out'; throw e;
+    }
+    if (!res.ok) throw new Error('token HTTP ' + res.status);
+    return res.json();
+  }).then(function (j) {
+    tvToken = j.access_token;
+    // Use it until a minute before it runs out; one already that close is used for 15 seconds.
+    var left = j.expires_at * 1000 - Date.now();
+    tvTokenUntil = Date.now() + (left > 120000 ? left - 60000 : 15000);
+    return tvToken;
+  });
 }
 setInterval(tick, 1000); tick();
 render(false);
@@ -878,25 +895,18 @@ if (DEMO) {
   $('startText').innerHTML = '<span class="err">Could not reach the internet.</span><br>Check the TV\'s Wi-Fi, then reload this page.';
 } else {
   client = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, storageKey: 'sales-tv-login' }
+    accessToken: function () { return getToken().catch(function () { return tvToken; }); }
   });
-  client.auth.onAuthStateChange(function (event, session) {
-    if (session && client.realtime.setAuth) client.realtime.setAuth(session.access_token);
-  });
-  $('loginForm').addEventListener('submit', function (e) {
-    e.preventDefault();
-    $('loginBtn').textContent = 'SIGNING IN…';
-    client.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value }).then(function (r) {
-      $('loginBtn').textContent = 'SIGN IN';
-      $('password').value = '';
-      if (r.error) { signedOut('That email or password is wrong.'); return; }
-      begin();   // the sign-in press also switches on the sound
-    });
-  });
-  if (qs.get('logout') === '1') { signedOut('Signed out.'); }
-  else {
-    client.auth.getSession().then(function (r) {
-      if (r.data && r.data.session) askToStart(); else signedOut('');
+  $('loginBtn').addEventListener('click', function () { location.href = '/login?next=/tv.html'; });
+  if (qs.get('logout') === '1') {
+    // Sign the TV out on this device (the DMS's own sign-out).
+    var f = document.createElement('form'); f.method = 'POST'; f.action = '/auth/signout';
+    document.body.appendChild(f); f.submit();
+  } else {
+    getToken().then(function () { askToStart(); }).catch(function (e) {
+      if (e.code === '42501') signedOut('This login is not a TV login.');
+      else if (e.code === 'signed-out') signedOut('');
+      else $('startText').innerHTML = '<span class="err">Could not reach the DMS.</span><br>Check the TV\'s Wi-Fi, then reload this page.';
     });
   }
 }
