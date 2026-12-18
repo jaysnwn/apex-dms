@@ -20,8 +20,8 @@ export default async function CostingPage({ searchParams }: { searchParams: Prom
   const { view: v } = await searchParams;
   const view = VIEWS.find((x) => x.key === v)?.key ?? "set";
   const supabase = await createClient();
-  const { data: products } = await supabase.from("products").select("id, name, sku, retailer_price, retailer_price_mode, gst_rate")
-    .is("item_type", null).eq("is_active", true).order("name");
+  const { data: products } = await supabase.from("products").select("id, name, sku, retailer_price, retailer_price_mode, gst_rate, brands!inner(supply_chain)")
+    .is("item_type", null).eq("is_active", true).eq("brands.supply_chain", true).order("name");
   const [costs, { data: costCats }] = await Promise.all([
     loadProductCosts((products ?? []).map((p) => p.id)),
     supabase.from("expense_categories").select("name").eq("in_product_cost", true).eq("is_active", true).order("sort_order"),

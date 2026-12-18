@@ -29,8 +29,9 @@ export async function searchSupplyProducts(q: string): Promise<SupplyProduct[]> 
   await requireRole(...OFFICE);
   const supabase = await createClient();
   const { data } = await searchSource(supabase, "products", "search_products", searchWords(q))
-    .select("id, name, sku, unit_code, item_type, purchase_cost")
+    .select("id, name, sku, unit_code, item_type, purchase_cost, brands!inner(supply_chain)")
     .eq("is_active", true)
+    .eq("brands.supply_chain", true)
     .order("name")
     .limit(15);
   return (data ?? []).map((r) => ({

@@ -3,7 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 
-export type Brand = { id: string; name: string; code: string; logo_path: string | null };
+export type Brand = { id: string; name: string; code: string; logo_path: string | null; supply_chain: boolean };
 export const ALL = "all";
 // Old switcher cookie; only still named so sign-out / org switch can clear it.
 export const BRAND_COOKIE = "dms_brand";
@@ -19,13 +19,13 @@ export const getBrandContext = cache(async () => {
   const supabase = await createClient();
   const [{ data: ids }, { data: all }] = await Promise.all([
     supabase.rpc("my_brand_ids"),
-    supabase.from("brands").select("id, name, code, logo_path, is_active").order("name"),
+    supabase.from("brands").select("id, name, code, logo_path, is_active, supply_chain").order("name"),
   ]);
   const allowed = new Set((ids as string[] | null) ?? []);
   const brands: Brand[] = (all ?? [])
     .filter((b) => b.is_active && allowed.has(b.id))
     .sort((a, b) => a.name.localeCompare(b.name))
-    .map((b) => ({ id: b.id, name: b.name, code: b.code, logo_path: b.logo_path }));
+    .map((b) => ({ id: b.id, name: b.name, code: b.code, logo_path: b.logo_path, supply_chain: b.supply_chain }));
   const current: Brand | null = brands.length === 1 ? brands[0] : null;
   const canSeeAll = brands.length > 1;
   return { brands, current, canSeeAll, isAll: current === null && canSeeAll };

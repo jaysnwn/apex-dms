@@ -117,6 +117,7 @@ export type Database = {
           is_active: boolean;
           logo_path: string | null;
           name: string;
+          supply_chain: boolean;
           tenant_id: string;
           updated_at: string;
         };
@@ -128,6 +129,7 @@ export type Database = {
           is_active?: boolean;
           logo_path?: string | null;
           name: string;
+          supply_chain?: boolean;
           tenant_id: string;
           updated_at?: string;
         };
@@ -138,6 +140,7 @@ export type Database = {
           is_active?: boolean;
           logo_path?: string | null;
           name?: string;
+          supply_chain?: boolean;
           tenant_id?: string;
           updated_at?: string;
         };

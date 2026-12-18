@@ -10,6 +10,7 @@ import { saveMaster } from "../actions";
 import { LogoUpload } from "./logo-upload";
 import { CategoryControls } from "./category-controls";
 import { allRows } from "@/lib/all-rows";
+import { getBusinessSettings } from "@/lib/business";
 
 export const metadata: Metadata = { title: "Brands and categories" };
 
@@ -20,8 +21,9 @@ export default async function ProductSettingsPage() {
   const isAdmin = profile.role === "super_admin";
   const supabase = await createClient();
   const ctx = await getBrandContext();
+  const { supplyChain } = await getBusinessSettings();
   const [{ data: brands }, { data: categories }, { data: used }] = await Promise.all([
-    supabase.from("brands").select("id, name, code, logo_path, is_active").order("name"),
+    supabase.from("brands").select("id, name, code, logo_path, is_active, supply_chain").order("name"),
     supabase.from("categories").select("id, name, is_active, brand_id").in("brand_id", ctx.brands.map((b) => b.id)).order("sort_order").order("name"),
     allRows(() => supabase.from("products").select("category_id").in("brand_id", ctx.brands.map((b) => b.id)).order("id")),
   ]);
@@ -54,6 +56,7 @@ export default async function ProductSettingsPage() {
                     <BrandBadge name={b.name} code={b.code} />
                     <span className="font-mono text-xs text-slate-500">{b.code}</span>
                     {!b.is_active && <Badge>Inactive</Badge>}
+                    {supplyChain && !b.supply_chain && <Badge tone="slate">Purchase and sale price only</Badge>}
                   </div>
                   <LogoUpload brandId={b.id} url={b.logo_path ? logos.get(b.logo_path) ?? null : null} canEdit={isAdmin} />
                 </div>
@@ -68,6 +71,12 @@ export default async function ProductSettingsPage() {
                         <option value="true">Active</option>
                         <option value="false">Inactive</option>
                       </Select>
+                      {supplyChain && (
+                        <Select name="supply_chain" defaultValue={String(b.supply_chain)} aria-label="Supply chain" className="sm:col-span-2">
+                          <option value="true">Supply chain: orders abroad, packaging, packing, costing</option>
+                          <option value="false">Purchase and sale price only (bought through Purchases)</option>
+                        </Select>
+                      )}
                     </ActionForm>
                   </details>
                 )}

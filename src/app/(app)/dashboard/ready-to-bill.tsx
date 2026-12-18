@@ -32,7 +32,7 @@ export async function ReadyToBill() {
     { label: "Logo", done: filled(co?.logo_path), href: "/admin/settings", hint: "on invoices and the sign-in page" },
     { label: "Products", done: ps.length > 0, href: "/products", hint: "what you sell" },
     { label: "Sale prices", done: ps.length > 0 && noPrice === 0, href: "/products", hint: noPrice > 0 ? `${noPrice} product${noPrice === 1 ? "" : "s"} without a price` : "every product has a price" },
-    { label: "Cost prices", done: ps.length > 0 && noCost === 0, href: supplyChain ? "/supply/costing?view=all" : "/products", hint: noCost > 0 ? `${noCost} product${noCost === 1 ? "" : "s"} without a cost, so profit cannot be worked out` : "profit can be worked out" },
+    { label: "Cost prices", done: ps.length > 0 && noCost === 0, href: "/products", hint: noCost > 0 ? `${noCost} product${noCost === 1 ? "" : "s"} without a cost, so profit cannot be worked out` : "profit can be worked out" },
     { label: terms.many, done: (customers.count ?? 0) > 0, href: "/retailers/new", hint: `at least one ${terms.oneLower} to bill` },
     { label: "Stock to sell", done: (stock ?? []).length > 0, href: "/stock/entry", hint: "opening stock in the selling warehouse" },
   ];

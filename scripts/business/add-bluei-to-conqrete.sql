@@ -10,7 +10,11 @@
 --     unit, MRP), GST 0%; sale price starts at what Apex pays for each product
 --     and must be checked before the first BLUEI invoice; purchase cost 0;
 --   - stock in the same Sangamner warehouse: it becomes shared (holds both
---     brands); stock, purchases, counts and reports stay split by brand.
+--     brands); stock, purchases, counts and reports stay split by brand;
+--   - no supply chain for BLUEI (18 Dec 11:25): "I just want purchase price,
+--     sale price". Bought through Purchases, priced by hand on the product;
+--     kept out of orders abroad, packaging, costing, packing and transfers
+--     (brands.supply_chain = false, migration 0068; skipped if 0068 is not in).
 -- Everyone who works in CONQRETE CORP with access to CONQRETE gets BLUEI too.
 --
 -- No code or schema change is needed: a brand is non-GST when its products
@@ -26,6 +30,14 @@ select set_config('app.tenant_id', 'cc000000-0000-4000-8000-0000000000cc', true)
 insert into public.brands (id, name, code)
 values ('cc100000-0000-4000-8000-000000000002', 'BLUEI', 'CBL')
 on conflict (id) do nothing;
+
+-- No supply chain for BLUEI (needs migration 0068).
+do $$
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'brands' and column_name = 'supply_chain') then
+    execute 'update public.brands set supply_chain = false where id = ''cc100000-0000-4000-8000-000000000002''';
+  end if;
+end $$;
 
 -- The Sangamner warehouse holds both brands from now on.
 update public.warehouses set brand_id = null
