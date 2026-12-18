@@ -2,6 +2,8 @@
 // and what state it came back in. Pure functions, so tests/app can run them.
 
 export type ReturnCondition = "good" | "damaged" | "defective";
+// What the shop gets for the item: money off (a credit note) or the same product, new (0063).
+export type ReturnGive = "credit" | "replacement";
 
 // What the person choosing sees. The last two go to the damaged products list.
 export const RETURN_CONDITIONS: { key: ReturnCondition; label: string; help: string }[] = [
@@ -22,6 +24,12 @@ export type ReturnRow = {
   productId: string;
   qty: number; // oldest first: how many came back
   picks: Record<string, number> | null; // chosen by hand: invoice line -> units; null = oldest first
+};
+
+// Out of `want` units of a product, how many can be given now and how many wait for stock.
+export const replaceNow = (want: number, available: number) => {
+  const now = Math.max(0, Math.min(want, Number.isInteger(want) ? Math.floor(available) : available));
+  return { now: round3(now), wait: round3(want - now) };
 };
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000;

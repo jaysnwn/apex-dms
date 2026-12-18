@@ -62,6 +62,7 @@ export type ExpenseCategory = {
   auto_approve_limit: number;
   is_active: boolean;
   sort_order: number;
+  in_product_cost?: boolean;
 };
 
 // A row of the expense_list view.

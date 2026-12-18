@@ -16,7 +16,7 @@ export default async function PurchaseOrdersPage() {
   const supabase = await createClient();
   const { data: rows } = await supabase
     .from("purchases")
-    .select("id, purchase_no, order_date, expected_date, credit_days, grand_total, suppliers(name), warehouses(name), purchase_lines(qty)")
+    .select("id, purchase_no, order_date, expected_date, credit_days, grand_total, supplier_bill_no, supplier_bill_date, suppliers(name), warehouses(name), purchase_lines(qty)")
     .eq("status", "ordered")
     .order("order_date", { ascending: true })
     .limit(300);
@@ -48,7 +48,7 @@ export default async function PurchaseOrdersPage() {
                   <td className="hidden px-3 py-2.5 text-slate-600 md:table-cell">{(p.warehouses as unknown as { name: string }).name}</td>
                   <td className="tabular px-3 py-2.5 text-right">{units.toLocaleString("en-IN")}</td>
                   <td className="tabular px-3 py-2.5 text-right font-semibold">{inr(p.grand_total, { decimals: false })}</td>
-                  <td className="px-4 py-2.5 text-right"><ReceiveButton purchaseId={p.id} purchaseNo={p.purchase_no} creditDays={Number(p.credit_days)} showCostOption size="sm" /></td>
+                  <td className="px-4 py-2.5 text-right"><ReceiveButton purchaseId={p.id} purchaseNo={p.purchase_no} creditDays={Number(p.credit_days)} billNo={p.supplier_bill_no} billDate={p.supplier_bill_date} showCostOption size="sm" /></td>
                 </tr>
               );
             })}

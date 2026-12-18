@@ -16,7 +16,7 @@ export async function loadBusinessCommand(from: string, to: string, today: strin
     fetchAll<{ line_id: string; invoice_id: string; taxable_value: number }>(() => supabase.from("sales_register").select("line_id, invoice_id, taxable_value").gte("invoice_date", from).lte("invoice_date", to).order("line_id")),
     fetchAll<{ line_id: string; cost: number | null }>(() => supabase.from("sales_costs").select("line_id, cost").order("line_id")),
     fetchAll<{ amount: number }>(() => supabase.from("payments").select("amount").in("status", ["received", "cheque_pending"]).gte("payment_date", from).lte("payment_date", to).order("id")),
-    fetchAll<{ amount: number; approved_amount: number | null; status: string }>(() => supabase.from("expenses").select("amount, approved_amount, status").in("status", ["submitted", "approved"]).gte("expense_date", from).lte("expense_date", to).order("id")),
+    fetchAll<{ amount: number; approved_amount: number | null; status: string; expense_categories: { in_product_cost: boolean } | null }>(() => supabase.from("expenses").select("amount, approved_amount, status, expense_categories(in_product_cost)").in("status", ["submitted", "approved"]).gte("expense_date", from).lte("expense_date", to).order("id")),
     fetchAll<{ grand_total: number }>(() => supabase.from("purchases").select("grand_total").eq("status", "received").gte("received_date", from).lte("received_date", to).order("id")),
     fetchAll<{ amount: number }>(() => supabase.from("supplier_payments").select("amount").eq("status", "paid").gte("payment_date", from).lte("payment_date", to).order("id")),
     supplyChain
@@ -41,7 +41,11 @@ export async function loadBusinessCommand(from: string, to: string, today: strin
     if (c != null) { costed += n(l.taxable_value); cost += n(c); }
   }
   const collections = pays.reduce((t, p) => t + n(p.amount), 0);
-  const spent = expenses.reduce((t, e) => t + n(e.status === "approved" ? e.approved_amount ?? e.amount : e.amount), 0);
+  const amountOf = (e: (typeof expenses)[number]) => n(e.status === "approved" ? e.approved_amount ?? e.amount : e.amount);
+  // Packing labour and freight between warehouses are already inside the cost of
+  // the products sold, so they are not counted again as expenses.
+  const inCost = expenses.filter((e) => e.expense_categories?.in_product_cost).reduce((t, e) => t + amountOf(e), 0);
+  const spent = expenses.reduce((t, e) => t + amountOf(e), 0) - inCost;
   const paidSuppliers = supPays.reduce((t, p) => t + n(p.amount), 0) + supplyPays.reduce((t, p) => t + n(p.amount_inr), 0);
 
   const brands = new Map<string, { units: number; value: number }>();
@@ -56,8 +60,8 @@ export async function loadBusinessCommand(from: string, to: string, today: strin
       sales, invoices: invoices.length,
       grossProfit: costed - cost, margin: costed > 0 ? (costed - cost) / costed : null, uncosted: taxable - costed,
       collections, payments: pays.length,
-      expenses: spent, purchases: purchases.reduce((t, p) => t + n(p.grand_total), 0), paidSuppliers,
-      net: collections - spent - paidSuppliers,
+      expenses: spent, expensesInCost: inCost, purchases: purchases.reduce((t, p) => t + n(p.grand_total), 0), paidSuppliers,
+      net: collections - spent - inCost - paidSuppliers,
     },
     receivables: {
       outstanding: balances.reduce((t, b) => t + n(b.outstanding), 0),

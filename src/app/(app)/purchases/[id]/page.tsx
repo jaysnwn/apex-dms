@@ -75,7 +75,7 @@ export default async function PurchasePage({ params, searchParams }: { params: P
         <div className="flex flex-wrap gap-2">
           {p.status === "ordered" && (
             <>
-              <ReceiveButton purchaseId={p.id} purchaseNo={p.purchase_no} creditDays={Number(p.credit_days)} showCostOption />
+              <ReceiveButton purchaseId={p.id} purchaseNo={p.purchase_no} creditDays={Number(p.credit_days)} billNo={p.supplier_bill_no} billDate={p.supplier_bill_date} showCostOption />
               <LinkButton href={`/purchases/${p.id}/edit`} variant="secondary"><Pencil className="size-4" /> Edit</LinkButton>
             </>
           )}

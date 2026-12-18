@@ -1,6 +1,6 @@
 // Which invoice a returned product is taken from (src/lib/returns.ts).
 import assert from "node:assert/strict";
-const { allocateReturn, estimateCredit } = await import("./build/returns.mjs");
+const { allocateReturn, estimateCredit, replaceNow } = await import("./build/returns.mjs");
 const ok = (name, fn) => { fn(); console.log("ok  " + name); };
 
 const line = (id, inv, product, qty, returned = 0, over = {}) => ({
@@ -53,4 +53,11 @@ ok("a free item comes back for no credit", () => {
   const f = [line("free", "A", "neck", 2, 0, { line_total: 0 })];
   const take = allocateReturn([row("r", "neck", 1)], f).get("r").take;
   assert.deepEqual(estimateCredit([take], f), { invoices: [{ invoiceNo: "A", amount: 0 }], total: 0 });
+});
+ok("a replacement takes what is free in stock and leaves the rest pending", () => {
+  assert.deepEqual(replaceNow(3, 10), { now: 3, wait: 0 });
+  assert.deepEqual(replaceNow(3, 2), { now: 2, wait: 1 });
+  assert.deepEqual(replaceNow(2, 1.5), { now: 1, wait: 1 }); // never half a piece
+  assert.deepEqual(replaceNow(1, 0), { now: 0, wait: 1 });
+  assert.deepEqual(replaceNow(1, -4), { now: 0, wait: 1 }); // more promised than there is
 });

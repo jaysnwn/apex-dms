@@ -8,7 +8,7 @@ import { todayIST } from "@/lib/gst";
 import { qty as fmtQty } from "@/lib/format";
 import { receiveSupplyOrder } from "./actions";
 
-type Line = { id: string; name: string; sku: string; unit: string; open: number; ordered: number };
+type Line = { id: string; name: string; sku: string; unit: string; open: number; ordered: number; design?: { no: number; itemId: string } | null };
 export type ReceiveShipment = { id: string; no: string; ref: string | null; open: Record<string, number> };
 type Entry = { received: string; damaged: string; short: string };
 
@@ -69,7 +69,7 @@ export function ReceiveForm({ orderId, poNo, supplierName, defaultWarehouseId, w
               const over = n(e.received) + n(e.short) > l.open;
               return (
                 <tr key={l.id} className={cn(l.open <= 0 && "opacity-50")}>
-                  <td className="px-4 py-2.5"><div className="font-medium">{l.name}</div><div className="font-mono text-xs text-slate-500">{l.sku} · ordered {fmtQty(l.ordered)}</div></td>
+                  <td className="px-4 py-2.5"><div className="font-medium">{l.name}</div><div className="font-mono text-xs text-slate-500">{l.sku} · ordered {fmtQty(l.ordered)}</div>{l.design && <a href={`/supply/packaging/items/${l.design.itemId}`} target="_blank" rel="noreferrer" className="text-xs font-medium text-fuchsia-700 hover:underline">Check the print against design v{l.design.no}</a>}</td>
                   <td className="tabular px-3 py-2.5 text-right">{fmtQty(l.open)} {l.unit}</td>
                   <td className="px-3 py-2.5"><Input aria-label={`${l.name} arrived`} type="number" min={0} step="any" inputMode="decimal" disabled={l.open <= 0} value={e.received} onChange={(ev) => set(l.id, { received: ev.target.value })} className={cn("tabular h-9 w-24", over && "border-red-400")} /></td>
                   <td className="px-3 py-2.5"><Input aria-label={`${l.name} damaged`} type="number" min={0} step="any" inputMode="decimal" disabled={l.open <= 0} value={e.damaged} onChange={(ev) => set(l.id, { damaged: ev.target.value })} className="tabular h-9 w-24" /></td>

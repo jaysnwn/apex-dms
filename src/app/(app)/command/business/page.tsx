@@ -49,6 +49,7 @@ export default async function BusinessCommandPage({ searchParams }: { searchPara
               <h2 className="font-semibold text-text">Out in this period</h2>
               <dl className="tabular mt-3 space-y-1.5 text-sm">
                 <Row k="Expenses" v={money(p.expenses)} />
+                {p.expensesInCost > 0 && <Row k="Packing & freight (in product cost)" v={money(p.expensesInCost)} />}
                 <Row k="Paid to suppliers" v={money(p.paidSuppliers)} />
                 <Row k="Purchases received" v={money(p.purchases)} />
               </dl>

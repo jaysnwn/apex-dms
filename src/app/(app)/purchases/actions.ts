@@ -344,3 +344,18 @@ export async function changeSupplierPaymentDate(paymentId: string, date: string,
   revalidatePath(`/purchases/payments/${paymentId}`);
   return { ok: true };
 }
+
+// ---------------------------------------------------------------------------
+// From our other businesses (0066): another business's invoice to us becomes
+// our purchase order.
+// ---------------------------------------------------------------------------
+export async function purchaseFromGroupInvoice(invoiceId: string, supplierId: string, warehouseId: string): Promise<Result> {
+  await requireRole(...OFFICE);
+  if (!supplierId) return { error: "Choose the supplier" };
+  if (!warehouseId) return { error: "Choose the warehouse the goods will arrive at" };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("purchase_from_group_invoice", { p_invoice_id: invoiceId, p_supplier_id: supplierId, p_warehouse_id: warehouseId });
+  if (error) return { error: dbError(error) };
+  revalidatePath("/purchases");
+  return { ok: true, id: data as string };
+}

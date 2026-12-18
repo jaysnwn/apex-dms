@@ -93,14 +93,14 @@ export function txnLabel(type: string, refType?: string | null) {
     case "stock_in": return refType === "purchase" ? "Purchase" : "Stock inward";
     case "dispatch": return "Sale";
     case "dispatch_reversal": return "Sale cancelled";
-    case "credit_note_return": return "Sales return";
+    case "credit_note_return": return refType === "replacement" ? "Replaced item back" : "Sales return";
     case "purchase_return": return "Purchase return";
     case "adjustment": return refType === "purchase" ? "Purchase cancelled" : "Stock adjustment";
     case "reconciliation": return "Stock verification";
     case "damage": return "Damaged";
     case "transfer_in": return "Transfer in";
     case "transfer_out": return "Transfer out";
-    case "stock_out": return "Stock outward";
+    case "stock_out": return refType === "replacement" ? "Replacement given" : "Stock outward";
     case "opening": return "Opening stock";
     default: return MOVEMENT_LABELS[type] ?? type;
   }

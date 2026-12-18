@@ -18,7 +18,7 @@ export async function productFormOptions() {
     getBusinessSettings(),
   ]);
   return {
-    brands: ctx.brands.map((b) => ({ id: b.id, name: b.name })),
+    brands: ctx.brands.map((b) => ({ id: b.id, name: b.name, supplyChain: b.supply_chain })),
     defaultBrandId: ctx.current?.id ?? ctx.brands[0]?.id ?? "",
     categories: categories.data ?? [],
     units: units.data ?? [],
