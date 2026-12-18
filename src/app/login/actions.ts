@@ -5,8 +5,10 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { BRAND_COOKIE } from "@/lib/brand";
 import { isOpenTenant, pickDefault, type TenantSummary } from "@/lib/tenant";
-import { IDLE_COOKIE, safeNext, SLUG_RE, TENANT_COOKIE, tenantCookieOptions } from "@/lib/tenant-shared";
+import { IDLE_COOKIE, KEEP_COOKIE, safeNext, SLUG_RE, TENANT_COOKIE, tenantCookieOptions } from "@/lib/tenant-shared";
 import { allowAttempt, clientIp, TOO_MANY } from "@/lib/rate-limit";
+import { keepCookieOptions } from "@/lib/device";
+import { isTvLogin, TV_PAGE } from "@/lib/tv";
 
 export type LoginState = { error?: string };
 
@@ -35,6 +37,16 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
   const { data: list } = await supabase.rpc("my_tenants");
   const tenants = ((list ?? []) as TenantSummary[]).filter(isOpenTenant);
   if (tenants.length === 0) {
+    // The office TV's own login (Users -> Office TV) belongs to no business: it
+    // opens the sales screen and stays signed in there until it is signed out.
+    if (await isTvLogin(supabase)) {
+      const jar = await cookies();
+      jar.set(BRAND_COOKIE, "", { path: "/", maxAge: 0 });
+      jar.set(IDLE_COOKIE, "", { path: "/", maxAge: 0 });
+      jar.set(TENANT_COOKIE, "", { path: "/", maxAge: 0 });
+      jar.set(KEEP_COOKIE, data.user.id, keepCookieOptions);
+      redirect(TV_PAGE);
+    }
     await supabase.auth.signOut();
     return { error: "Your account is not active. Ask the administrator to enable it." };
   }
