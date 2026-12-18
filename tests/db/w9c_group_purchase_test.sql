@@ -1,5 +1,5 @@
 -- =============================================================================
--- w9c: purchases from our other businesses (0065)
+-- w9c: purchases from our other businesses (0066)
 -- A second business on the system ("GRP Corp", like CONQRETE CORP) invoices
 -- Apex (the shop's GSTIN is Apex's GSTIN). Apex's office sees that invoice and
 -- turns it into a purchase order; nobody else sees anything.

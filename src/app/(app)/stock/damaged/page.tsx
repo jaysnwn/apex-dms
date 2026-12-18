@@ -14,7 +14,7 @@ import { ExportButton } from "../../reports/export-button";
 
 export const metadata: Metadata = { title: "Damaged products" };
 
-type Back = { id: string; product_id: string; credit_note_id: string; note_date: string; retailer_id: string; shop_name: string; qty: number; condition: string | null; problem: string | null };
+type Back = { id: string; product_id: string; ref: string; note_date: string; retailer_id: string; shop_name: string; qty: number; condition: string | null; problem: string | null };
 
 // What is damaged or has a problem and still here: units in the Rejected ("Damaged
 // goods") warehouses. They are not part of the stock that can be sold.
@@ -37,11 +37,12 @@ export default async function DamagedPage({ searchParams }: { searchParams: Prom
         allRows(() => supabase.from("catalog").select("id, name, sku, brand_name, unit_code").in("id", ids).in("brand_id", scope).order("id")),
         seesCost ? allRows(() => supabase.from("inventory_valuation").select("product_id, avg_cost").in("product_id", ids).order("product_id")) : Promise.resolve({ data: [] }),
         // Warehouse staff cannot see credit notes: they get no shop names here.
-        allRows(() => supabase.from("returned_items").select("id, product_id, credit_note_id, note_date, retailer_id, shop_name, qty, condition, problem")
+        allRows(() => supabase.from("returned_items").select("id, product_id, credit_note_id, replacement_id, note_date, retailer_id, shop_name, qty, condition, problem")
           .in("product_id", ids).in("condition", ["damaged", "defective"]).order("note_date", { ascending: false }).order("created_at", { ascending: false }).order("id")),
       ])
     : [{ data: [] }, { data: [] }, { data: [] }];
   const pMap = new Map(products.map((p) => [p.id as string, p]));
+  const returns = backs.map((b) => ({ ...b, ref: b.replacement_id ?? b.credit_note_id })) as unknown as Back[];
   const cost = new Map(costs.map((c) => [c.product_id as string, Number(c.avg_cost)]));
 
   const rows = held.filter((h) => pMap.has(h.product_id as string)).map((h) => {
@@ -50,7 +51,7 @@ export default async function DamagedPage({ searchParams }: { searchParams: Prom
     // the newest returns that make up the units still here
     const from: Back[] = [];
     let seen = 0;
-    for (const b of backs as unknown as Back[]) {
+    for (const b of returns) {
       if (b.product_id !== p.id || seen >= units) continue;
       from.push(b);
       seen += Number(b.qty);
@@ -95,7 +96,7 @@ export default async function DamagedPage({ searchParams }: { searchParams: Prom
                           const c = RETURN_CONDITION[b.condition ?? "not_stocked"];
                           return (
                             <li key={b.id}>
-                              <span className="tabular">{qty(b.qty)}</span> from <Link href={`/sales/returns/${b.credit_note_id}`} className="hover:underline">{b.shop_name}</Link> <span className="text-xs text-slate-500">· {date(b.note_date)}</span>
+                              <span className="tabular">{qty(b.qty)}</span> from <Link href={`/sales/returns/${b.ref}`} className="hover:underline">{b.shop_name}</Link> <span className="text-xs text-slate-500">· {date(b.note_date)}</span>
                               <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500"><Badge tone={c.tone}>{c.label}</Badge>{b.problem}</div>
                             </li>
                           );

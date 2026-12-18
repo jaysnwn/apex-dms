@@ -101,7 +101,7 @@ export const WAREHOUSE_PURPOSE: Record<string, string> = {
   production: "Packing / production",
 };
 
-// Packaging development (0063)
+// Packaging development (0064)
 export const PACKAGING_KIND: Record<string, string> = {
   box: "Box", insert: "Insert / tray", manual: "Manual", sticker: "Sticker / label", sleeve: "Sleeve",
   carton: "Master carton", pouch: "Pouch / polybag", card: "Card (warranty, thank-you)", other: "Other",
@@ -149,7 +149,7 @@ export const PACKAGING_EVENT: Record<string, string> = {
   comment: "Comment",
 };
 
-// Packing jobs and transfers (0064)
+// Packing jobs and transfers (0065)
 export const PACKING_STATUS: S = { done: { label: "Packed", tone: "green" }, cancelled: { label: "Cancelled", tone: "slate" } };
 export const TRANSFER_STATUS: S = {
   in_transit: { label: "On the way", tone: "amber" },

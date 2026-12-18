@@ -1,5 +1,5 @@
 -- =============================================================================
--- Packaging development (0063)
+-- Packaging development (0064)
 --
 -- Asked by Jay 15 Dec 2026 ("I want a dedicated page for packaging
 -- development"): one project per product, every packaging piece of it with its
@@ -36,7 +36,7 @@
 -- samples (to check printed goods when they arrive) but not quotes; Billing
 -- and salesmen see nothing.
 --
--- Rollback: supabase/rollback/20261218000063_to_0062_down.sql
+-- Rollback: supabase/rollback/20261218000064_to_0064_down.sql
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
@@ -885,9 +885,9 @@ begin
   if exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosecdef
                and pg_get_userbyid(p.proowner) <> 'app_definer'
                and p.proname not in (select * from public.platform_definer_allowlist())) then
-    raise exception '0063 check failed: owner-rights function outside the fence';
+    raise exception '0064 check failed: owner-rights function outside the fence';
   end if;
   if exists (select 1 from public.supply_order_lines where packaging_version_id is not null) then
-    raise exception '0063 check failed: existing order lines must carry no design';
+    raise exception '0064 check failed: existing order lines must carry no design';
   end if;
 end $$;

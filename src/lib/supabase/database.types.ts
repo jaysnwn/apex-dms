@@ -3981,6 +3981,163 @@ export type Database = {
           },
         ];
       };
+      replacement_lines: {
+        Row: {
+          created_at: string;
+          credit_note_id: string | null;
+          credited_qty: number;
+          given_at: string | null;
+          given_qty: number;
+          id: string;
+          invoice_line_id: string;
+          item_condition: string;
+          problem: string | null;
+          product_id: string;
+          qty: number;
+          replacement_id: string;
+          tenant_id: string;
+          waiting_qty: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          credit_note_id?: string | null;
+          credited_qty?: number;
+          given_at?: string | null;
+          given_qty?: number;
+          id?: string;
+          invoice_line_id: string;
+          item_condition: string;
+          problem?: string | null;
+          product_id: string;
+          qty: number;
+          replacement_id: string;
+          tenant_id: string;
+          waiting_qty?: never;
+        };
+        Update: {
+          created_at?: string;
+          credit_note_id?: string | null;
+          credited_qty?: number;
+          given_at?: string | null;
+          given_qty?: number;
+          id?: string;
+          invoice_line_id?: string;
+          item_condition?: string;
+          problem?: string | null;
+          product_id?: string;
+          qty?: number;
+          replacement_id?: string;
+          tenant_id?: string;
+          waiting_qty?: never;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "replacement_lines_tenant_id_credit_note_id_fkey";
+            columns: ["tenant_id", "credit_note_id"];
+            isOneToOne: false;
+            referencedRelation: "credit_notes";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "replacement_lines_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "replacement_lines_tenant_id_invoice_line_id_fkey";
+            columns: ["tenant_id", "invoice_line_id"];
+            isOneToOne: false;
+            referencedRelation: "invoice_lines";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "replacement_lines_tenant_id_product_id_fkey";
+            columns: ["tenant_id", "product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "replacement_lines_tenant_id_replacement_id_fkey";
+            columns: ["tenant_id", "replacement_id"];
+            isOneToOne: false;
+            referencedRelation: "replacements";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      replacements: {
+        Row: {
+          brand_id: string;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          note: string | null;
+          replace_date: string;
+          replacement_no: string;
+          retailer_id: string;
+          return_id: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          brand_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          note?: string | null;
+          replace_date: string;
+          replacement_no: string;
+          retailer_id: string;
+          return_id: string;
+          tenant_id: string;
+        };
+        Update: {
+          brand_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          note?: string | null;
+          replace_date?: string;
+          replacement_no?: string;
+          retailer_id?: string;
+          return_id?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "replacements_tenant_id_brand_id_fkey";
+            columns: ["tenant_id", "brand_id"];
+            isOneToOne: false;
+            referencedRelation: "brands";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "replacements_tenant_id_created_by_fkey";
+            columns: ["tenant_id", "created_by"];
+            isOneToOne: false;
+            referencedRelation: "tenant_members";
+            referencedColumns: ["tenant_id", "user_id"];
+          },
+          {
+            foreignKeyName: "replacements_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "replacements_tenant_id_retailer_id_fkey";
+            columns: ["tenant_id", "retailer_id"];
+            isOneToOne: false;
+            referencedRelation: "retailers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
       retailer_refunds: {
         Row: {
           amount: number;
@@ -7314,26 +7471,30 @@ export type Database = {
           billing_city: string | null;
           brand_id: string | null;
           condition: string | null;
-          created_at: string;
+          created_at: string | null;
           created_by: string | null;
-          credit_note_id: string;
-          credit_note_no: string;
-          id: string;
-          invoice_date: string;
-          invoice_id: string;
-          invoice_no: string;
-          line_total: number;
-          note_date: string;
+          credit_note_id: string | null;
+          credit_note_no: string | null;
+          given_qty: number | null;
+          id: string | null;
+          invoice_date: string | null;
+          invoice_id: string | null;
+          invoice_no: string | null;
+          line_total: number | null;
+          note_date: string | null;
           problem: string | null;
-          product_id: string;
-          product_name: string;
-          qty: number;
-          reason: string;
-          retailer_id: string;
+          product_id: string | null;
+          product_name: string | null;
+          qty: number | null;
+          reason: string | null;
+          replacement_id: string | null;
+          replacement_no: string | null;
+          retailer_id: string | null;
           return_id: string | null;
-          shop_name: string;
-          sku: string;
-          unit_code: string;
+          shop_name: string | null;
+          sku: string | null;
+          unit_code: string | null;
+          waiting_qty: number | null;
         };
         ComputedFields: never;
         Relationships: [];
@@ -7723,6 +7884,7 @@ export type Database = {
         Args: { p_client_uuid?: string; p_lines: Json; p_purchase_id: string; p_reason: string };
         Returns: string;
       };
+      credit_replacement: { Args: { p_line_id: string }; Returns: string };
       current_app_role: {
         Args: Record<PropertyKey, never>;
         Returns: Database["public"]["Enums"]["app_role"];
@@ -7860,6 +8022,8 @@ export type Database = {
       gen_random_uuid: { Args: Record<PropertyKey, never>; Returns: string };
       gen_salt: { Args: { "": string }; Returns: string };
       generate_route_visits: { Args: { p_date: string; p_route?: string }; Returns: number };
+      give_replacement: { Args: { p_replacement_id: string }; Returns: number };
+      give_replacement_line: { Args: { p_line_id: string }; Returns: number };
       group_invoice_feed: {
         Args: { p_buyer_gstin: string; p_buyer_tenant: string; p_invoice_id?: string };
         Returns: {
@@ -8239,6 +8403,10 @@ export type Database = {
           p_retailer_id: string;
         };
         Returns: string;
+      };
+      record_return: {
+        Args: { p_lines: Json; p_note?: string; p_retailer_id: string; p_return_id?: string };
+        Returns: Json;
       };
       record_shop_return: {
         Args: { p_lines: Json; p_note?: string; p_retailer_id: string; p_return_id?: string };

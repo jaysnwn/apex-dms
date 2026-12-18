@@ -1,5 +1,5 @@
 -- =============================================================================
--- w9d: supplier quotations and comparison (0066)
+-- w9d: supplier quotations and comparison (0067)
 --   switched off: nothing works; office only; one quote per supplier;
 --   award / reopen / cancel; expired quotes cannot be awarded.
 -- Users of m0: Super Admin 01, Manager 02, Billing 03, Warehouse 04.

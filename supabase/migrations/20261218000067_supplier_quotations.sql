@@ -1,5 +1,5 @@
 -- =============================================================================
--- 0066  Supplier quotations and comparison (Jay's supply chain brief)
+-- 0067  Supplier quotations and comparison (Jay's supply chain brief)
 --
 -- A request for quotation (RFQ) names one product (a part, a packaging piece
 -- or a finished product) and the quantity wanted. Each supplier's answer is a

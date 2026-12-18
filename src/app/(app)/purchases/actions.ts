@@ -346,7 +346,7 @@ export async function changeSupplierPaymentDate(paymentId: string, date: string,
 }
 
 // ---------------------------------------------------------------------------
-// From our other businesses (0065): another business's invoice to us becomes
+// From our other businesses (0066): another business's invoice to us becomes
 // our purchase order.
 // ---------------------------------------------------------------------------
 export async function purchaseFromGroupInvoice(invoiceId: string, supplierId: string, warehouseId: string): Promise<Result> {

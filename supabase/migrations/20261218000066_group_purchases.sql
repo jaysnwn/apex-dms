@@ -1,5 +1,5 @@
 -- =============================================================================
--- 0065  Purchases from our other businesses (Jay's brief: an invoice from
+-- 0066  Purchases from our other businesses (Jay's brief: an invoice from
 --       CONQRETE CORP to APEX TRADING CO. becomes Apex's purchase on its own)
 --
 -- When one business on this system invoices another one (the invoice's buyer
@@ -68,7 +68,7 @@ returns setof text language sql immutable set search_path = public as $$
     'member_tenant_count', 'find_user_id_by_email',                    -- not callable from the API
     'system_health', 'report_app_error',                               -- ops (0025)
     'rate_limit_hit',                                                  -- rate limits (0027)
-    'group_invoice_feed',                                              -- 0065, not callable from the API
+    'group_invoice_feed',                                              -- 0066, not callable from the API
     'rls_auto_enable'                                                  -- Supabase-managed
   ])
 $$;
@@ -190,12 +190,12 @@ revoke create on schema public from app_definer;
 do $$
 begin
   if exists (select 1 from public.purchases where source_invoice_id is not null) then
-    raise exception '0065 check failed: existing purchases must be untouched';
+    raise exception '0066 check failed: existing purchases must be untouched';
   end if;
   if (select count(*) from public.platform_definer_allowlist()) <> 23 then
-    raise exception '0065 check failed: the allowlist must keep its 22 entries and add one';
+    raise exception '0066 check failed: the allowlist must keep its 22 entries and add one';
   end if;
   if has_function_privilege('authenticated', 'public.group_invoice_feed(uuid, text, uuid)', 'execute') then
-    raise exception '0065 check failed: the cross-business read must not be callable from the API';
+    raise exception '0066 check failed: the cross-business read must not be callable from the API';
   end if;
 end $$;

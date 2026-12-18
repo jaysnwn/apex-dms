@@ -165,7 +165,7 @@ export async function loadSupplyCommand(from: string, to: string, today: string)
     perf.set(o.supplier_id, cur);
   }
 
-  // Packaging development (0063): pieces of active projects by stage.
+  // Packaging development (0064): pieces of active projects by stage.
   const activeProjects = pkgProjects.filter((p) => p.status === "active");
   const activeIds = new Set(activeProjects.map((p) => p.id));
   const livePieces = pkgPieces.filter((x) => activeIds.has(x.project_id) && x.stage !== "dropped");
@@ -182,7 +182,7 @@ export async function loadSupplyCommand(from: string, to: string, today: string)
     late: pkgLate.map((p) => ({ id: p.id, name: p.name, date: p.target_date! })),
   };
 
-  // Packing at the packing warehouse and stock on the road (0064).
+  // Packing at the packing warehouse and stock on the road (0065).
   const packedIn = packJobs.filter((j) => j.packed_on >= from && j.packed_on <= to);
   const packing = {
     jobs: packedIn.length,

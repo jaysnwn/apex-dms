@@ -1,36 +1,64 @@
--- Rollback 0065 (purchases from our other businesses) -> 0064.
--- Refuses while any purchase was made from another business's invoice.
+-- Rollback of 0065 (product costing: BOM, packing jobs, transfers): back to 0064.
+-- Refused while any packing job, transfer, bill of materials or cost sheet exists
+-- (they moved stock or carry decisions that would be lost).
 do $$
 begin
-  if exists (select 1 from public.purchases where source_invoice_id is not null) then
-    raise exception 'Rollback refused: purchases were made from other businesses'' invoices';
+  if exists (select 1 from public.packing_jobs) or exists (select 1 from public.stock_transfers)
+     or exists (select 1 from public.bom_lines) or exists (select 1 from public.product_costing) then
+    raise exception 'Rollback refused: costing records exist';
+  end if;
+  if exists (select 1 from public.expense_categories where in_product_cost) then
+    raise exception 'Rollback refused: expense categories are marked as part of product cost';
   end if;
 end $$;
 
-drop function public.purchase_from_group_invoice(uuid, uuid, uuid);
-drop function public.group_invoices();
-drop function public.group_invoice_feed(uuid, text, uuid);
+drop function public.add_cost_expense_categories();
+alter table public.expense_categories drop column in_product_cost;
 
-create or replace function public.platform_definer_allowlist()
-returns setof text language sql immutable as $$
-  select unnest(array[
-    'current_tenant_id', 'is_platform_admin', 'my_tenants',            -- decide the tenant
-    'is_tenant_member',
-    'current_app_role', 'has_role', 'is_active_user',                  -- role in that tenant
-    'handle_new_user', 'profile_sync_membership', 'guard_last_owner',  -- identity + membership
-    'tenant_stamp', 'audit_row', 'audit_log_tenant_default',           -- stamp / audit every row
-    'storage_object_tenant', 'storage_user_folder',                    -- storage paths
-    'tenant_public_profile',                                           -- branded login page
-    'member_tenant_count', 'find_user_id_by_email',                    -- not callable from the API
-    'system_health',                                                   -- sizes (0025)
-    'report_app_error',                                                -- checks membership before any business is chosen (0025)
-    'rate_limit_hit',                                                  -- server only, before sign-in (0027)
-    'rls_auto_enable'                                                  -- Supabase-managed
-  ])
-$$;
-revoke all on function public.platform_definer_allowlist() from public, anon, authenticated;
-alter function public.platform_definer_allowlist() set search_path = public;
+drop view public.batch_stock;
+create view public.batch_stock with (security_invoker = true) as
+select b.id as batch_id, b.batch_no, b.product_id, p.name as product_name, p.sku, p.item_type,
+       b.source_type, b.source_id, b.supplier_id, b.unit_cost, b.cost_status, b.received_on,
+       sm.warehouse_id, w.name as warehouse_name, w.purpose, w.site,
+       sum(sm.qty) as qty,
+       b.goods_cost, b.landed_cost, b.shipment_id, s.shipment_no
+  from public.stock_batches b
+  join public.products p on p.id = b.product_id
+  join public.stock_movements sm on sm.batch_id = b.id
+  join public.warehouses w on w.id = sm.warehouse_id
+  left join public.shipments s on s.id = b.shipment_id
+ group by b.id, p.id, sm.warehouse_id, w.id, s.id;
+revoke all on public.batch_stock from public, anon, authenticated;
+grant select on public.batch_stock to authenticated;
 
-drop index public.purchases_source_invoice_key;
-alter table public.purchases drop column source_invoice_no;
-alter table public.purchases drop column source_invoice_id;
+drop function public.cancel_transfer(uuid, text);
+drop function public.set_transfer_freight(uuid, numeric, uuid, text);
+drop function public.receive_transfer(uuid, date, jsonb);
+drop function public.transfer_recost(uuid);
+drop function public.send_transfer(uuid, uuid, date, text, text, text, text, jsonb);
+drop function public.cancel_packing(uuid, text);
+drop function public.record_packing(uuid, uuid, date, numeric, numeric, text);
+drop function public.packing_take(uuid, text, uuid, text, uuid, numeric, date);
+drop function public.apply_costing_price(uuid, numeric, numeric);
+drop function public.save_product_costing(uuid, text, numeric, numeric, numeric, numeric, numeric, numeric, text);
+drop function public.save_bom(uuid, jsonb);
+drop function public.refresh_product_cost(uuid);
+drop function public.batch_cost_parts(uuid);
+drop function public.require_supply_desk();
+drop function public.require_supply_floor();
+
+drop view public.stock_in_transit;
+drop view public.product_bom;
+
+drop table public.stock_transfer_lines;
+drop table public.stock_transfers;
+drop table public.packing_job_lines;
+drop table public.packing_jobs;
+drop table public.product_costing;
+drop table public.bom_lines;
+
+alter table public.stock_batches drop constraint stock_batches_parent_fkey;
+alter table public.stock_batches drop column parent_batch_id, drop column cost_parts;
+alter table public.stock_batches drop constraint stock_batches_source_type_check;
+alter table public.stock_batches add constraint stock_batches_source_type_check
+  check (source_type in ('supply_order', 'opening', 'work_order', 'other'));

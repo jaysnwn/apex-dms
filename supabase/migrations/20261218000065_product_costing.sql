@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Product costing: bill of materials, packing jobs, transfers with freight,
--- the cost sheet and the distributor price (0064)
+-- the cost sheet and the distributor price (0065)
 --
 -- Asked by Jay 15 Dec 2026: "firstly we add product cost, then shipping, then
 -- packaging, then warehouse labour, then shipping to Sangamner warehouse, then
@@ -11,7 +11,7 @@
 -- not touched.
 --
 --   1. bom_lines: what one finished product is made of besides its packaging
---      (the bare unit, a cable…). Its packaging pieces (0063) are the rest of
+--      (the bare unit, a cable…). Its packaging pieces (0064) are the rest of
 --      the bill of materials, with their "used per product".
 --   2. product_costing: the planning sheet of a finished product: unit price
 --      (currency and rate), shipping/duty per unit, labour per unit, freight to
@@ -34,7 +34,7 @@
 -- sends and receives transfers, and sees batches and their cost (as it already
 -- does); freight amounts, the planning sheet and prices are office only.
 --
--- Rollback: supabase/rollback/20261218000064_to_0063_down.sql
+-- Rollback: supabase/rollback/20261218000064_to_0064_down.sql
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
@@ -843,12 +843,12 @@ begin
   if exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosecdef
                and pg_get_userbyid(p.proowner) <> 'app_definer'
                and p.proname not in (select * from public.platform_definer_allowlist())) then
-    raise exception '0064 check failed: owner-rights function outside the fence';
+    raise exception '0065 check failed: owner-rights function outside the fence';
   end if;
   if exists (select 1 from public.stock_batches where source_type = 'transfer' or cost_parts is not null) then
-    raise exception '0064 check failed: existing batches must be untouched';
+    raise exception '0065 check failed: existing batches must be untouched';
   end if;
   if exists (select 1 from public.expense_categories where in_product_cost) then
-    raise exception '0064 check failed: no existing category is part of product cost';
+    raise exception '0065 check failed: no existing category is part of product cost';
   end if;
 end $$;

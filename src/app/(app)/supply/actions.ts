@@ -395,7 +395,7 @@ export async function cancelSupplyPayment(paymentId: string, reason: string): Pr
 }
 
 // ---------------------------------------------------------------------------
-// Packaging development (0063)
+// Packaging development (0064)
 // ---------------------------------------------------------------------------
 function done(error: PostgrestError | null, id?: unknown): Result {
   if (error) return { error: dbError(error) };
@@ -554,7 +554,7 @@ export async function packagingComment(projectId: string | null, itemId: string 
 }
 
 // ---------------------------------------------------------------------------
-// Product costing: BOM, planning sheet, packing jobs, transfers (0064)
+// Product costing: BOM, planning sheet, packing jobs, transfers (0065)
 // ---------------------------------------------------------------------------
 export async function saveBom(productId: string, lines: { componentId: string; qtyPerUnit: number; notes?: string }[]): Promise<Result> {
   await requireRole(...OFFICE);
@@ -663,7 +663,7 @@ export async function cancelTransfer(transferId: string, reason: string): Promis
 }
 
 // ---------------------------------------------------------------------------
-// Supplier quotations (0066)
+// Supplier quotations (0067)
 // ---------------------------------------------------------------------------
 export async function saveRfq(r: { rfqId: string | null; productId: string; qty: number; neededBy: string | null; notes: string }): Promise<Result> {
   await requireRole(...OFFICE);
