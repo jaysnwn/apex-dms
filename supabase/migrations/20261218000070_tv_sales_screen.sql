@@ -135,10 +135,17 @@ $function$;
 revoke all on function public.tv_my_topic() from public, anon;
 grant execute on function public.tv_my_topic() to authenticated;
 
-drop policy if exists "tv screens hear their own channel" on realtime.messages;
-create policy "tv screens hear their own channel" on realtime.messages
-  for select to authenticated
-  using (extension = 'broadcast' and realtime.topic() = public.tv_my_topic());
+-- Only where Supabase Realtime exists (the test and rehearsal databases have no realtime schema).
+do $do$
+begin
+  if to_regclass('realtime.messages') is not null then
+    drop policy if exists "tv screens hear their own channel" on realtime.messages;
+    create policy "tv screens hear their own channel" on realtime.messages
+      for select to authenticated
+      using (extension = 'broadcast' and realtime.topic() = public.tv_my_topic());
+  end if;
+end
+$do$;
 
 -- Link a login to a screen. Refuses any login that is a member of a business.
 create or replace function public.tv_attach_login(p_screen uuid, p_email text)
