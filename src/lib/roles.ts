@@ -30,6 +30,7 @@ export type ModuleKey =
   | "payments"
   | "routes"
   | "expenses"
+  | "hr"
   | "reports"
   | "gst"
   | "supply"
@@ -84,6 +85,8 @@ export const MODULES: ModuleDef[] = [
     description: "Routes, visit schedules, targets, field app." },
   { key: "expenses", label: "Expenses", href: "/expenses", milestone: "M5", ready: true, roles: ALL, group: "main",
     description: "Expense claims with receipts and approvals." },
+  { key: "hr", label: "HR", href: "/hr", milestone: "M6", ready: true, roles: ALL, group: "main",
+    description: "Employees, holidays, leave (paid and unpaid), attendance, advances and monthly payroll with salesman incentive. Everyone sees his own leave and payslips." },
   { key: "reports", label: "Reports", href: "/reports", milestone: "M6", ready: true, roles: ALL, group: "main",
     description: "Sales, collections, stock, ageing and profit reports." },
   { key: "gst", label: "GST filing", href: "/gst", milestone: "M6", ready: true, roles: ["ca", "super_admin", "manager", "billing"], group: "main",
