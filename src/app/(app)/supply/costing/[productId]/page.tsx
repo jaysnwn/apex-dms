@@ -17,7 +17,7 @@ export default async function CostSheetPage({ params }: { params: Promise<{ prod
   await requireRole("super_admin", "manager");
   const { productId } = await params;
   const supabase = await createClient();
-  const { data: p } = await supabase.from("products").select("id, name, sku, item_type, gst_rate, distributor_price, distributor_price_mode, purchase_cost, purchase_cost_mode").eq("id", productId).maybeSingle();
+  const { data: p } = await supabase.from("products").select("id, name, sku, item_type, gst_rate, retailer_price, retailer_price_mode, purchase_cost, purchase_cost_mode").eq("id", productId).maybeSingle();
   if (!p || p.item_type) notFound();
   const [costs, { data: parts }, { data: project }, { data: rates }, { data: batches }] = await Promise.all([
     loadProductCosts([productId]),
@@ -46,7 +46,7 @@ export default async function CostSheetPage({ params }: { params: Promise<{ prod
   const margin = c.plan?.marginPct ?? null;
   const plannedTotal = c.planned ? total(c.planned) : null;
   const actualTotal = c.actual ? c.actual.unitCost : null;
-  const priceNow = p.distributor_price_mode === "inclusive" ? Number(p.distributor_price) / (1 + gst / 100) : Number(p.distributor_price);
+  const priceNow = p.retailer_price_mode === "inclusive" ? Number(p.retailer_price) / (1 + gst / 100) : Number(p.retailer_price);
   const bomRows = (parts ?? []).map((b) => ({ product: b.products as unknown as { id: string; name: string; sku: string; item_type: string | null }, qty: String(Number(b.qty_per_unit)) }));
   const col = (parts: CostParts | null, key: keyof CostParts) => (parts ? inr(parts[key]) : "—");
 
@@ -55,7 +55,7 @@ export default async function CostSheetPage({ params }: { params: Promise<{ prod
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="text-lg font-semibold">{p.name}</h2>
-          <p className="mt-1 text-sm text-slate-600"><span className="font-mono">{p.sku}</span> · GST {gst}% · distributor price now {priceNow > 0 ? `${inr(priceNow)} without GST` : "not set"}</p>
+          <p className="mt-1 text-sm text-slate-600"><span className="font-mono">{p.sku}</span> · GST {gst}% · sale price now {priceNow > 0 ? `${inr(priceNow)} without GST` : "not set"}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <LinkButton href={`/supply/packing/new?product=${productId}`} variant="secondary"><PackageCheck className="size-4" /> Record packing</LinkButton>
@@ -96,7 +96,7 @@ export default async function CostSheetPage({ params }: { params: Promise<{ prod
                   <td className="tabular px-4 py-2.5 text-right">{margin != null && actualTotal != null ? inr(actualTotal * margin / 100) : "—"}</td>
                 </tr>
                 <tr className="font-semibold">
-                  <td className="px-4 py-2.5">Distributor price</td>
+                  <td className="px-4 py-2.5">Sale price</td>
                   <td className="tabular px-3 py-2.5 text-right">{margin != null && plannedTotal != null ? inr(plannedTotal * (1 + margin / 100)) : "—"}</td>
                   <td className="tabular px-4 py-2.5 text-right">{margin != null && actualTotal != null ? inr(actualTotal * (1 + margin / 100)) : "—"}</td>
                 </tr>
@@ -113,7 +113,7 @@ export default async function CostSheetPage({ params }: { params: Promise<{ prod
                 {actualTotal ? <ApplyPriceButton productId={productId} cost={actualTotal} marginPct={margin} price={Math.round(actualTotal * (1 + margin / 100) * 100) / 100} label="Use actual price" /> : null}
               </div>
             ) : (
-              <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">Enter the margin in the planning sheet to work out the distributor price.</p>
+              <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">Enter the margin in the planning sheet to work out the sale price.</p>
             )}
           </Card>
 

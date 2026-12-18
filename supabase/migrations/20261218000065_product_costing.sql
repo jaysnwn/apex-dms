@@ -392,7 +392,7 @@ begin
   if p_margin_pct is null or p_margin_pct < 0 or p_margin_pct > 500 then raise exception 'Enter the margin' using errcode = 'P0001'; end if;
   v_price := round(p_cost * (1 + p_margin_pct / 100), 2);
   update public.products
-     set distributor_price = case when distributor_price_mode = 'inclusive' then round(v_price * (1 + gst_rate / 100), 2) else v_price end
+     set retailer_price = case when retailer_price_mode = 'inclusive' then round(v_price * (1 + gst_rate / 100), 2) else v_price end
    where id = p_product_id;
   return v_price;
 end $$;

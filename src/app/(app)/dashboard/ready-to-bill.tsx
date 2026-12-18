@@ -13,13 +13,13 @@ export async function ReadyToBill() {
   const { terms, supplyChain } = await getBusinessSettings();
   const [{ data: co }, { data: products }, customers, { data: warehouses }, { data: stock }] = await Promise.all([
     supabase.from("company_settings").select("phone, email, bank_details, logo_path, address, gstin").limit(1).maybeSingle(),
-    supabase.from("products").select("id, distributor_price, purchase_cost").is("item_type", null).eq("is_active", true).limit(5000),
+    supabase.from("products").select("id, retailer_price, purchase_cost").is("item_type", null).eq("is_active", true).limit(5000),
     supabase.from("retailers").select("id", { count: "exact", head: true }),
     supabase.from("warehouses").select("id, purpose, site").eq("is_active", true),
     supabase.from("product_stock").select("product_id, available").gt("available", 0).limit(1),
   ]);
   const ps = products ?? [];
-  const noPrice = ps.filter((p) => !(Number(p.distributor_price) > 0)).length;
+  const noPrice = ps.filter((p) => !(Number(p.retailer_price) > 0)).length;
   const noCost = ps.filter((p) => !(Number(p.purchase_cost) > 0)).length;
   const sellSites = new Set((warehouses ?? []).filter((w) => w.purpose == null && w.site).map((w) => w.site as string));
   const rejectSites = new Set((warehouses ?? []).filter((w) => w.purpose === "rejected").map((w) => w.site as string));
@@ -31,7 +31,7 @@ export async function ReadyToBill() {
     { label: "Bank or UPI details", done: filled(co?.bank_details), href: "/admin/settings", hint: "printed on the invoice so customers can pay" },
     { label: "Logo", done: filled(co?.logo_path), href: "/admin/settings", hint: "on invoices and the sign-in page" },
     { label: "Products", done: ps.length > 0, href: "/products", hint: "what you sell" },
-    { label: `${terms.one} prices`, done: ps.length > 0 && noPrice === 0, href: "/products", hint: noPrice > 0 ? `${noPrice} product${noPrice === 1 ? "" : "s"} without a price` : "every product has a price" },
+    { label: "Sale prices", done: ps.length > 0 && noPrice === 0, href: "/products", hint: noPrice > 0 ? `${noPrice} product${noPrice === 1 ? "" : "s"} without a price` : "every product has a price" },
     { label: "Cost prices", done: ps.length > 0 && noCost === 0, href: supplyChain ? "/supply/costing?view=all" : "/products", hint: noCost > 0 ? `${noCost} product${noCost === 1 ? "" : "s"} without a cost, so profit cannot be worked out` : "profit can be worked out" },
     { label: terms.many, done: (customers.count ?? 0) > 0, href: "/retailers/new", hint: `at least one ${terms.oneLower} to bill` },
     { label: "Stock to sell", done: (stock ?? []).length > 0, href: "/stock/entry", hint: "opening stock in the selling warehouse" },

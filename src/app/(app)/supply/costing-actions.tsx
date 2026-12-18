@@ -157,7 +157,7 @@ export function BomEditor({ productId, initial }: { productId: string; initial: 
 }
 
 // ---------------------------------------------------------------------------
-// Distributor price from cost + margin
+// Sale price from cost + margin
 // ---------------------------------------------------------------------------
 export function ApplyPriceButton({ productId, cost, marginPct, price, label }: { productId: string; cost: number; marginPct: number; price: number; label: string }) {
   const done = useDone();
@@ -168,8 +168,8 @@ export function ApplyPriceButton({ productId, cost, marginPct, price, label }: {
     <>
       <Button size="sm" variant="secondary" onClick={() => { setError(null); setOpen(true); }}><BadgeIndianRupee className="size-4" /> {label}</Button>
       {open && (
-        <Dialog title="Set the distributor price" onClose={() => setOpen(false)}>
-          <p className="text-sm text-slate-600">Cost {inr(cost)} + {marginPct}% margin = <b>{inr(price)}</b> without GST. Invoices and quotations to distributors use it from now on.</p>
+        <Dialog title="Set the sale price" onClose={() => setOpen(false)}>
+          <p className="text-sm text-slate-600">Cost {inr(cost)} + {marginPct}% margin = <b>{inr(price)}</b> without GST. New quotations and invoices use it from now on.</p>
           {error && <div className="mt-3"><Alert>{error}</Alert></div>}
           <div className="mt-5 flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setOpen(false)}>Close</Button>

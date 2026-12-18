@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 
 // The cost of one finished product, step by step (INR per unit, without GST):
 // goods (China unit price) → shipping, duty & clearing → packaging → packing
-// labour → freight to the selling warehouse = cost; + margin = distributor price.
+// labour → freight to the selling warehouse = cost; + margin = sale price (what the customer is billed).
 // Planned from the planning sheet and the packaging pieces' chosen quotes;
 // actual from the newest packed or transferred batch.
 export type CostParts = { goods: number; import: number; packaging: number; labour: number; freight: number };

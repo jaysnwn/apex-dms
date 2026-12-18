@@ -9,7 +9,7 @@
 --      goods / import / packaging / labour; not enough stock refused
 --   5. transfer: batches sent, in transit, received (some damaged), freight
 --      shared by cartons re-costs the received batches and the product cost
---   6. distributor price from cost + margin, in the product's price mode
+--   6. sale price from cost + margin, in the product's price mode
 --   7. packing cannot be undone once moved; a transfer on the way can be
 --   8. who sees and does what
 -- Users of m0: Super Admin 01, Manager 02, Billing 03, Warehouse 04.
@@ -199,7 +199,7 @@ begin
 end $$;
 reset role;
 
--- ---------- 6. Distributor price ----------
+-- ---------- 6. Sale price ----------
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 set role authenticated;
 do $$
@@ -207,7 +207,7 @@ declare v numeric;
 begin
   v := public.apply_costing_price('30000000-0000-0000-0000-000000005901', 420, 20);
   assert v = 504, format('price %s', v);
-  assert (select case when distributor_price_mode = 'inclusive' then distributor_price = 594.72 else distributor_price = 504 end
+  assert (select case when retailer_price_mode = 'inclusive' then retailer_price = 594.72 else retailer_price = 504 end
             from public.products where id = '30000000-0000-0000-0000-000000005901'), 'written in the product price mode';
   begin
     perform public.apply_costing_price('30000000-0000-0000-0000-000000005901', 0, 20);

@@ -20,7 +20,7 @@ export default async function CostingPage({ searchParams }: { searchParams: Prom
   const { view: v } = await searchParams;
   const view = VIEWS.find((x) => x.key === v)?.key ?? "set";
   const supabase = await createClient();
-  const { data: products } = await supabase.from("products").select("id, name, sku, distributor_price, distributor_price_mode, gst_rate")
+  const { data: products } = await supabase.from("products").select("id, name, sku, retailer_price, retailer_price_mode, gst_rate")
     .is("item_type", null).eq("is_active", true).order("name");
   const [costs, { data: costCats }] = await Promise.all([
     loadProductCosts((products ?? []).map((p) => p.id)),
@@ -53,7 +53,7 @@ export default async function CostingPage({ searchParams }: { searchParams: Prom
       <Card className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium text-slate-500">
-            <tr><th className="px-4 py-2.5">Product</th><th className="px-3 py-2.5 text-right">Planned cost</th><th className="px-3 py-2.5 text-right">Actual cost</th><th className="hidden px-3 py-2.5 text-right md:table-cell">Margin</th><th className="px-4 py-2.5 text-right">Distributor price</th></tr>
+            <tr><th className="px-4 py-2.5">Product</th><th className="px-3 py-2.5 text-right">Planned cost</th><th className="px-3 py-2.5 text-right">Actual cost</th><th className="hidden px-3 py-2.5 text-right md:table-cell">Margin</th><th className="px-4 py-2.5 text-right">Sale price</th></tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {rows.length === 0 && (
@@ -65,7 +65,7 @@ export default async function CostingPage({ searchParams }: { searchParams: Prom
               const margin = c.plan?.marginPct ?? null;
               const cost = actual ?? planned;
               const suggested = cost && margin != null ? cost * (1 + margin / 100) : null;
-              const now = p.distributor_price_mode === "inclusive" ? Number(p.distributor_price) / (1 + Number(p.gst_rate) / 100) : Number(p.distributor_price);
+              const now = p.retailer_price_mode === "inclusive" ? Number(p.retailer_price) / (1 + Number(p.gst_rate) / 100) : Number(p.retailer_price);
               const off = suggested != null && now > 0 && Math.abs(now - suggested) / suggested > 0.01;
               return (
                 <tr key={p.id} className="hover:bg-slate-50">
