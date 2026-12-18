@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sales Floor · Live</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/bebas-neue@5/index.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5/400.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5/600.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5/800.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="/tv/lib/supabase-js-2.120.1.js"></script>
 <style>
+  @font-face { font-family: 'Bebas Neue'; font-weight: 400; font-display: swap; src: url(/tv/fonts/bebas-neue-400.woff2) format('woff2'); }
+  @font-face { font-family: 'Inter'; font-weight: 400; font-display: swap; src: url(/tv/fonts/inter-400.woff2) format('woff2'); }
+  @font-face { font-family: 'Inter'; font-weight: 600; font-display: swap; src: url(/tv/fonts/inter-600.woff2) format('woff2'); }
+  @font-face { font-family: 'Inter'; font-weight: 800; font-display: swap; src: url(/tv/fonts/inter-800.woff2) format('woff2'); }
   :root {
     --bg: #06070b;
     --panel: rgba(255,255,255,0.035);
@@ -247,12 +247,12 @@ var CONFIG = {
   SUPABASE_URL: IS_LIVE ? 'https://uiczjglzsnjxxqvxlheh.supabase.co' : 'https://dkaknvrjoigsjbjxrcqr.supabase.co',
   SUPABASE_KEY: IS_LIVE ? 'sb_publishable_ynSsR07qBVByHUrymntoaw_SlmIM9aT' : 'sb_publishable_SFWN-S97hcvVNkPxeLbz8A_m4V3l8Jj',
 
-  // Your sound files, in public/tv-sounds/. Several per list = one picked at random each time.
+  // Your sound files, in public/tv/sounds/. Several per list = one picked at random each time.
   // If a file is missing, the page plays its own built-in fanfare instead.
   SOUNDS: {
-    order:  ['/tv-sounds/order-1.mp3', '/tv-sounds/order-2.mp3'],
-    big:    ['/tv-sounds/big-order.mp3'],
-    target: ['/tv-sounds/target.mp3']
+    order:  ['/tv/sounds/order-1.mp3', '/tv/sounds/order-2.mp3'],
+    big:    ['/tv/sounds/big-order.mp3'],
+    target: ['/tv/sounds/target.mp3']
   },
   FIREWORK_POPS: true,        // little crackle sounds under the fireworks
   BIG_ORDER: 25000,           // ₹ from which an order is a BIG ORDER

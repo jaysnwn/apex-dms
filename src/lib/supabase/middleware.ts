@@ -6,8 +6,8 @@ import type { Database } from "./database";
 import { REQUEST_START_HEADER } from "@/lib/timing";
 import { hostApp } from "@/lib/app-hosts";
 
-// /tv.html is the office TV screen: it signs in with its own TV login, not the app's.
-const PUBLIC_PATHS = ["/login", "/auth", "/d", "/sw.js", "/manifest.webmanifest", "/icons", "/api/cron", "/tv.html", "/tv-sounds"]; // /api/cron checks CRON_SECRET itself
+// /tv.html is the office TV screen (its files in /tv): it signs in with its own TV login, not the app's.
+const PUBLIC_PATHS = ["/login", "/auth", "/d", "/sw.js", "/manifest.webmanifest", "/icons", "/api/cron", "/tv.html", "/tv"]; // /api/cron checks CRON_SECRET itself
 // Pages that decide or change the business themselves.
 const TENANT_PATHS = ["/o", "/select-org"];
 // The "last seen" cookie is rewritten at most this often.
