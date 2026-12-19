@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/gst";
-import { date, inr } from "@/lib/format";
+import { date, inr, time } from "@/lib/format";
 import { monthLabel, shiftMonth } from "@/lib/incentive";
 import { PAY_METHOD_LABEL, RUN_STATUS, days } from "@/lib/hr";
 import { Alert, Badge, Card, cn } from "@/components/ui";
@@ -78,7 +78,7 @@ export default async function PayrollMonthPage({ params }: { params: Promise<{ m
       {liveError && <div className="mb-3"><Alert>Could not work out the latest figures: {liveError}</Alert></div>}
       {status === "draft" && !liveError && (
         <p className="mb-3 text-xs text-text-2">
-          Live: worked out just now ({new Date(String(run?.calculated_at ?? new Date().toISOString())).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })}).
+          Live: worked out just now ({time(String(run?.calculated_at ?? new Date().toISOString()))}).
           Open the page again to see new sales, payments, leave and attendance.
         </p>
       )}
