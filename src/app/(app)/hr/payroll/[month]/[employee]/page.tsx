@@ -18,6 +18,9 @@ export default async function PayslipPage({ params }: { params: Promise<{ month:
   if (!/^\d{4}-\d{2}$/.test(m)) notFound();
   const month = `${m}-01`;
   const supabase = await createClient();
+  // A draft month is worked out again on opening, so the payslip is always current.
+  const { data: before } = await supabase.from("hr_payroll_runs").select("status").eq("month", month).maybeSingle();
+  if (before?.status === "draft") await supabase.rpc("payroll_calculate", { p_month: month });
   const [{ data: run }, { data: e }, { data: co }] = await Promise.all([
     supabase.from("hr_payroll_runs").select("id, status").eq("month", month).maybeSingle(),
     supabase.from("hr_employees").select("full_name, emp_code, designation, join_date, pay_mode").eq("id", employee).maybeSingle(),

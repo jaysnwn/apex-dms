@@ -28,6 +28,15 @@ export default async function PayrollMonthPage({ params }: { params: Promise<{ m
   if (month > thisMonth) notFound();
   const monthEnd = new Date(new Date(shiftMonth(month, 1) + "T00:00:00Z").getTime() - 86400000).toISOString().slice(0, 10);
   const supabase = await createClient();
+  // Always up to date: a month still open (this month, or any draft) is worked out
+  // again every time the page opens — salary, leave, attendance and the incentive
+  // as it stands now. An approved or paid month is never touched.
+  const { data: before } = await supabase.from("hr_payroll_runs").select("status").eq("month", month).maybeSingle();
+  let liveError: string | null = null;
+  if (before ? before.status === "draft" : month === thisMonth) {
+    const { error } = await supabase.rpc("payroll_calculate", { p_month: month });
+    if (error) liveError = error.message;
+  }
   const { data: run } = await supabase.from("hr_payroll_runs").select("*").eq("month", month).maybeSingle();
   const { data: slipData } = run ? await supabase.from("hr_payslips").select("*").eq("run_id", run.id) : { data: [] };
   const slips = (slipData ?? []) as unknown as Slip[];
@@ -66,6 +75,13 @@ export default async function PayrollMonthPage({ params }: { params: Promise<{ m
       </div>
 
       {status === "draft" && (waiting ?? 0) > 0 && <div className="mb-3"><Alert tone="amber">{waiting} leave request{waiting === 1 ? "" : "s"} in this month still waiting. <Link href="/hr/leave" className="underline">Approve or reject them</Link> before approving payroll.</Alert></div>}
+      {liveError && <div className="mb-3"><Alert>Could not work out the latest figures: {liveError}</Alert></div>}
+      {status === "draft" && !liveError && (
+        <p className="mb-3 text-xs text-text-2">
+          Live: worked out just now ({new Date(String(run?.calculated_at ?? new Date().toISOString())).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })}).
+          Open the page again to see new sales, payments, leave and attendance.
+        </p>
+      )}
       {status === "draft" && !monthOver && <div className="mb-3"><Alert tone="blue">The month is not over: this is a preview. Approve it on {date(monthEnd)} or later.</Alert></div>}
       {skipped.length > 0 && (
         <div className="mb-3"><Alert tone="amber">Left out: {skipped.map((s, i) => <span key={s.employee_id}>{i > 0 && ", "}<Link href={`/hr/employees/${s.employee_id}`} className="underline">{s.name}</Link></span>)} — no salary entered for this month.</Alert></div>
