@@ -1,14 +1,18 @@
-// Shared types and helpers for the salesman incentive (see migration 0012).
+// Shared types and helpers for the salesman incentive (see migrations 0012, 0071).
 import type { Tone } from "@/components/ui";
+import { inr } from "@/lib/format";
 
 export type IncentiveScheme = {
   id: string; effective_from: string;
   sales_target: number; sales_amount: number;
   billed_target: number; billed_amount: number;
   smart_target: number; smart_min_purchase: number; smart_pay_days: number; smart_amount: number;
-  collection_slabs: Slab[]; notes: string | null;
+  collection_basis: CollectionBasis; collection_slabs: Slab[]; notes: string | null;
 };
-export type Slab = { min_pct: number; amount: number };
+// dues_pct: collected on the bills due ÷ those dues (slabs by %).
+// collected: money collected in the month and counted for the salesman (slabs by ₹).
+export type CollectionBasis = "dues_pct" | "collected";
+export type Slab = { min_pct: number; min_amount: number; amount: number };
 
 export type IncentiveSummary = {
   month: string; final_on: string; is_final: boolean; scheme: IncentiveScheme;
@@ -41,16 +45,33 @@ export function toSummary(j: Record<string, unknown> | null): IncentiveSummary |
     net_sales: num(j.net_sales), returns_earlier_bills: num(j.returns_earlier_bills), billed_shops: num(j.billed_shops),
     smart_shops: num(j.smart_shops), on_track_shops: num(j.on_track_shops), collection_due: num(j.collection_due),
     collected: num(j.collected), collection_pct: num(j.collection_pct), next_slab_gap: num(j.next_slab_gap),
-    next_slab: j.next_slab ? toSlabs([j.next_slab])[0] : null, sales_earned: num(j.sales_earned),
+    next_slab: j.next_slab ? toSlabs([j.next_slab], basisOf((j.scheme as Record<string, unknown>)?.collection_basis))[0] : null, sales_earned: num(j.sales_earned),
     billed_earned: num(j.billed_earned), smart_earned: num(j.smart_earned), collection_earned: num(j.collection_earned),
     total: num(j.total), max_total: num(j.max_total), is_final: Boolean(j.is_final),
     scheme: {
       ...(s as unknown as IncentiveScheme),
       sales_target: num(s.sales_target), sales_amount: num(s.sales_amount), billed_target: num(s.billed_target), billed_amount: num(s.billed_amount),
       smart_target: num(s.smart_target), smart_min_purchase: num(s.smart_min_purchase), smart_pay_days: num(s.smart_pay_days), smart_amount: num(s.smart_amount),
-      collection_slabs: toSlabs(s.collection_slabs),
+      collection_basis: basisOf(s.collection_basis),
+      collection_slabs: toSlabs(s.collection_slabs, basisOf(s.collection_basis)),
     },
   };
+}
+
+export function basisOf(v: unknown): CollectionBasis {
+  return v === "collected" ? "collected" : "dues_pct";
+}
+export function slabMin(sl: Slab, basis: CollectionBasis) {
+  return basis === "collected" ? sl.min_amount : sl.min_pct;
+}
+// "75%" or "₹1,00,000"
+export function slabThreshold(sl: Slab | undefined, basis: CollectionBasis) {
+  if (!sl) return basis === "collected" ? inr(0, { decimals: false }) : "0%";
+  return basis === "collected" ? inr(sl.min_amount, { decimals: false }) : `${sl.min_pct}%`;
+}
+// "75% → ₹2,000" or "₹1,00,000 collected → ₹2,000"
+export function slabText(sl: Slab, basis: CollectionBasis) {
+  return `${slabThreshold(sl, basis)}${basis === "collected" ? " collected" : ""} → ${inr(sl.amount, { decimals: false })}`;
 }
 
 export function toShops(rows: Record<string, unknown>[] | null): IncentiveShop[] {
@@ -74,8 +95,8 @@ export function shiftMonth(d: string, by: number) {
   return x.toISOString().slice(0, 10);
 }
 
-export function toSlabs(v: unknown): Slab[] {
+export function toSlabs(v: unknown, basis: CollectionBasis = "dues_pct"): Slab[] {
   return (Array.isArray(v) ? v : [])
-    .map((e) => ({ min_pct: num((e as Slab).min_pct), amount: num((e as Slab).amount) }))
-    .sort((a, b) => a.min_pct - b.min_pct);
+    .map((e) => ({ min_pct: num((e as Slab).min_pct), min_amount: num((e as Slab).min_amount), amount: num((e as Slab).amount) }))
+    .sort((a, b) => slabMin(a, basis) - slabMin(b, basis));
 }

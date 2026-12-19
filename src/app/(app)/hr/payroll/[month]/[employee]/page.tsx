@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/gst";
 import { monthLabel } from "@/lib/incentive";
 import { Alert, PageHeader } from "@/components/ui";
-import { PayslipView, type PayslipData, type PayslipLine } from "../../../payslip-view";
+import { PAYSLIP_LINE_COLS, PayslipView, type PayslipData, type PayslipLine } from "../../../payslip-view";
 import { PrintPageButton } from "../../../print-page-button";
 import { PayButton } from "../../payroll-buttons";
 import { PayslipEditor } from "./payslip-editor";
@@ -18,6 +18,9 @@ export default async function PayslipPage({ params }: { params: Promise<{ month:
   if (!/^\d{4}-\d{2}$/.test(m)) notFound();
   const month = `${m}-01`;
   const supabase = await createClient();
+  // A draft month is worked out again on opening, so the payslip is always current.
+  const { data: before } = await supabase.from("hr_payroll_runs").select("status").eq("month", month).maybeSingle();
+  if (before?.status === "draft") await supabase.rpc("payroll_calculate", { p_month: month });
   const [{ data: run }, { data: e }, { data: co }] = await Promise.all([
     supabase.from("hr_payroll_runs").select("id, status").eq("month", month).maybeSingle(),
     supabase.from("hr_employees").select("full_name, emp_code, designation, join_date, pay_mode").eq("id", employee).maybeSingle(),
@@ -28,7 +31,7 @@ export default async function PayslipPage({ params }: { params: Promise<{ month:
   if (!slip) {
     return (<><PageHeader title={`${e.full_name} · ${monthLabel(month)}`} /><Alert tone="amber">No payslip for this month. Prepare the payroll first (HR → Payroll).</Alert></>);
   }
-  const { data: lines } = await supabase.from("hr_payslip_lines").select("id, kind, label, amount, source, edited").eq("payslip_id", slip.id).order("sort_order").order("created_at");
+  const { data: lines } = await supabase.from("hr_payslip_lines").select(PAYSLIP_LINE_COLS).eq("payslip_id", slip.id).order("sort_order").order("created_at");
   const draft = run?.status === "draft";
   return (
     <>

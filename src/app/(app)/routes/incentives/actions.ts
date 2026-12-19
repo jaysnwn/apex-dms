@@ -46,9 +46,10 @@ const schemeSchema = z.object({
   smart_min_purchase: z.number().positive(),
   smart_pay_days: z.number().int().min(1).max(90),
   smart_amount: z.number().min(0),
-  collection_slabs: z.array(z.object({ min_pct: z.number().gt(0, "Slab % must be above 0").max(100), amount: z.number().min(0) }))
+  collection_basis: z.enum(["dues_pct", "collected"]),
+  collection_slabs: z.array(z.object({ min: z.number().gt(0, "Each slab needs a starting figure above 0"), amount: z.number().min(0) }))
     .min(1, "Add at least one collection slab").max(10)
-    .refine((a) => new Set(a.map((x) => x.min_pct)).size === a.length, "Two slabs have the same %"),
+    .refine((a) => new Set(a.map((x) => x.min)).size === a.length, "Two slabs start at the same figure"),
   notes: z.string().optional(),
 });
 
@@ -63,7 +64,10 @@ export async function saveScheme(input: z.input<typeof schemeSchema>): Promise<{
   if ((locked ?? []).length) return { error: "Months from this date are already approved. Choose a later month." };
   // One scheme per start month: replace a same-month entry instead of failing.
   await supabase.from("incentive_schemes").delete().eq("effective_from", from);
-  const slabs = [...v.collection_slabs].sort((a, b) => a.min_pct - b.min_pct);
+  if (v.collection_basis === "dues_pct" && v.collection_slabs.some((x) => x.min > 100)) return { error: "A slab % cannot be above 100" };
+  // Stored as {min_pct, amount} for % of dues, {min_amount, amount} for amount collected.
+  const key = v.collection_basis === "collected" ? "min_amount" : "min_pct";
+  const slabs = [...v.collection_slabs].sort((a, b) => a.min - b.min).map((x) => ({ [key]: x.min, amount: x.amount }));
   const { error } = await supabase.from("incentive_schemes").insert({ ...v, collection_slabs: slabs, effective_from: from, notes: v.notes || null });
   if (error) return { error: dbError(error) };
   revalidatePath("/routes/incentives");

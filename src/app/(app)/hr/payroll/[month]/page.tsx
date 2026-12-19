@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/gst";
-import { date, inr } from "@/lib/format";
+import { date, inr, time } from "@/lib/format";
 import { monthLabel, shiftMonth } from "@/lib/incentive";
 import { PAY_METHOD_LABEL, RUN_STATUS, days } from "@/lib/hr";
 import { Alert, Badge, Card, cn } from "@/components/ui";
@@ -28,18 +28,32 @@ export default async function PayrollMonthPage({ params }: { params: Promise<{ m
   if (month > thisMonth) notFound();
   const monthEnd = new Date(new Date(shiftMonth(month, 1) + "T00:00:00Z").getTime() - 86400000).toISOString().slice(0, 10);
   const supabase = await createClient();
+  // Always up to date: a month still open (this month, or any draft) is worked out
+  // again every time the page opens — salary, leave, attendance and the incentive
+  // as it stands now. An approved or paid month is never touched.
+  const { data: before } = await supabase.from("hr_payroll_runs").select("status").eq("month", month).maybeSingle();
+  let liveError: string | null = null;
+  if (before ? before.status === "draft" : month === thisMonth) {
+    const { error } = await supabase.rpc("payroll_calculate", { p_month: month });
+    if (error) liveError = error.message;
+  }
   const { data: run } = await supabase.from("hr_payroll_runs").select("*").eq("month", month).maybeSingle();
   const { data: slipData } = run ? await supabase.from("hr_payslips").select("*").eq("run_id", run.id) : { data: [] };
   const slips = (slipData ?? []) as unknown as Slip[];
   const ids = slips.map((s) => s.employee_id);
   const [{ data: emps }, { data: lines }, { count: waiting }] = await Promise.all([
     ids.length ? supabase.from("hr_employees").select("id, full_name, emp_code, designation, pay_mode").in("id", ids) : Promise.resolve({ data: [] }),
-    slips.length ? supabase.from("hr_payslip_lines").select("payslip_id, kind, source, amount").in("payslip_id", slips.map((s) => s.id)) : Promise.resolve({ data: [] }),
+    slips.length ? supabase.from("hr_payslip_lines").select("payslip_id, kind, source, amount, incentive_payout_id").in("payslip_id", slips.map((s) => s.id)) : Promise.resolve({ data: [] }),
     supabase.from("hr_leaves").select("id", { count: "exact", head: true }).eq("status", "pending").lte("from_date", monthEnd).gte("to_date", month),
   ]);
   const emp = new Map((emps ?? []).map((e) => [e.id as string, e]));
   const inc = new Map<string, number>();
-  for (const l of (lines ?? []) as { payslip_id: string; source: string; amount: number }[]) if (l.source === "incentive") inc.set(l.payslip_id, (inc.get(l.payslip_id) ?? 0) + Number(l.amount));
+  const estimate = new Set<string>();   // payslips whose incentive is still worked out live
+  for (const l of (lines ?? []) as { payslip_id: string; source: string; amount: number; incentive_payout_id: string | null }[]) {
+    if (l.source !== "incentive") continue;
+    inc.set(l.payslip_id, (inc.get(l.payslip_id) ?? 0) + Number(l.amount));
+    if (!l.incentive_payout_id) estimate.add(l.payslip_id);
+  }
   slips.sort((a, b) => String(emp.get(a.employee_id)?.full_name ?? "").localeCompare(String(emp.get(b.employee_id)?.full_name ?? "")));
   const status = (run?.status as string | undefined) ?? null;
   const st = status ? RUN_STATUS[status] : null;
@@ -61,6 +75,13 @@ export default async function PayrollMonthPage({ params }: { params: Promise<{ m
       </div>
 
       {status === "draft" && (waiting ?? 0) > 0 && <div className="mb-3"><Alert tone="amber">{waiting} leave request{waiting === 1 ? "" : "s"} in this month still waiting. <Link href="/hr/leave" className="underline">Approve or reject them</Link> before approving payroll.</Alert></div>}
+      {liveError && <div className="mb-3"><Alert>Could not work out the latest figures: {liveError}</Alert></div>}
+      {status === "draft" && !liveError && (
+        <p className="mb-3 text-xs text-text-2">
+          Live: worked out just now ({time(String(run?.calculated_at ?? new Date().toISOString()))}).
+          Open the page again to see new sales, payments, leave and attendance.
+        </p>
+      )}
       {status === "draft" && !monthOver && <div className="mb-3"><Alert tone="blue">The month is not over: this is a preview. Approve it on {date(monthEnd)} or later.</Alert></div>}
       {skipped.length > 0 && (
         <div className="mb-3"><Alert tone="amber">Left out: {skipped.map((s, i) => <span key={s.employee_id}>{i > 0 && ", "}<Link href={`/hr/employees/${s.employee_id}`} className="underline">{s.name}</Link></span>)} — no salary entered for this month.</Alert></div>
@@ -91,7 +112,7 @@ export default async function PayrollMonthPage({ params }: { params: Promise<{ m
                   <td className="tabular px-3 py-2.5 text-right">{inr(s.rate, { decimals: false })}<span className="block text-xs text-slate-500">{s.pay_type === "daily" ? "a day" : "a month"}</span></td>
                   <td className="tabular px-3 py-2.5 text-right">{days(s.payable_days)}{s.pay_type === "monthly" && <span className="block text-xs text-slate-500">of {s.days_in_month}</span>}{cut > 0 && <span className={cn("block text-xs", "text-red-700")}>{days(cut)} unpaid</span>}</td>
                   <td className="tabular px-3 py-2.5 text-right">{inr(s.base_pay, { decimals: false })}</td>
-                  <td className="tabular px-3 py-2.5 text-right">{incentive > 0 ? inr(incentive, { decimals: false }) : "—"}</td>
+                  <td className="tabular px-3 py-2.5 text-right">{inc.has(s.id) ? inr(incentive, { decimals: false }) : "—"}{estimate.has(s.id) && <span className="block text-xs text-amber-700">estimate</span>}</td>
                   <td className="tabular px-3 py-2.5 text-right">{other > 0 ? inr(other, { decimals: false }) : "—"}</td>
                   <td className="tabular px-3 py-2.5 text-right">{Number(s.deductions) > 0 ? inr(s.deductions, { decimals: false }) : "—"}</td>
                   <td className="tabular px-3 py-2.5 text-right text-base font-bold">{inr(s.net_pay, { decimals: false })}</td>
@@ -109,6 +130,7 @@ export default async function PayrollMonthPage({ params }: { params: Promise<{ m
       <p className="mt-3 text-xs text-slate-500">
         Monthly salary: salary ÷ days in the month × paid days (weekly offs, holidays and paid leave are paid; unpaid leave and absences are not).
         Daily wage: days worked + paid leave + holidays. Advances are recovered from the payslip each month.
+        A salesman&apos;s incentive for the month is an estimate until the payroll is approved; approving fixes it in Routes → Incentives.
       </p>
     </>
   );
