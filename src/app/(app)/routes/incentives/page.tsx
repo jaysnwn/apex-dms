@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, Settings2 } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { date, inr } from "@/lib/format";
+import { date, inr, inrCompact } from "@/lib/format";
 import { todayIST } from "@/lib/gst";
-import { monthLabel, monthParam, shiftMonth, toSummary } from "@/lib/incentive";
+import { monthLabel, monthParam, shiftMonth, slabText, slabThreshold, toSummary } from "@/lib/incentive";
 import { Alert, Badge, Card, PageHeader, cn } from "@/components/ui";
 import { LinkButton } from "@/components/chip";
 import { RouteTabs } from "../manager-tabs";
@@ -13,7 +13,7 @@ import { ApproveButton, PaidButton, ReopenButton } from "./buttons";
 
 export const metadata: Metadata = { title: "Incentives" };
 
-type Payout = { id: string; salesman_id: string; net_sales: number; billed_shops: number; smart_shops: number; collection_pct: number;
+type Payout = { id: string; salesman_id: string; net_sales: number; billed_shops: number; smart_shops: number; collection_pct: number; collected: number;
   sales_earned: number; billed_earned: number; smart_earned: number; collection_earned: number; total: number; status: string; paid_method: string | null; paid_reference: string | null; paid_at: string | null; detail: Record<string, unknown> };
 
 export default async function IncentivesPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
@@ -62,7 +62,7 @@ export default async function IncentivesPage({ searchParams }: { searchParams: P
           Scheme: sales ≥ {inr(scheme.sales_target, { decimals: false })} before GST ({inr(scheme.sales_amount, { decimals: false })}) ·
           {" "}{scheme.billed_target} shops billed ({inr(scheme.billed_amount, { decimals: false })}) ·
           {" "}{scheme.smart_target} smart shops ≥ {inr(scheme.smart_min_purchase, { decimals: false })} paid in {scheme.smart_pay_days} days ({inr(scheme.smart_amount, { decimals: false })}) ·
-          {" "}collection {scheme.collection_slabs.map((sl) => `${sl.min_pct}% → ${inr(sl.amount, { decimals: false })}`).join(" / ")} (highest slab only)
+          {" "}collection {scheme.collection_slabs.map((sl) => slabText(sl, scheme.collection_basis)).join(" / ")} (highest slab only)
         </p>
       )}
       {(payouts ?? []).length > 0 && (
@@ -88,8 +88,8 @@ export default async function IncentivesPage({ searchParams }: { searchParams: P
               const p = pMap.get(sm.id);
               const s = live[i];
               const row = p
-                ? { net_sales: Number(p.net_sales), billed: p.billed_shops, smart: p.smart_shops, rec: Number(p.collection_pct), e: [p.sales_earned, p.billed_earned, p.smart_earned, p.collection_earned].map(Number), total: Number(p.total) }
-                : s ? { net_sales: s.net_sales, billed: s.billed_shops, smart: s.smart_shops, rec: s.collection_pct, e: [s.sales_earned, s.billed_earned, s.smart_earned, s.collection_earned], total: s.total } : null;
+                ? { net_sales: Number(p.net_sales), billed: p.billed_shops, smart: p.smart_shops, rec: Number(p.collection_pct), got: Number(p.collected), e: [p.sales_earned, p.billed_earned, p.smart_earned, p.collection_earned].map(Number), total: Number(p.total) }
+                : s ? { net_sales: s.net_sales, billed: s.billed_shops, smart: s.smart_shops, rec: s.collection_pct, got: s.collected, e: [s.sales_earned, s.billed_earned, s.smart_earned, s.collection_earned], total: s.total } : null;
               const sc = (s ?? toSummary(p?.detail ?? null))?.scheme;
               return (
                 <tr key={sm.id} className="hover:bg-slate-50">
@@ -99,7 +99,8 @@ export default async function IncentivesPage({ searchParams }: { searchParams: P
                       <Cell ok={row.e[0] > 0} v={inr(row.net_sales, { decimals: false })} t={inr(sc.sales_target, { decimals: false })} />
                       <Cell ok={row.e[1] > 0} v={String(row.billed)} t={String(sc.billed_target)} />
                       <Cell ok={row.e[2] > 0} v={String(row.smart)} t={String(sc.smart_target)} />
-                      <Cell ok={row.e[3] > 0} v={`${row.rec.toFixed(1)}%`} t={row.e[3] > 0 ? `→ ${inr(row.e[3], { decimals: false })}` : `${sc.collection_slabs[0]?.min_pct ?? 0}%`} />
+                      <Cell ok={row.e[3] > 0} v={sc.collection_basis === "collected" ? inrCompact(row.got) : `${row.rec.toFixed(1)}%`}
+                        t={row.e[3] > 0 ? `→ ${inr(row.e[3], { decimals: false })}` : slabThreshold(sc.collection_slabs[0], sc.collection_basis)} />
                       <td className="tabular px-3 py-2.5 text-right text-base font-bold">{inr(row.total, { decimals: false })}</td>
                     </>
                   ) : <td colSpan={5} className="px-3 py-2.5 text-slate-400">—</td>}

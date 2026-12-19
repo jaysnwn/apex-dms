@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CheckCircle2, ChevronRight, CircleDashed, ClipboardList, HandCoins, MapPin, Navigation, Plus, Receipt, ShoppingBag, Sparkles, Target, TrendingUp } from "lucide-react";
-import { date, inr } from "@/lib/format";
+import { date, inr, inrCompact } from "@/lib/format";
 import { ORDER_STATUS, PAYMENT_METHOD } from "@/lib/status";
 import { Badge, cn } from "@/components/ui";
 import type { HomeData } from "./data";
@@ -41,7 +41,7 @@ export function HomeView({ h, firstName }: { h: HomeData; firstName: string }) {
             <IncRow ok={h.incentive.sales_earned > 0} label="Sales" value={`${Math.min(999, Math.floor((h.incentive.net_sales / Math.max(1, h.incentive.scheme.sales_target)) * 100))}%`} />
             <IncRow ok={h.incentive.billed_earned > 0} label="Shops billed" value={`${h.incentive.billed_shops}/${h.incentive.scheme.billed_target}`} />
             <IncRow ok={h.incentive.smart_earned > 0} label="Smart shops" value={`${h.incentive.smart_shops}/${h.incentive.scheme.smart_target}`} />
-            <IncRow ok={h.incentive.collection_earned > 0} label="Collection" value={`${h.incentive.collection_pct.toFixed(0)}%${h.incentive.collection_earned ? ` · ${inr(h.incentive.collection_earned, { decimals: false })}` : ""}`} />
+            <IncRow ok={h.incentive.collection_earned > 0} label="Collection" value={`${h.incentive.scheme.collection_basis === "collected" ? inrCompact(h.incentive.collected) : `${h.incentive.collection_pct.toFixed(0)}%`}${h.incentive.collection_earned ? ` · ${inr(h.incentive.collection_earned, { decimals: false })}` : ""}`} />
           </div>
         </Link>
       )}

@@ -2,13 +2,43 @@ import { Badge, Card, cn } from "@/components/ui";
 import { date, inr } from "@/lib/format";
 import { monthLabel } from "@/lib/incentive";
 import { PAY_METHOD_LABEL, PAY_TYPE_LABEL, days } from "@/lib/hr";
+import { slabThreshold, toSummary } from "@/lib/incentive";
 
 export type PayslipData = {
   id: string; month: string; pay_type: string; rate: number; days_in_month: number; weekly_off_days: number; holiday_days: number; worked_days: number;
   paid_leave_days: number; unpaid_leave_days: number; absent_days: number; not_employed_days: number; payable_days: number;
   base_pay: number; earnings: number; deductions: number; net_pay: number; paid_at: string | null; paid_on: string | null; paid_method: string | null; paid_reference: string | null;
 };
-export type PayslipLine = { id: string; kind: string; label: string; amount: number; source: string; edited: boolean };
+export type PayslipLine = {
+  id: string; kind: string; label: string; amount: number; source: string; edited: boolean;
+  incentive_month?: string | null; incentive_payout_id?: string | null; detail?: Record<string, unknown> | null;
+};
+export const PAYSLIP_LINE_COLS = "id, kind, label, amount, source, edited, incentive_month, incentive_payout_id, detail";
+
+// How a salesman's incentive on the payslip was reached: each target, what he
+// did, what it pays. "Estimate" until the payroll is approved.
+function IncentiveWorking({ line }: { line: PayslipLine }) {
+  const s = toSummary(line.detail ?? null);
+  if (!s) return null;
+  const sc = s.scheme;
+  const byAmount = sc.collection_basis === "collected";
+  const rows: [string, string, number][] = [
+    ["Sales", `${inr(s.net_sales, { decimals: false })} of ${inr(sc.sales_target, { decimals: false })}`, s.sales_earned],
+    ["Shops billed", `${s.billed_shops} of ${sc.billed_target}`, s.billed_earned],
+    ["Smart shops", `${s.smart_shops} of ${sc.smart_target}`, s.smart_earned],
+    ["Collection", byAmount
+      ? `${inr(s.collected, { decimals: false })} collected${s.next_slab ? ` · ${inr(s.next_slab_gap, { decimals: false })} short of ${slabThreshold(s.next_slab, "collected")}` : ""}`
+      : `${s.collection_pct.toFixed(1)}% of dues`, s.collection_earned],
+  ];
+  return (
+    <div className="mb-1.5 ml-3 border-l-2 border-slate-200 pl-3 text-xs text-text-2">
+      {!line.incentive_payout_id && <p className="mb-0.5 font-medium text-amber-700">Estimate as on the last calculation; fixed when the payroll is approved.</p>}
+      {rows.map(([k, v, e]) => (
+        <div key={k} className="flex justify-between gap-3 py-0.5"><span>{k}: {v}</span><span className="tabular">{e > 0 ? inr(e, { decimals: false }) : "—"}</span></div>
+      ))}
+    </div>
+  );
+}
 
 // The payslip itself: what the employee sees, prints and what the office pays.
 export function PayslipView({ slip, lines, employee, company, editor }: {
@@ -53,7 +83,7 @@ export function PayslipView({ slip, lines, employee, company, editor }: {
         <div>
           <h3 className="mb-1 text-xs font-medium text-text-2 uppercase">Earnings</h3>
           {row(slip.pay_type === "daily" ? `Wages (${days(slip.payable_days)} × ${inr(slip.rate, { decimals: false })})` : "Salary", inr(slip.base_pay))}
-          {earn.map((l) => <div key={l.id}>{row(l.label, inr(l.amount))}</div>)}
+          {earn.map((l) => <div key={l.id}>{row(l.label, inr(l.amount))}{l.source === "incentive" && l.detail ? <IncentiveWorking line={l} /> : null}</div>)}
           {row("Total earnings", inr(slip.earnings), true)}
           {ded.length > 0 && (
             <>

@@ -1565,8 +1565,10 @@ export type Database = {
           advance_id: string | null;
           amount: number;
           created_at: string;
+          detail: Json | null;
           edited: boolean;
           id: string;
+          incentive_month: string | null;
           incentive_payout_id: string | null;
           kind: string;
           label: string;
@@ -1580,8 +1582,10 @@ export type Database = {
           advance_id?: string | null;
           amount: number;
           created_at?: string;
+          detail?: Json | null;
           edited?: boolean;
           id?: string;
+          incentive_month?: string | null;
           incentive_payout_id?: string | null;
           kind: string;
           label: string;
@@ -1594,8 +1598,10 @@ export type Database = {
           advance_id?: string | null;
           amount?: number;
           created_at?: string;
+          detail?: Json | null;
           edited?: boolean;
           id?: string;
+          incentive_month?: string | null;
           incentive_payout_id?: string | null;
           kind?: string;
           label?: string;
@@ -1926,6 +1932,7 @@ export type Database = {
         Row: {
           billed_amount: number;
           billed_target: number;
+          collection_basis: string;
           collection_slabs: NonNullable<Json>;
           created_at: string;
           created_by: string | null;
@@ -1944,6 +1951,7 @@ export type Database = {
         Insert: {
           billed_amount: number;
           billed_target: number;
+          collection_basis?: string;
           collection_slabs: NonNullable<Json>;
           created_at?: string;
           created_by?: string | null;
@@ -1961,6 +1969,7 @@ export type Database = {
         Update: {
           billed_amount?: number;
           billed_target?: number;
+          collection_basis?: string;
           collection_slabs?: NonNullable<Json>;
           created_at?: string;
           created_by?: string | null;
@@ -8964,11 +8973,16 @@ export type Database = {
         };
       };
       incentive_collection_amount: { Args: { p_pct: number; p_slabs: Json }; Returns: number };
+      incentive_collection_slab: {
+        Args: { p_basis: string; p_slabs: Json; p_value: number };
+        Returns: number;
+      };
       incentive_scheme_for: {
         Args: { p_month: string };
         Returns: {
           billed_amount: number;
           billed_target: number;
+          collection_basis: string;
           collection_slabs: NonNullable<Json>;
           created_at: string;
           created_by: string | null;
@@ -9008,6 +9022,7 @@ export type Database = {
           unpaid: number;
         }[];
       };
+      incentive_slabs_ok: { Args: { p_basis: string; p_slabs: Json }; Returns: boolean };
       inr_text: { Args: { p: number }; Returns: string };
       invoice_open_amount: { Args: { p_invoice_id: string }; Returns: number };
       is_active_salesman: { Args: { p_user: string }; Returns: boolean };

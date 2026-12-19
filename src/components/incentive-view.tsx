@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CheckCircle2, ChevronRight, CircleDashed, Clock, IndianRupee, ShoppingBag, Sparkles, Store, Target } from "lucide-react";
 import { cn } from "@/components/ui";
 import { date, inr } from "@/lib/format";
-import { type IncentiveShop, type IncentiveSummary } from "@/lib/incentive";
+import { slabMin, slabThreshold, type IncentiveShop, type IncentiveSummary } from "@/lib/incentive";
 
 // Incentive breakdown with to-do lists. Used in the salesman app and on the
 // manager's per-salesman page. shopHref decides where a shop row links to.
@@ -22,6 +22,10 @@ export function IncentiveView({ s, shops, shopHref, orderHref }: {
   const toCollect = shops.map((x) => ({ ...x, due: Math.max(0, x.due_amount - x.due_collected) })).filter((x) => x.due > 0.99).sort((a, b) => b.due - a.due);
   const slabs = sc.collection_slabs;
   const topSlab = slabs[slabs.length - 1];
+  const basis = sc.collection_basis;
+  const byAmount = basis === "collected";
+  // The figure the rule looks at: ₹ collected, or % of the dues.
+  const reached = byAmount ? s.collected : s.collection_pct;
 
   return (
     <div className="space-y-4">
@@ -69,16 +73,22 @@ export function IncentiveView({ s, shops, shopHref, orderHref }: {
         {missed.length > 0 && <ShopList title={`Paid late, not counted · ${missed.length}`} tone="red" rows={missed.map((x) => ({ x, right: x.unpaid > 0 ? inr(x.unpaid, { decimals: false }) : "", sub: x.unpaid > 0 ? "still unpaid" : "paid after the deadline" }))} shopHref={shopHref} />}
       </Criterion>
 
-      <Criterion icon={IndianRupee} title="Payment collection (all dues this month)" amount={s.collection_earned || topSlab?.amount || 0} met={s.collection_earned > 0}
+      <Criterion icon={IndianRupee} title={byAmount ? "Payment collection (money collected this month)" : "Payment collection (all dues this month)"}
+        amount={s.collection_earned || topSlab?.amount || 0} met={s.collection_earned > 0}
         amountLabel={s.collection_earned > 0 ? undefined : `up to ${inr(topSlab?.amount ?? 0, { decimals: false })}`}
-        value={`${s.collection_pct.toFixed(1)}%`} target={`${slabs[0]?.min_pct ?? 0}%`} pct={topSlab ? (s.collection_pct / topSlab.min_pct) * 100 : 0}
-        hint={s.next_slab ? `Collect ${inr(s.next_slab_gap, { decimals: false })} more to reach ${s.next_slab.min_pct}% → ${inr(s.next_slab.amount, { decimals: false })}` : s.collection_due > 0 ? "Top slab reached" : "Nothing due this month"}
-        note={`${inr(s.collected, { decimals: false })} collected of ${inr(s.collection_due, { decimals: false })} due this month (old overdue included). Only the highest slab is paid.`}>
+        value={byAmount ? inr(s.collected, { decimals: false }) : `${s.collection_pct.toFixed(1)}%`} target={slabThreshold(slabs[0], basis)}
+        pct={topSlab ? (reached / slabMin(topSlab, basis)) * 100 : 0}
+        hint={s.next_slab ? `Collect ${inr(s.next_slab_gap, { decimals: false })} more to reach ${slabThreshold(s.next_slab, basis)} → ${inr(s.next_slab.amount, { decimals: false })}`
+          : byAmount ? "Top slab reached" : s.collection_due > 0 ? "Top slab reached" : "Nothing due this month"}
+        note={byAmount
+          ? `Every payment counted for you this month; cash counts once the office has verified it. Only the highest slab is paid.`
+          : `${inr(s.collected, { decimals: false })} collected of ${inr(s.collection_due, { decimals: false })} due this month (old overdue included). Only the highest slab is paid.`}>
         <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${slabs.length + 1}, minmax(0, 1fr))` }}>
-          <SlabChip label={`< ${slabs[0]?.min_pct ?? 0}%`} amount={0} active={s.collection_earned === 0} />
+          <SlabChip label={`< ${slabThreshold(slabs[0], basis)}`} amount={0} active={s.collection_earned === 0} />
           {slabs.map((sl, i) => (
-            <SlabChip key={sl.min_pct} label={slabs[i + 1] ? `${sl.min_pct}–${(slabs[i + 1].min_pct - 0.01).toFixed(2)}%` : `${sl.min_pct}%+`} amount={sl.amount}
-              active={s.collection_earned > 0 && s.collection_pct >= sl.min_pct && (!slabs[i + 1] || s.collection_pct < slabs[i + 1].min_pct)} />
+            <SlabChip key={slabMin(sl, basis)}
+              label={byAmount ? `${slabThreshold(sl, basis)}+` : slabs[i + 1] ? `${sl.min_pct}–${(slabs[i + 1].min_pct - 0.01).toFixed(2)}%` : `${sl.min_pct}%+`} amount={sl.amount}
+              active={s.collection_earned > 0 && reached >= slabMin(sl, basis) && (!slabs[i + 1] || reached < slabMin(slabs[i + 1], basis))} />
           ))}
         </div>
         {toCollect.length > 0 && (
