@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { flushPushLater } from "@/lib/push";
 import { dbError, formObject, zodMessage } from "@/lib/actions";
 import type { FormResult } from "@/components/action-form";
 
@@ -115,6 +116,7 @@ export async function applyLeave(input: { employeeId: string | null; typeId: str
   });
   if (error) return fail(error);
   refresh();
+  await flushPushLater(); // the admins hear about the request
   return { ok: true };
 }
 

@@ -7,7 +7,7 @@ import { BellRing, Smartphone, X } from "lucide-react";
 import { toast } from "sonner";
 import type { DeviceState, Note, Pulse } from "@/lib/field-pulse";
 import { claimDevice } from "./actions";
-import { deviceLabel, enablePush, pushState, refreshPush } from "./push-client";
+import { deviceLabel, enablePush, pushState, refreshPush } from "@/lib/push-client";
 
 const EVERY_MS = 60_000;
 const SEEN_KEY = "dms_m_seen_notes";

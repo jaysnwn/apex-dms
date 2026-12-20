@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { dbError } from "@/lib/actions";
 import { getCatalogue } from "./data";
 import { brandKey } from "@/lib/brand-key";
-import { flushPush, flushPushLater } from "@/lib/push";
+import { flushPushLater } from "@/lib/push";
 import { KEEP_COOKIE } from "@/lib/tenant-shared";
 import { keepCookieOptions } from "@/lib/device";
 
@@ -80,6 +80,7 @@ export async function submitQuotation(q: QuoteInput): Promise<{ ok?: boolean; or
   }
   revalidatePath("/m");
   revalidatePath("/sales");
+  await flushPushLater(); // the office hears about the order (0072)
   return { ok: true, orderId: orders[0].orderId, orderNo: orders[0].orderNo, total: orders.reduce((t, o) => t + o.total, 0), orders };
 }
 
@@ -138,6 +139,7 @@ export async function addOutlet(input: z.input<typeof outletSchema>): Promise<{ 
   if (error) return { error: dbError(error) };
   revalidatePath("/m/outlets");
   revalidatePath("/retailers");
+  await flushPushLater(); // the office hears about the new shop (0072)
   return { id };
 }
 
@@ -222,30 +224,7 @@ export async function markNotificationsRead(ids: string[] | null): Promise<{ ok:
   return { ok: !error };
 }
 
-export async function savePushSubscription(sub: { endpoint: string; p256dh: string; auth: string }, userAgent: string): Promise<{ ok?: boolean; error?: string }> {
-  await requireRole(...FIELD);
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("save_push_subscription", { p_endpoint: sub.endpoint, p_p256dh: sub.p256dh, p_auth: sub.auth, p_user_agent: userAgent.slice(0, 300) });
-  if (error) return { error: dbError(error) };
-  return { ok: true };
-}
-
-export async function deletePushSubscription(endpoint: string): Promise<{ ok: boolean }> {
-  await requireRole(...FIELD);
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("delete_push_subscription", { p_endpoint: endpoint });
-  return { ok: !error };
-}
-
-// For the "Send me a test notification" button: proves the phone receives pushes.
-export async function sendTestNotification(): Promise<{ ok?: boolean; sent?: number; error?: string }> {
-  await requireRole(...FIELD);
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("notify_me_test");
-  if (error) return { error: dbError(error) };
-  const r = await flushPush();
-  return { ok: true, sent: r.sent };
-}
+// Phone notifications (subscribe, test): src/lib/push-actions.ts, shared with the office app since 0072.
 
 // ---------------------------------------------------------------------------
 // One phone at a time (0049)

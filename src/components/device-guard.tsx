@@ -5,6 +5,13 @@ import * as RD from "@radix-ui/react-dialog";
 import { MonitorSmartphone } from "lucide-react";
 import { Alert, Button } from "@/components/ui";
 import { deviceLabel, lastActive, postSignOut, type DeviceState } from "@/lib/device";
+import type { Note } from "@/lib/field-pulse";
+import { refreshPush } from "@/lib/push-client";
+
+// The heartbeat's notification news for the bell in the top bar (0072).
+export const OFFICE_PULSE = "dms-office-pulse";
+export const OFFICE_BEAT = "dms-office-beat";
+export type OfficePulse = { unread: number; latest: Note[] };
 
 const EVERY_MS = 60_000;
 
@@ -26,9 +33,10 @@ export function DeviceGuard() {
       if (!label.current) label.current = deviceLabel();
       const res = await fetch(`/api/device?device=${encodeURIComponent(label.current)}`, { cache: "no-store" });
       if (!res.ok) return;
-      const { device: d } = (await res.json()) as { device: DeviceState };
+      const { device: d, unread, latest } = (await res.json()) as { device: DeviceState } & Partial<OfficePulse>;
       if (d.status === "replaced") return postSignOut("device");
       setDevice(d);
+      window.dispatchEvent(new CustomEvent<OfficePulse>(OFFICE_PULSE, { detail: { unread: unread ?? 0, latest: latest ?? [] } }));
     } catch {
       /* offline or slow: next beat */
     } finally {
@@ -38,11 +46,20 @@ export function DeviceGuard() {
 
   useEffect(() => {
     void beat();
+    void refreshPush(); // notifications already allowed here: keep this device's subscription with whoever is signed in
     const t = setInterval(() => { if (document.visibilityState === "visible") void beat(); }, EVERY_MS);
     const vis = () => { if (document.visibilityState === "visible") void beat(); };
     document.addEventListener("visibilitychange", vis);
     window.addEventListener("online", vis);
-    return () => { clearInterval(t); document.removeEventListener("visibilitychange", vis); window.removeEventListener("online", vis); };
+    // a push arrived while the app is in front, or the bell wants fresh news: ask now
+    const now = () => void beat();
+    const onSw = (e: MessageEvent) => { if ((e.data as { type?: string } | null)?.type === "dms-push") now(); };
+    window.addEventListener(OFFICE_BEAT, now);
+    navigator.serviceWorker?.addEventListener("message", onSw);
+    return () => {
+      clearInterval(t); document.removeEventListener("visibilitychange", vis); window.removeEventListener("online", vis);
+      window.removeEventListener(OFFICE_BEAT, now); navigator.serviceWorker?.removeEventListener("message", onSw);
+    };
   }, [beat]);
 
   if (device?.status !== "other") return null;

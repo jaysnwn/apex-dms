@@ -210,7 +210,7 @@ export async function saveVisit(u: VisitUpdate): Promise<{ ok?: boolean; visitId
           : supabase.rpc("visit_reschedule", { p_visit: u.visitId, p_retailer: u.retailerId, p_new_date: u.newDate ?? null, p_reason: u.reason ?? "", p_at: u.at, p_client_uuid: u.clientUuid });
   const { data, error } = await call;
   if (error) return { error: error.message };
-  if (u.action !== "checkin") await flushPushLater(); // "all visits done" may just have happened
+  await flushPushLater(); // check-in / out tell the office (0072); "all visits done" may just have happened
   revalidatePath("/routes");
   const result = data as Record<string, unknown>;
   return { ok: true, visitId: result.visit_id as string, result };

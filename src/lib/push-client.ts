@@ -1,6 +1,6 @@
 "use client";
 
-import { deletePushSubscription, savePushSubscription } from "./actions";
+import { deletePushSubscription, savePushSubscription } from "@/lib/push-actions";
 
 // Phone notifications in the browser / installed app (Web Push). The phone
 // subscribes with the app's public key; the server sends pushes to it.
