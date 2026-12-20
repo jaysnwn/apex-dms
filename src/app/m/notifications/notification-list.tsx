@@ -7,8 +7,9 @@ import { toast } from "sonner";
 import { cn } from "@/components/ui";
 import { dateTime } from "@/lib/format";
 import type { Note } from "@/lib/field-pulse";
-import { markNotificationsRead, sendTestNotification } from "../actions";
-import { disablePush, enablePush, pushState, type PushState } from "../push-client";
+import { markNotificationsRead } from "../actions";
+import { sendTestNotification } from "@/lib/push-actions";
+import { disablePush, enablePush, pushState, type PushState } from "@/lib/push-client";
 
 const TONE: Record<string, { icon: typeof Info; cls: string }> = {
   celebrate: { icon: PartyPopper, cls: "bg-amber-100 text-amber-700" },

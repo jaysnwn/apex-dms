@@ -204,6 +204,7 @@ export type Database = {
         Row: {
           address: string | null;
           bank_details: string | null;
+          big_order_amount: number | null;
           billing_max_discount: number;
           customer_term: string | null;
           doc_prefix: string;
@@ -232,6 +233,7 @@ export type Database = {
         Insert: {
           address?: string | null;
           bank_details?: string | null;
+          big_order_amount?: number | null;
           billing_max_discount?: number;
           customer_term?: string | null;
           doc_prefix?: string;
@@ -259,6 +261,7 @@ export type Database = {
         Update: {
           address?: string | null;
           bank_details?: string | null;
+          big_order_amount?: number | null;
           billing_max_discount?: number;
           customer_term?: string | null;
           doc_prefix?: string;
@@ -2493,6 +2496,43 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "territories";
             referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      notification_settings: {
+        Row: {
+          muted: string[];
+          tenant_id: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          muted?: string[];
+          tenant_id: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          muted?: string[];
+          tenant_id?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notification_settings_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "notification_settings_tenant_id_user_id_fkey";
+            columns: ["tenant_id", "user_id"];
+            isOneToOne: true;
+            referencedRelation: "tenant_members";
+            referencedColumns: ["tenant_id", "user_id"];
           },
         ];
       };
@@ -9069,6 +9109,7 @@ export type Database = {
       };
       my_brand_ids: { Args: Record<PropertyKey, never>; Returns: string[] };
       my_current_route_ids: { Args: Record<PropertyKey, never>; Returns: string[] };
+      my_notification_settings: { Args: Record<PropertyKey, never>; Returns: Json };
       my_route_ids: { Args: Record<PropertyKey, never>; Returns: string[] };
       my_tenants: {
         Args: Record<PropertyKey, never>;
@@ -9084,6 +9125,13 @@ export type Database = {
       new_packaging_version: { Args: { p_item_id: string; p_summary: string }; Returns: string };
       next_document_number: { Args: { p_date?: string; p_doc_type: string }; Returns: string };
       next_retailer_code: { Args: Record<PropertyKey, never>; Returns: string };
+      notif_actor_role: { Args: { p_tenant: string }; Returns: string };
+      notif_name: { Args: { p_user: string }; Returns: string };
+      notif_today: { Args: Record<PropertyKey, never>; Returns: string };
+      notif_works_on: {
+        Args: { p_day: string; p_tenant: string; p_user: string };
+        Returns: boolean;
+      };
       notify: {
         Args: {
           p_body: string;
@@ -9097,7 +9145,22 @@ export type Database = {
         };
         Returns: undefined;
       };
+      notify_incentive_slab: { Args: { p_salesman: string; p_tenant: string }; Returns: undefined };
       notify_me_test: { Args: Record<PropertyKey, never>; Returns: undefined };
+      notify_staff: {
+        Args: {
+          p_body: string;
+          p_dedupe: string;
+          p_except: string;
+          p_kind: string;
+          p_roles: string[];
+          p_tenant: string;
+          p_title: string;
+          p_tone: string;
+          p_url: string;
+        };
+        Returns: undefined;
+      };
       notify_targets: {
         Args: { p_day: string; p_salesman: string; p_tenant: string };
         Returns: undefined;
@@ -9561,6 +9624,7 @@ export type Database = {
         Returns: undefined;
       };
       route_unassign: { Args: { p_last_day: string; p_route: string }; Returns: undefined };
+      run_notification_slot: { Args: { p_slot: string }; Returns: number };
       salesman_incentive: { Args: { p_month: string; p_salesman: string }; Returns: Json };
       salesman_progress: { Args: { p_day?: string; p_salesman?: string }; Returns: Json };
       save_bom: { Args: { p_lines: Json; p_product_id: string }; Returns: undefined };
@@ -9977,6 +10041,7 @@ export type Database = {
         };
         Returns: string;
       };
+      set_big_order_amount: { Args: { p_amount: number }; Returns: undefined };
       set_location_sharing: { Args: { p_on: boolean }; Returns: undefined };
       set_member: {
         Args: {
@@ -9989,6 +10054,7 @@ export type Database = {
         };
         Returns: undefined;
       };
+      set_notification_muted: { Args: { p_kind: string; p_muted: boolean }; Returns: undefined };
       set_packaging_item_status: {
         Args: { p_item_id: string; p_note?: string; p_status: string };
         Returns: undefined;

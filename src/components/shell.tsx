@@ -16,6 +16,7 @@ import { SignOutButton } from "@/components/sign-out-button";
 import { CompanyLogo } from "@/components/company-logo";
 import { CommandPalette } from "@/components/command-palette";
 import { BackButton } from "@/components/back-button";
+import { NotificationBell } from "@/components/notification-bell";
 import { ShortcutsSheet } from "@/components/shortcuts-sheet";
 import { GO_KEYS, QUICK_ACTIONS, navFor, tabsFor, type NavGroup, type NavItem } from "@/components/nav-config";
 import { rememberPage, togglePin, useNavStore } from "@/lib/recent";
@@ -284,6 +285,7 @@ export function Shell({ modules, role, userName, roleLabel, orgName, logoUrl, ca
                 {isPinned ? <PinOff className="size-[18px]" /> : <Pin className="size-[18px]" />}
               </IconButton>
             )}
+            {role !== "ca" && <NotificationBell />}
             <IconButton label="Keyboard shortcuts (?)" onClick={() => setHelp(true)} className="hidden lg:grid">
               <Keyboard className="size-[18px]" />
             </IconButton>

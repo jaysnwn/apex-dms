@@ -6,7 +6,7 @@
   "crons": [
     {
       "path": "/api/cron/field-notifications?kind=morning",
-      "schedule": "30 3 * * 1-6"
+      "schedule": "0 4 * * 1-6"
     },
     {
       "path": "/api/cron/field-notifications?kind=evening",

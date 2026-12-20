@@ -69,6 +69,7 @@ export async function saveExpense(input: SaveExpenseInput): Promise<Result<{ id:
   });
   if (error) return fail(error);
   refresh();
+  if (v.submit) await flushPushLater(); // a salesman's expense tells the office (0072)
   const r = data as { id: string; expense_no: string | null; status: string; duplicate: boolean };
   return { ok: true, id: r.id, expenseNo: r.expense_no, status: r.status, duplicate: r.duplicate };
 }
@@ -80,6 +81,7 @@ export async function submitExpense(id: string): Promise<Result<{ status: string
   const { data, error } = await supabase.rpc("expense_submit", { p_id: id });
   if (error) return fail(error);
   refresh();
+  await flushPushLater();
   return { ok: true, status: data as string };
 }
 
