@@ -38,6 +38,15 @@ export const NOTE_GROUPS: NoteGroup[] = [
     ],
   },
   {
+    title: "Office check-in",
+    switches: [
+      { key: "office_in", label: "Check-ins at the office (with Late)", kinds: ["office_in"], roles: ADMINS },
+      { key: "office_out", label: "Check-outs, with the day's summary", kinds: ["office_out"], roles: ADMINS },
+      { key: "office_field", label: "Start-from-field requests", kinds: ["office_field_request"], roles: ADMINS },
+      { key: "office_not_out", label: "Not checked out yesterday (9:15 am)", kinds: ["office_not_out"], roles: ADMINS },
+    ],
+  },
+  {
     title: "Risky changes by someone else",
     switches: [
       { key: "edit", label: "Invoice edited", kinds: ["risky_edit"], roles: ADMINS },
@@ -61,6 +70,7 @@ export const NOTE_GROUPS: NoteGroup[] = [
       { key: "my_leave", label: "Your leave approved or not", kinds: ["leave_approved", "leave_rejected"], roles: STAFF_ALL },
       { key: "my_expense", label: "Your expenses approved, sent back or paid", kinds: ["expense_approved", "expense_rejected", "expense_returned", "expense_reimbursed"], roles: STAFF_ALL },
       { key: "my_salary", label: "Your salary paid", kinds: ["salary_paid"], roles: STAFF_ALL },
+      { key: "my_office", label: "Your check-out reminder (8:30 pm) and office decisions", kinds: ["office_reminder", "office_field_decided"], roles: ["manager"] },
     ],
   },
 ];

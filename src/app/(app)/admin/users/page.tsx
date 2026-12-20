@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ViewOnlySwitch } from "./view-only-switch";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ROLE_LABELS, ROLES, type AppRole } from "@/lib/roles";
@@ -15,11 +16,13 @@ export default async function UsersPage() {
   // People of this business only, with their role and status here.
   const { data } = await supabase.rpc("list_members");
   const users = ((data ?? []) as (UserRow & { role: AppRole })[]);
-  const [{ data: brands }, { data: access }, tv] = await Promise.all([
+  const [{ data: brands }, { data: access }, tv, { data: viewOnly }] = await Promise.all([
     supabase.from("brands").select("id, name").eq("is_active", true).order("name"),
     supabase.from("profile_brands").select("user_id, brand_id"),
     readTvLogin(tenant.id).catch(() => null),
+    supabase.from("tenant_members").select("user_id").eq("view_only", true),
   ]);
+  const isViewOnly = new Set((viewOnly ?? []).map((v) => v.user_id as string));
   const brandList = brands ?? [];
   const accessOf = (id: string) => (access ?? []).filter((a) => a.user_id === id).map((a) => a.brand_id as string);
   const brandName = new Map(brandList.map((b) => [b.id as string, b.name as string]));
@@ -73,13 +76,14 @@ export default async function UsersPage() {
                 <div className="truncate text-sm text-slate-500">{u.email}</div>
               </div>
               <div className="hidden gap-1 sm:flex">
-                <Badge tone="blue">{ROLE_LABELS[u.role]}</Badge>
+                <Badge tone="blue">{ROLE_LABELS[u.role]}{u.role === "manager" && isViewOnly.has(u.id) ? " · view only" : ""}</Badge>
                 <Badge>{u.role === "super_admin" ? "All brands" : u.role === "ca" ? "GST filing only" : accessOf(u.id).map((b) => brandName.get(b)).filter(Boolean).join(" + ") || "No brand"}</Badge>
                 {u.shared && <Badge tone="amber">Also another organization</Badge>}
               </div>
               {u.is_active ? <Badge tone="green">Active</Badge> : <Badge tone="red">Disabled</Badge>}
             </summary>
             <div className="border-t border-slate-100 p-4">
+              {u.role === "manager" && u.id !== me.id && <ViewOnlySwitch userId={u.id} name={u.full_name || "He"} initial={isViewOnly.has(u.id)} />}
               <EditUserForm user={u} isSelf={u.id === me.id} brands={brandList} brandIds={accessOf(u.id)} />
             </div>
           </details>

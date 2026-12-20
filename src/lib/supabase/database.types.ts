@@ -5,6 +5,51 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      attendance_places: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          is_active: boolean;
+          latitude: number;
+          longitude: number;
+          name: string;
+          radius_m: number;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          is_active?: boolean;
+          latitude: number;
+          longitude: number;
+          name: string;
+          radius_m?: number;
+          tenant_id: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          is_active?: boolean;
+          latitude?: number;
+          longitude?: number;
+          name?: string;
+          radius_m?: number;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "attendance_places_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       audit_log: {
         Row: {
           action: string;
@@ -215,6 +260,7 @@ export type Database = {
           gstin: string | null;
           id: number;
           invoice_terms: string | null;
+          late_after: string;
           legal_name: string;
           live_location_minutes: number;
           logo_path: string | null;
@@ -244,6 +290,7 @@ export type Database = {
           gstin?: string | null;
           id?: number;
           invoice_terms?: string | null;
+          late_after?: string;
           legal_name: string;
           live_location_minutes?: number;
           logo_path?: string | null;
@@ -272,6 +319,7 @@ export type Database = {
           gstin?: string | null;
           id?: number;
           invoice_terms?: string | null;
+          late_after?: string;
           legal_name?: string;
           live_location_minutes?: number;
           logo_path?: string | null;
@@ -1231,6 +1279,7 @@ export type Database = {
           mobile: string | null;
           notes: string | null;
           pay_mode: string | null;
+          photo_path: string | null;
           tenant_id: string;
           updated_at: string;
           user_id: string | null;
@@ -1251,6 +1300,7 @@ export type Database = {
           mobile?: string | null;
           notes?: string | null;
           pay_mode?: string | null;
+          photo_path?: string | null;
           tenant_id: string;
           updated_at?: string;
           user_id?: string | null;
@@ -1270,6 +1320,7 @@ export type Database = {
           mobile?: string | null;
           notes?: string | null;
           pay_mode?: string | null;
+          photo_path?: string | null;
           tenant_id?: string;
           updated_at?: string;
           user_id?: string | null;
@@ -2624,6 +2675,150 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "tenants";
             referencedColumns: ["id"];
+          },
+        ];
+      };
+      office_days: {
+        Row: {
+          checkin_accuracy_m: number | null;
+          checkin_at: string | null;
+          checkin_distance_m: number | null;
+          checkin_latitude: number | null;
+          checkin_longitude: number | null;
+          checkin_place_id: string | null;
+          checkin_selfie: string | null;
+          checkout_accuracy_m: number | null;
+          checkout_at: string | null;
+          checkout_by: string | null;
+          checkout_distance_m: number | null;
+          checkout_latitude: number | null;
+          checkout_longitude: number | null;
+          checkout_outside: boolean;
+          checkout_place_id: string | null;
+          checkout_reason: string | null;
+          checkout_selfie: string | null;
+          created_at: string;
+          day: string;
+          decided_at: string | null;
+          decided_by: string | null;
+          decision_note: string | null;
+          field_reason: string | null;
+          id: string;
+          km: number | null;
+          late: boolean;
+          reopen_reason: string | null;
+          reopened_at: string | null;
+          reopened_by: string | null;
+          selfies_removed_at: string | null;
+          start_mode: string;
+          status: string;
+          tenant_id: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          checkin_accuracy_m?: number | null;
+          checkin_at?: string | null;
+          checkin_distance_m?: number | null;
+          checkin_latitude?: number | null;
+          checkin_longitude?: number | null;
+          checkin_place_id?: string | null;
+          checkin_selfie?: string | null;
+          checkout_accuracy_m?: number | null;
+          checkout_at?: string | null;
+          checkout_by?: string | null;
+          checkout_distance_m?: number | null;
+          checkout_latitude?: number | null;
+          checkout_longitude?: number | null;
+          checkout_outside?: boolean;
+          checkout_place_id?: string | null;
+          checkout_reason?: string | null;
+          checkout_selfie?: string | null;
+          created_at?: string;
+          day: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_note?: string | null;
+          field_reason?: string | null;
+          id?: string;
+          km?: number | null;
+          late?: boolean;
+          reopen_reason?: string | null;
+          reopened_at?: string | null;
+          reopened_by?: string | null;
+          selfies_removed_at?: string | null;
+          start_mode?: string;
+          status: string;
+          tenant_id: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          checkin_accuracy_m?: number | null;
+          checkin_at?: string | null;
+          checkin_distance_m?: number | null;
+          checkin_latitude?: number | null;
+          checkin_longitude?: number | null;
+          checkin_place_id?: string | null;
+          checkin_selfie?: string | null;
+          checkout_accuracy_m?: number | null;
+          checkout_at?: string | null;
+          checkout_by?: string | null;
+          checkout_distance_m?: number | null;
+          checkout_latitude?: number | null;
+          checkout_longitude?: number | null;
+          checkout_outside?: boolean;
+          checkout_place_id?: string | null;
+          checkout_reason?: string | null;
+          checkout_selfie?: string | null;
+          created_at?: string;
+          day?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_note?: string | null;
+          field_reason?: string | null;
+          id?: string;
+          km?: number | null;
+          late?: boolean;
+          reopen_reason?: string | null;
+          reopened_at?: string | null;
+          reopened_by?: string | null;
+          selfies_removed_at?: string | null;
+          start_mode?: string;
+          status?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "office_days_tenant_id_checkin_place_id_fkey";
+            columns: ["tenant_id", "checkin_place_id"];
+            isOneToOne: false;
+            referencedRelation: "attendance_places";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "office_days_tenant_id_checkout_place_id_fkey";
+            columns: ["tenant_id", "checkout_place_id"];
+            isOneToOne: false;
+            referencedRelation: "attendance_places";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "office_days_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "office_days_tenant_id_user_id_fkey";
+            columns: ["tenant_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_members";
+            referencedColumns: ["tenant_id", "user_id"];
           },
         ];
       };
@@ -7438,6 +7633,7 @@ export type Database = {
           tenant_id: string;
           updated_at: string;
           user_id: string;
+          view_only: boolean;
         };
         ComputedFields: never;
         Insert: {
@@ -7451,6 +7647,7 @@ export type Database = {
           tenant_id: string;
           updated_at?: string;
           user_id: string;
+          view_only?: boolean;
         };
         Update: {
           can_reimburse?: boolean;
@@ -7463,6 +7660,7 @@ export type Database = {
           tenant_id?: string;
           updated_at?: string;
           user_id?: string;
+          view_only?: boolean;
         };
         Relationships: [
           {
@@ -9070,6 +9268,7 @@ export type Database = {
       is_own_upload: { Args: { p_path: string }; Returns: boolean };
       is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_tenant_member: { Args: { p_user: string }; Returns: boolean };
+      is_view_only: { Args: Record<PropertyKey, never>; Returns: boolean };
       ist_today: { Args: Record<PropertyKey, never>; Returns: string };
       list_members: {
         Args: Record<PropertyKey, never>;
@@ -9165,6 +9364,39 @@ export type Database = {
         Args: { p_day: string; p_salesman: string; p_tenant: string };
         Returns: undefined;
       };
+      office_admin_check_out: {
+        Args: { p_at: string; p_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      office_admin_ok: { Args: Record<PropertyKey, never>; Returns: boolean };
+      office_admin_start: { Args: { p_reason: string; p_user: string }; Returns: string };
+      office_check_in: {
+        Args: {
+          p_accuracy: number;
+          p_lat: number;
+          p_lng: number;
+          p_mode?: string;
+          p_reason?: string;
+          p_selfie: string;
+        };
+        Returns: Json;
+      };
+      office_check_out: {
+        Args: {
+          p_accuracy: number;
+          p_lat: number;
+          p_lng: number;
+          p_reason?: string;
+          p_selfie: string;
+        };
+        Returns: Json;
+      };
+      office_day_km: { Args: { p_day: string }; Returns: number };
+      office_day_state: { Args: Record<PropertyKey, never>; Returns: Json };
+      office_decide_field: {
+        Args: { p_approve: boolean; p_id: string; p_note?: string };
+        Returns: undefined;
+      };
       office_entries: {
         Args: { p_from: string; p_to: string };
         Returns: {
@@ -9181,6 +9413,27 @@ export type Database = {
           suggested: string;
         }[];
       };
+      office_field_open: { Args: { p_at?: string }; Returns: boolean };
+      office_nearest: {
+        Args: { p_lat: number; p_lng: number; p_tenant: string };
+        Returns: Record<string, unknown>;
+      };
+      office_notify_out: { Args: { p_day: string }; Returns: undefined };
+      office_old_selfies: {
+        Args: { p_limit?: number };
+        Returns: {
+          checkin_selfie: string;
+          checkout_selfie: string;
+          id: string;
+        }[];
+      };
+      office_ping: { Args: { p_accuracy: number; p_lat: number; p_lng: number }; Returns: boolean };
+      office_reopen: { Args: { p_id: string; p_reason: string }; Returns: undefined };
+      office_required: {
+        Args: { p_day: string; p_tenant: string; p_user: string };
+        Returns: boolean;
+      };
+      office_selfies_removed: { Args: { p_ids: string[] }; Returns: number };
       order_line_unshipped: {
         Args: { p_except_shipment?: string; p_order_line_id: string };
         Returns: number;
@@ -9829,6 +10082,10 @@ export type Database = {
         Returns: string;
       };
       scheduled_notifications: { Args: { p_kind: string; p_tenant: string }; Returns: number };
+      scheduled_office_notifications: {
+        Args: { p_kind: string; p_tenant: string };
+        Returns: number;
+      };
       search_catalog: {
         Args: { p_active?: boolean; p_brand?: string; p_limit?: number; p_words: string[] };
         Returns: {
@@ -10041,7 +10298,20 @@ export type Database = {
         };
         Returns: string;
       };
+      set_attendance_place: {
+        Args: {
+          p_active: boolean;
+          p_id: string;
+          p_lat: number;
+          p_lng: number;
+          p_name: string;
+          p_radius: number;
+        };
+        Returns: string;
+      };
       set_big_order_amount: { Args: { p_amount: number }; Returns: undefined };
+      set_employee_photo: { Args: { p_employee: string; p_path: string }; Returns: undefined };
+      set_late_after: { Args: { p_time: string }; Returns: undefined };
       set_location_sharing: { Args: { p_on: boolean }; Returns: undefined };
       set_member: {
         Args: {
@@ -10054,6 +10324,7 @@ export type Database = {
         };
         Returns: undefined;
       };
+      set_member_view_only: { Args: { p_on: boolean; p_user: string }; Returns: undefined };
       set_notification_muted: { Args: { p_kind: string; p_muted: boolean }; Returns: undefined };
       set_packaging_item_status: {
         Args: { p_item_id: string; p_note?: string; p_status: string };
@@ -10174,6 +10445,7 @@ export type Database = {
       tv_snapshot: { Args: Record<PropertyKey, never>; Returns: Json };
       undo_write_off: { Args: { p_reason: string; p_write_off_id: string }; Returns: undefined };
       verify_payments: { Args: { p_ids: string[] }; Returns: number };
+      view_only_exempt_tables: { Args: Record<PropertyKey, never>; Returns: string[] };
       visit_check_in: {
         Args: {
           p_accuracy: number;

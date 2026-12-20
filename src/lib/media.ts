@@ -27,10 +27,10 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 // The Cloudinary secret never leaves the server: the browser gets a signature
 // for one exact file name and uploads straight to Cloudinary.
 
-export type MediaBucket = "product-images" | "branding" | "visit-photos" | "expense-receipts" | "delivery-proofs" | "packaging-files";
+export type MediaBucket = "product-images" | "branding" | "visit-photos" | "expense-receipts" | "delivery-proofs" | "packaging-files" | "attendance-selfies";
 
 const PUBLIC_BUCKETS: ReadonlySet<MediaBucket> = new Set(["product-images", "branding"]);
-const ALL_BUCKETS: ReadonlySet<string> = new Set(["product-images", "branding", "visit-photos", "expense-receipts", "delivery-proofs", "packaging-files"]);
+const ALL_BUCKETS: ReadonlySet<string> = new Set(["product-images", "branding", "visit-photos", "expense-receipts", "delivery-proofs", "packaging-files", "attendance-selfies"]);
 
 // Pictures and PDFs are Cloudinary "image" files. Design files (AI, EPS, PSD,
 // CDR, SVG, ZIP) are kept as "raw" files: stored and returned exactly as
