@@ -682,6 +682,11 @@ create trigger zz_push_ping after insert on public.notifications
 
 -- -----------------------------------------------------------------------------
 -- 7. Scheduled notifications (pg_cron at India times; the Vercel jobs as fallback)
+--    office_morning / no_checkin / summary go to the office; the rest to each
+--    salesman on his working days. "morning" first makes today's visit lists, as
+--    opening the route would (best effort). "expenses": he worked today (a
+--    check-in or an order) and logged no expense dated today; cash still with
+--    him. "incentive": skipped once the top slab is reached (he was told then).
 -- -----------------------------------------------------------------------------
 create or replace function public.scheduled_notifications(p_tenant uuid, p_kind text)
 returns integer language plpgsql security definer set search_path = public as $$
@@ -703,7 +708,6 @@ begin
   if auth.uid() is not null then raise exception 'Server only' using errcode = '42501'; end if;
   perform set_config('app.tenant_id', p_tenant::text, true);
 
-  -- ---------- the office ----------
   if p_kind = 'office_morning' then
     select count(*), coalesce(sum(amount), 0) into v_cnt, v_amt from public.payments
      where tenant_id = p_tenant and collected_by is not null and verified_at is null and status in ('received', 'cheque_pending');
@@ -768,12 +772,10 @@ begin
     return 1;
   end if;
 
-  -- ---------- salesmen, on their working days ----------
   if p_kind = 'morning' then
-    -- make today's visit lists first, as opening the route would
     begin
       perform public.generate_route_visits(v_day, null);
-    exception when others then null;   -- planning is best effort here
+    exception when others then null;
     end;
   end if;
   if p_kind = 'incentive' then
@@ -787,7 +789,6 @@ begin
     v_parts := array[]::text[];
 
     if p_kind = 'expenses' then
-      -- worked today (a check-in, an order or a payment) and no expense dated today
       if (exists (select 1 from public.visits x where x.salesman_id = s.user_id and x.checkin_at is not null
                    and (x.checkin_at at time zone 'Asia/Kolkata')::date = v_day)
           or exists (select 1 from public.orders o where o.tenant_id = p_tenant and o.salesman_id = s.user_id
@@ -820,7 +821,7 @@ begin
          and payment_date between v_from and (v_from + interval '1 month - 1 day')::date;
       select e into v_next from jsonb_array_elements(v_sch.collection_slabs) e
        where (e->>'min_amount')::numeric > v_counted order by (e->>'min_amount')::numeric limit 1;
-      continue when v_next is null;   -- top slab already reached (he was told when it happened)
+      continue when v_next is null;
       perform public.notify(p_tenant, s.user_id, 'incentive_push',
         format('%s more unlocks your %s incentive 💪', public.inr_text((v_next->>'min_amount')::numeric - v_counted),
                public.inr_text((v_next->>'amount')::numeric)),
