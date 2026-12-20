@@ -73,13 +73,14 @@ function Takeover({ device, onDone }: { device: DeviceState; onDone: () => void 
   const [error, setError] = useState<string | null>(null);
   const ago = lastActive(device.last_seen);
 
-  async function useHere() {
+  const many = (device.devices?.length ?? 0) > 1;
+  async function takeOver(replace?: string) {
     setBusy(true);
     setError(null);
     const r: { ok?: boolean; error?: string } = await fetch("/api/device", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ label: deviceLabel() }),
+      body: JSON.stringify({ label: deviceLabel(), replace }),
       cache: "no-store",
     })
       .then((res) => res.json())
@@ -104,16 +105,34 @@ function Takeover({ device, onDone }: { device: DeviceState; onDone: () => void 
             <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-amber-100 text-amber-700">
               <MonitorSmartphone className="size-7" />
             </span>
-            <RD.Title className="mt-4 text-center text-[17px] font-semibold tracking-[-0.01em] text-text">Signed in on another device</RD.Title>
-            <p id="device-takeover-text" className="mt-2 text-center text-sm text-text-2">
-              Your login is in use on <b className="text-text">{device.device || "another device"}</b>
-              {ago ? <> (last active {ago})</> : null}. The app works on one device at a time.
-            </p>
+            <RD.Title className="mt-4 text-center text-[17px] font-semibold tracking-[-0.01em] text-text">
+              {many ? `Signed in on ${device.devices!.length} devices` : "Signed in on another device"}
+            </RD.Title>
+            {many ? (
+              <p id="device-takeover-text" className="mt-2 text-center text-sm text-text-2">
+                You can use the DMS on {device.limit ?? 2} devices at a time. Choose which one to log out to use this one.
+              </p>
+            ) : (
+              <p id="device-takeover-text" className="mt-2 text-center text-sm text-text-2">
+                Your login is in use on <b className="text-text">{device.device || "another device"}</b>
+                {ago ? <> (last active {ago})</> : null}. The app works on one device at a time.
+              </p>
+            )}
             {error && <div className="mt-3"><Alert>{error}</Alert></div>}
             <div className="mt-5 grid gap-2">
-              <Button onClick={useHere} disabled={busy} className="w-full">
-                {busy ? "Switching…" : "Log out there, use this device"}
-              </Button>
+              {many ? device.devices!.map((d) => (
+                <div key={d.id} className="flex items-center justify-between gap-3 rounded-xl border border-line px-3 py-2.5">
+                  <span className="min-w-0 text-sm">
+                    <b className="block truncate text-text">{d.device || "A device"}</b>
+                    <span className="text-xs text-text-2">{lastActive(d.last_seen) ? `Last active ${lastActive(d.last_seen)}` : ""}</span>
+                  </span>
+                  <Button size="sm" variant="secondary" onClick={() => takeOver(d.id)} disabled={busy}>Log out this one</Button>
+                </div>
+              )) : (
+                <Button onClick={() => takeOver()} disabled={busy} className="w-full">
+                  {busy ? "Switching…" : "Log out there, use this device"}
+                </Button>
+              )}
               <Button variant="secondary" onClick={() => postSignOut()} disabled={busy} className="w-full">
                 Cancel, sign out here
               </Button>

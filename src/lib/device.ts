@@ -5,7 +5,12 @@
 //   ok        this is the login's device in use
 //   other     the login is in use on another device: ask before taking over
 //   replaced  this sign-in was ended by another device or by the office
-export type DeviceState = { status: "ok" | "other" | "replaced"; device?: string | null; last_seen?: string | null; reason?: string | null };
+export type DeviceInUse = { id: string; device: string | null; last_seen: string | null; since: string | null };
+export type DeviceState = {
+  status: "ok" | "other" | "replaced"; device?: string | null; last_seen?: string | null; reason?: string | null;
+  // 0074: a Super Admin may use two devices; at the limit he picks which one to log out
+  limit?: number; devices?: DeviceInUse[];
+};
 
 // The device in use stays signed in until the person signs out: this cookie
 // (KEEP_COOKIE, set once device_check says "ok") turns the idle sign-out off.

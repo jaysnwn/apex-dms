@@ -48,11 +48,14 @@ export async function POST(request: NextRequest) {
   }
   const session = await getSession();
   if (!session?.profile?.is_active || !session.tenant) return NextResponse.json({ error: "Signed out. Sign in again." }, { status: 401 });
-  const body = (await request.json().catch(() => ({}))) as { label?: unknown };
+  const body = (await request.json().catch(() => ({}))) as { label?: unknown; replace?: unknown };
+  const replace = typeof body.replace === "string" && /^[0-9a-f-]{36}$/i.test(body.replace) ? body.replace : undefined;
   const supabase = await createClient();
-  const { error } = await supabase.rpc("device_claim", { p_label: String(body.label ?? "").slice(0, 120) });
+  const { error } = await supabase.rpc("device_claim", { p_label: String(body.label ?? "").slice(0, 120), p_replace: replace });
   if (error) return NextResponse.json({ error: error.message }, { status: 409 });
-  await supabase.auth.signOut({ scope: "others" }).catch(() => undefined);
+  // One device: end the other sign-ins at the auth server too. A Super Admin keeps a
+  // second device (0074); the one he logged out signs out on its next screen.
+  if (session.profile.role !== "super_admin") await supabase.auth.signOut({ scope: "others" }).catch(() => undefined);
   const res = NextResponse.json({ ok: true }, { headers: { "Cache-Control": "private, no-store" } });
   if (request.cookies.get(KEEP_COOKIE)?.value !== session.user.id) res.cookies.set(KEEP_COOKIE, session.user.id, keepCookieOptions);
   return res;

@@ -36,6 +36,9 @@ select jsonb_build_object(
   'audit_log_md5', (select md5(coalesce(string_agg(id || ':' || table_name || ':' || coalesce(record_id, '') || ':' || action || ':'
                                                    || coalesce(old_data::text, '') || ':' || coalesce(new_data::text, ''), '|' order by id), ''))
                       from public.audit_log),
-  'company_settings_md5', (select md5(coalesce(string_agg(jsonb_strip_nulls(to_jsonb(s) - 'tenant_id' - 'updated_at')::text, '|'), '')) from public.company_settings s),
+  -- late_after (0073) is left out while it holds its default, like a new setting that starts empty.
+  'company_settings_md5', (select md5(coalesce(string_agg(x::text, '|'), ''))
+                             from (select case when j->>'late_after' = '11:00:00' then j - 'late_after' else j end x
+                                     from (select jsonb_strip_nulls(to_jsonb(s) - 'tenant_id' - 'updated_at') j from public.company_settings s) y) z),
   'profiles_md5', (select md5(coalesce(string_agg(id || ':' || role || ':' || is_active || ':' || coalesce(can_reimburse, false), '|' order by id), '')) from public.profiles)
 ) as snapshot;

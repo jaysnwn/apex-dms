@@ -8944,7 +8944,8 @@ export type Database = {
       delete_rfq_quote: { Args: { p_quote_id: string }; Returns: undefined };
       delete_shipment_cost: { Args: { p_cost_id: string }; Returns: undefined };
       device_check: { Args: { p_label?: string }; Returns: Json };
-      device_claim: { Args: { p_label?: string }; Returns: undefined };
+      device_claim: { Args: { p_label?: string; p_replace?: string }; Returns: undefined };
+      device_limit: { Args: Record<PropertyKey, never>; Returns: number };
       device_reset: { Args: { p_user: string }; Returns: number };
       device_sign_out: { Args: Record<PropertyKey, never>; Returns: undefined };
       dispatch_invoice: {
