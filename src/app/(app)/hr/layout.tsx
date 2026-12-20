@@ -7,7 +7,12 @@ export default async function HrLayout({ children }: { children: React.ReactNode
   const { profile } = await requireRole();
   const { admin, payroll } = hrAccess(profile.role);
   const supabase = await createClient();
-  const waiting = admin ? await supabase.from("hr_leaves").select("id", { count: "exact", head: true }).eq("status", "pending") : { count: 0 };
+  const [waiting, fieldWaiting] = admin
+    ? await Promise.all([
+        supabase.from("hr_leaves").select("id", { count: "exact", head: true }).eq("status", "pending"),
+        supabase.from("office_days").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      ])
+    : [{ count: 0 }, { count: 0 }];
   return (
     <>
       <HrHeader
@@ -16,6 +21,7 @@ export default async function HrLayout({ children }: { children: React.ReactNode
           ...(admin ? [
             { href: "/hr/employees", label: "Employees" },
             { href: "/hr/leave", label: "Leave", count: waiting.count ?? 0 },
+            { href: "/hr/attendance/days", label: "Office check-ins", count: fieldWaiting.count ?? 0 },
             { href: "/hr/attendance", label: "Attendance" },
             { href: "/hr/holidays", label: "Holidays" },
           ] : []),

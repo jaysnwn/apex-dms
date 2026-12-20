@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { removeMedia } from "@/lib/media";
 import { flushPush } from "@/lib/push";
 
 export const dynamic = "force-dynamic";
@@ -28,5 +29,20 @@ export async function GET(request: NextRequest) {
     runs.push(e ? { tenant: t.id as string, error: e.message } : { tenant: t.id as string, notified: data as number });
   }
   const push = await flushPush();
-  return NextResponse.json({ kind, runs, push });
+  // once a day: office check-in selfies older than a week leave Cloudinary (0073)
+  const selfies = kind === "evening" ? await removeOldSelfies(admin) : undefined;
+  return NextResponse.json({ kind, runs, push, selfies });
+}
+
+async function removeOldSelfies(admin: ReturnType<typeof createAdminClient>): Promise<number> {
+  const { data } = await admin.rpc("office_old_selfies", { p_limit: 300 });
+  const rows = (data ?? []) as { id: string; checkin_selfie: string | null; checkout_selfie: string | null }[];
+  if (!rows.length) return 0;
+  const { data: kept } = await admin.from("hr_employees").select("photo_path").not("photo_path", "is", null);
+  const keep = new Set((kept ?? []).map((k) => k.photo_path as string));
+  for (const r of rows) {
+    for (const p of [r.checkin_selfie, r.checkout_selfie]) if (p && !keep.has(p)) await removeMedia("attendance-selfies", p);
+  }
+  const { data: n } = await admin.rpc("office_selfies_removed", { p_ids: rows.map((r) => r.id) });
+  return (n as number) ?? 0;
 }

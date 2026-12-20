@@ -50,7 +50,7 @@ export function MobileShell({ name, roleLabel, orgName, logoUrl, tenantId, child
       // never send an order into a business other than the one it was taken in
       if (it.tenantId && it.tenantId !== tenantId) { left.push(it); continue; }
       try {
-        const res = await submitQuotation({ ...it.data, tenantId: it.tenantId ?? tenantId });
+        const res = await submitQuotation({ ...it.data, tenantId: it.tenantId ?? tenantId, takenAt: it.at });
         if (res.error) left.push({ ...it, error: res.error });
         else sent++;
       } catch {

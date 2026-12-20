@@ -9,6 +9,7 @@ import { dbError } from "@/lib/actions";
 import { getCatalogue } from "./data";
 import { brandKey } from "@/lib/brand-key";
 import { flushPushLater } from "@/lib/push";
+import { assertFieldOpen } from "@/lib/office-actions";
 import { KEEP_COOKIE } from "@/lib/tenant-shared";
 import { keepCookieOptions } from "@/lib/device";
 
@@ -32,6 +33,8 @@ export type QuoteInput = {
   creditDays: number;
   notes: string;
   lines: { product_id: string; qty: number; discount_pct: number }[];
+  // when it was taken on the phone (an order sent later from the offline outbox)
+  takenAt?: string;
 };
 
 // Same retry key → same order. Each brand of a split order gets its own key, derived
@@ -49,6 +52,8 @@ export async function submitQuotation(q: QuoteInput): Promise<{ ok?: boolean; or
   if (q.userId && q.userId !== user.id) {
     return { error: "This order was taken by another login on this phone. It is sent when that person signs in." };
   }
+  const locked = await assertFieldOpen(q.takenAt);   // the salesman's day (0073)
+  if (locked) return { error: locked };
   if (!q.retailerId) return { error: "Choose the outlet." };
   if (!q.lines.length) return { error: "Add at least one product." };
   const supabase = await createClient();
@@ -103,6 +108,7 @@ const outletSchema = z.object({
 
 export async function addOutlet(input: z.input<typeof outletSchema>): Promise<{ id?: string; error?: string; similar?: { code: string; shop_name: string; city: string | null }[] }> {
   const { user, profile } = await requireRole(...FIELD);
+  { const locked = await assertFieldOpen(); if (locked) return { error: locked }; }
   const parsed = outletSchema.safeParse({
     ...input,
     mobile: (input.mobile ?? "").replace(/\D/g, "").slice(-10),
@@ -148,6 +154,7 @@ export async function addOutlet(input: z.input<typeof outletSchema>): Promise<{ 
 // ---------------------------------------------------------------------------
 export async function updateQuotation(orderId: string, q: Omit<QuoteInput, "clientUuid" | "tenantId" | "userId">): Promise<{ ok?: boolean; total?: number; error?: string }> {
   await requireRole(...FIELD);
+  { const locked = await assertFieldOpen(); if (locked) return { error: locked }; }
   if (!q.lines.length) return { error: "Add at least one product." };
   const supabase = await createClient();
   // one quotation is one brand: every product must be of the quotation's brand
@@ -177,6 +184,7 @@ export type InvoiceResult = { ok?: boolean; invoiceId?: string; invoiceNo?: stri
 // never lets him override one.
 export async function makeInvoice(orderId: string): Promise<InvoiceResult> {
   await requireRole(...FIELD);
+  { const locked = await assertFieldOpen(); if (locked) return { error: locked }; }
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("confirm_order", { p_order_id: orderId });
   if (error) {
@@ -202,6 +210,7 @@ export async function makeInvoice(orderId: string): Promise<InvoiceResult> {
 // Cancel his own quotation (before it is invoiced).
 export async function cancelMyQuotation(orderId: string, reason: string): Promise<{ ok?: boolean; error?: string }> {
   await requireRole(...FIELD);
+  { const locked = await assertFieldOpen(); if (locked) return { error: locked }; }
   const supabase = await createClient();
   const { data, error } = await supabase.from("orders").update({ status: "cancelled", cancel_reason: reason.trim() || "Cancelled by salesman" })
     .eq("id", orderId).eq("status", "quotation").select("id");

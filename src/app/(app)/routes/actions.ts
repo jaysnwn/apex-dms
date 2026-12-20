@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
+import { assertFieldOpen } from "@/lib/office-actions";
 import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/gst";
 import { flushPushLater } from "@/lib/push";
@@ -198,6 +199,7 @@ export type VisitUpdate = {
 // The database decides: no "visited" without a check-in, reasons required, own visits only.
 export async function saveVisit(u: VisitUpdate): Promise<{ ok?: boolean; visitId?: string; result?: Record<string, unknown>; error?: string }> {
   await requireRole("salesman", "manager", "super_admin");
+  { const locked = await assertFieldOpen(u.at); if (locked) return { error: locked }; }   // a salesman's day (0073)
   const supabase = await createClient();
   const lat = u.lat ?? null, lng = u.lng ?? null, acc = u.accuracy ?? null;
   const call =

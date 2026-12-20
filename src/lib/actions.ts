@@ -21,7 +21,7 @@ export function dbError(error: PostgrestError | null | undefined): string | unde
     if (error.message.includes("gstin")) return "GSTIN format is not valid.";
     return "One of the values is not allowed.";
   }
-  if (error.code === "42501") return "Your role is not allowed to do this.";
+  if (error.code === "42501") return error.message === "You have view-only access" ? "You have view-only access. Ask the Super Administrator if you need to make changes." : "Your role is not allowed to do this.";
   return error.message;
 }
 

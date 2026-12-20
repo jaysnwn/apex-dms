@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
+import { assertFieldOpen } from "@/lib/office-actions";
 import { createClient } from "@/lib/supabase/server";
 import { required } from "@/lib/required";
 import { flushPushLater } from "@/lib/push";
@@ -62,6 +63,7 @@ export async function recordPayment(input: {
   salesman?: string;
 }): Promise<{ id?: string; error?: string }> {
   await requireRole("super_admin", "manager", "billing", "salesman");
+  { const locked = await assertFieldOpen(); if (locked) return { error: locked }; }   // a salesman's day (0073)
   const { paymentMethods } = await getBusinessSettings();
   if (!paymentMethods.includes(input.method)) return { error: `This business takes payments by ${paymentMethods.map((m) => PAYMENT_METHOD[m]).join(", ")} only.` };
   const supabase = await createClient();
