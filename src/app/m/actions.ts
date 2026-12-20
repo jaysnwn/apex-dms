@@ -247,12 +247,13 @@ async function keepSignedIn(userId: string) {
 
 // "Use this phone": the other phone's sign-in ends now.
 export async function claimDevice(label: string): Promise<{ ok?: boolean; error?: string }> {
-  const { user } = await requireRole(...FIELD);
+  const { user, profile } = await requireRole(...FIELD);
   const supabase = await createClient();
   const { error } = await supabase.rpc("device_claim", { p_label: label.slice(0, 120) });
   if (error) return { error: error.message };
   // End the other phone's sign-in at the auth server too (its refresh token stops working).
-  await supabase.auth.signOut({ scope: "others" }).catch(() => undefined);
+  // A Super Admin may keep a second device (0074): his replaced device signs out on its next screen.
+  if (profile.role !== "super_admin") await supabase.auth.signOut({ scope: "others" }).catch(() => undefined);
   // 0056: every role's device in use stays signed in until they sign out.
   await keepSignedIn(user.id);
   return { ok: true };

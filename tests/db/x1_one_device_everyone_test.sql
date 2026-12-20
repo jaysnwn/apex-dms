@@ -1,5 +1,7 @@
 -- =============================================================================
 -- 0056 tests: one device at a time for every login, not only salesmen.
+-- (Since 0074 a Super Admin may use two devices: tested in z3; here he only
+-- needs to be signed in for the device_reset checks.)
 --   1. Billing, Warehouse, Manager, Super Admin and the CA: first device is
 --      taken without asking; a second device is asked; taking over signs the
 --      first one out; an ended sign-in cannot take the slot back.
@@ -24,8 +26,12 @@ delete from public.device_sessions
 \ir x1_one_device_step.inc
 \set u '00000000-0000-0000-0000-000000000002'
 \ir x1_one_device_step.inc
-\set u '00000000-0000-0000-0000-000000000001'
-\ir x1_one_device_step.inc
+-- the Super Admin (two devices since 0074, see z3): signed in on his phone
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select set_config('request.jwt.claims', json_build_object('session_id', 'phone-00000000-0000-0000-0000-000000000001')::text, false);
+set role authenticated;
+do $$ begin assert public.device_check('Phone') ->> 'status' = 'ok', 'super admin signed in'; end $$;
+reset role;
 \set u '00000000-0000-0000-0000-0000000000ca'
 \ir x1_one_device_step.inc
 
