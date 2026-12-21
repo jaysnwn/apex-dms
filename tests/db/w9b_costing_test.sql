@@ -61,7 +61,9 @@ reset role;
 update public.company_settings set supply_chain = true;
 
 -- ---------- 2–3. BOM and planning sheet ----------
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);  -- manager
+-- 0075: packaging pieces are seen by Super Admins only, so the BOM with its box
+-- and card is checked as the Super Admin.
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);  -- super admin
 set role authenticated;
 do $$
 begin
@@ -97,7 +99,7 @@ end $$;
 reset role;
 
 -- ---------- 4. Packing ----------
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000004', false);  -- warehouse packs
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);  -- super admin packs (0075)
 set role authenticated;
 do $$
 declare v_j uuid; r record;
@@ -218,7 +220,7 @@ end $$;
 reset role;
 
 -- ---------- 7. Undo rules ----------
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000004', false);  -- warehouse
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);  -- super admin (0075: packing)
 set role authenticated;
 do $$
 declare v_t2 uuid; v_j2 uuid; v_fin2 uuid;
@@ -251,6 +253,31 @@ end $$;
 reset role;
 
 -- ---------- 8. Who sees what ----------
+-- 0075: packing is for Super Admins only
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000004', false);  -- warehouse
+set role authenticated;
+do $$
+begin
+  assert (select count(*) from public.packing_jobs) = 0 and (select count(*) from public.packing_job_lines) = 0, 'warehouse sees no packing';
+  begin
+    perform public.record_packing('30000000-0000-0000-0000-000000005901', '60000000-0000-0000-0000-000000005901', current_date, 1, 0, null);
+    raise exception 'warehouse packed';
+  exception when insufficient_privilege then assert sqlerrm like 'Only a Super Admin can record or undo packing%', sqlerrm;
+  end;
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);  -- manager
+set role authenticated;
+do $$
+begin
+  assert (select count(*) from public.packing_jobs) = 0, 'manager sees no packing';
+  begin
+    perform public.cancel_packing((select v from w9 where k = 'job'), 'manager undo');
+    raise exception 'manager undid packing';
+  exception when insufficient_privilege or sqlstate 'P0001' or sqlstate 'P0002' then null;
+  end;
+end $$;
+reset role;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', false);  -- billing
 set role authenticated;
 do $$

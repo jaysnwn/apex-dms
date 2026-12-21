@@ -240,7 +240,7 @@ export function PackingForm({ products, warehouses, stock, initialProductId }: {
     start(async () => {
       const res = await recordPacking({ productId, warehouseId, packedOn, qty: n, labourPerUnit: num(labour), notes });
       if (res.error) return setError(res.error);
-      router.push(`/supply/packing/${res.id}`);
+      router.push(`/packaging/packing/${res.id}`);
       router.refresh();
     });
   }

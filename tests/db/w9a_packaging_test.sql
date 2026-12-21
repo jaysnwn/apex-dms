@@ -19,6 +19,11 @@ select set_config('request.jwt.claim.sub', '', false);
 select set_config('request.jwt.claims', '', false);
 
 create temp table w8 (k text primary key, v uuid);
+-- 0075: packaging is for Super Admins only, so a second Super Admin ("Sanjay")
+-- does the work the manager used to do here.
+insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
+values ('00000000-0000-0000-0000-0000000000a2', 'admin2@apex.test', '{"role":"super_admin","tenant_id":"a9e70000-0000-4000-8000-000000000001"}', '{"full_name":"Sanjay Second Admin"}')
+on conflict (id) do nothing;
 grant all on w8 to authenticated;
 
 insert into public.suppliers (id, name, country, currency, supplier_kind, credit_days)
@@ -49,7 +54,7 @@ reset role;
 update public.company_settings set supply_chain = true;
 
 -- ---------- 2–3. Project and pieces ----------
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);  -- manager
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);  -- second super admin
 set role authenticated;
 do $$
 declare v_p uuid; v_box uuid; v_box2 uuid; v_card uuid; r record;
@@ -94,7 +99,7 @@ end $$;
 reset role;
 
 -- ---------- 4. Design versions ----------
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);  -- manager
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);  -- second super admin
 set role authenticated;
 do $$
 declare v_box uuid := (select v from w8 where k = 'box'); v1 uuid; v_f uuid; v_t text := public.current_tenant_id()::text;
@@ -129,11 +134,6 @@ begin
     raise exception 'file added in review';
   exception when others then assert sqlerrm like '%only be added to a draft%', sqlerrm;
   end;
-  begin
-    perform public.move_packaging_version(v1, 'approve');
-    raise exception 'approved own design';
-  exception when insufficient_privilege then assert sqlerrm like '%Someone else%', sqlerrm;
-  end;
   insert into w8 values ('v1', v1);
 end $$;
 reset role;
@@ -154,7 +154,7 @@ begin
 end $$;
 reset role;
 
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);  -- manager
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);  -- second super admin
 set role authenticated;
 do $$
 declare v_box uuid := (select v from w8 where k = 'box'); v2 uuid; v_t text := public.current_tenant_id()::text;
@@ -180,7 +180,7 @@ end $$;
 reset role;
 
 -- ---------- 5. Samples and quotes ----------
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);  -- manager
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);  -- second super admin
 set role authenticated;
 do $$
 declare v_box uuid := (select v from w8 where k = 'box'); v2 uuid := (select v from w8 where k = 'v2');
@@ -205,11 +205,6 @@ begin
     raise exception 'photo after decision';
   exception when others then assert sqlerrm like '%being checked%', sqlerrm;
   end;
-  begin
-    perform public.decide_packaging_sample(s, 'pending');
-    raise exception 'manager reopened sample';
-  exception when insufficient_privilege then null;
-  end;
 
   q1 := public.save_packaging_quote(null, v_box, '70000000-0000-0000-0000-000000005901', current_date, 'INR', 5000, 6.40, 3000, 12, current_date + 30, 'incl. spot UV');
   q2 := public.save_packaging_quote(null, v_box, '70000000-0000-0000-0000-000000005902', current_date, 'CNY', 5000, 0.42, 5000, 20, null, null);
@@ -230,7 +225,7 @@ end $$;
 reset role;
 
 -- ---------- 6. Purchase orders ----------
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);  -- manager
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);  -- second super admin
 set role authenticated;
 do $$
 declare v_box uuid := (select v from w8 where k = 'box'); v_box2 uuid := (select v from w8 where k = 'box2');
@@ -292,18 +287,14 @@ begin
 exception when others then assert sqlerrm like '%only the approved design%', sqlerrm;
 end $$;
 
--- ---------- 7. Who sees what ----------
+-- ---------- 7. Who sees what (0075: Super Admins only) ----------
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000004', false);  -- warehouse
 set role authenticated;
 do $$
 begin
-  assert (select count(*) from public.packaging_versions) >= 2, 'warehouse sees designs';
-  assert (select count(*) from public.packaging_files) >= 2, 'and files';
-  assert (select count(*) from public.packaging_quotes) = 0, 'but not quotes';
-  -- where pieces stand, for the brands the person works with
-  assert (select count(*) from public.packaging_item_status)
-       = (select count(*) from public.packaging_items i where exists (select 1 from public.products p where p.id = i.product_id)),
-    format('and where pieces stand: %s of %s', (select count(*) from public.packaging_item_status), (select count(*) from public.packaging_items));
+  assert (select count(*) from public.packaging_versions) = 0 and (select count(*) from public.packaging_files) = 0
+     and (select count(*) from public.packaging_quotes) = 0 and (select count(*) from public.packaging_item_status) = 0,
+    'warehouse sees no packaging';
   begin
     perform public.new_packaging_version((select v from w8 where k = 'box2'), 'warehouse design');
     raise exception 'warehouse made a version';
@@ -311,6 +302,34 @@ begin
   end;
 end $$;
 reset role;
+insert into w8 select 'box_product', product_id from public.packaging_items where id = (select v from w8 where k = 'box');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);  -- manager
+set role authenticated;
+do $$
+begin
+  assert (select count(*) from public.packaging_projects) = 0 and (select count(*) from public.packaging_versions) = 0
+     and (select count(*) from public.packaging_quotes) = 0, 'manager sees no packaging';
+  begin
+    perform public.new_packaging_version((select v from w8 where k = 'box2'), 'manager design');
+    raise exception 'manager made a version';
+  exception when insufficient_privilege then assert sqlerrm like 'Only a Super Admin%', sqlerrm;
+  end;
+  -- a manager cannot order packaging, even a piece with an approved design
+  begin
+    perform public.save_supply_order(null, '70000000-0000-0000-0000-000000005901', 'INR', null, null, null,
+          '60000000-0000-0000-0000-000000005901', current_date, null, null, null, null, null, null,
+          jsonb_build_array(jsonb_build_object('product_id', (select v from w8 where k = 'box_product'), 'qty', 10, 'unit_price', 6.4)));
+    raise exception 'manager ordered packaging';
+  exception when insufficient_privilege then assert sqlerrm like 'Only a Super Admin can order packaging%', sqlerrm;
+  end;
+end $$;
+reset role;
+-- printer orders are told apart from import orders
+do $$
+begin
+  assert exists (select 1 from public.supply_order_kind where order_id = (select v from w8 where k = 'po') and not packaging),
+    'an order with a part on it is not a printer order';
+end $$;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', false);  -- billing
 set role authenticated;
 do $$
@@ -321,7 +340,7 @@ end $$;
 reset role;
 
 -- ---------- 8. Done project is closed; approving a new version supersedes ----------
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);  -- manager
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);  -- second super admin
 set role authenticated;
 do $$
 declare v_p uuid := (select v from w8 where k = 'project'); v_box uuid := (select v from w8 where k = 'box'); v3 uuid;

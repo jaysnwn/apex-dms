@@ -36,11 +36,15 @@ type Props = {
   };
   // A new order started from somewhere else (a packaging piece's chosen quote).
   preset?: { supplierId: string; currency: Currency; lines: OrderLine[]; notes: string };
+  // "packaging": a printer order made in Packaging (packaging pieces only);
+  // "import": an order made in Supply (no packaging pieces).
+  kind?: "import" | "packaging";
 };
 
 const CURRENCIES: Currency[] = ["CNY", "USD", "INR"];
 
-export function OrderBuilder({ suppliers, warehouses, lastRate, initial, preset }: Props) {
+export function OrderBuilder({ suppliers, warehouses, lastRate, initial, preset, kind = "import" }: Props) {
+  const base = kind === "packaging" ? "/packaging/orders" : "/supply/orders";
   const router = useRouter();
   const [supplierId, setSupplierId] = useState(initial?.supplierId ?? preset?.supplierId ?? "");
   const supplier = suppliers.find((s) => s.id === supplierId) ?? null;
@@ -111,7 +115,7 @@ export function OrderBuilder({ suppliers, warehouses, lastRate, initial, preset 
         lines: lines.map((l) => ({ product_id: l.product.id, qty: l.qty, unit_price: l.price, supplier_code: l.supplierCode })),
       });
       if (res.error) return setError(res.error);
-      router.push(`/supply/orders/${res.id}?saved=1`);
+      router.push(`${base}/${res.id}?saved=1`);
     });
   }
 
@@ -162,7 +166,7 @@ export function OrderBuilder({ suppliers, warehouses, lastRate, initial, preset 
 
         <Card className="p-5">
           <StepTitle n={2} title="Products and price" />
-          <ProductSearch onAdd={add} />
+          <ProductSearch onAdd={add} kind={kind} />
           {lines.length === 0 ? (
             <div className="mt-4 rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
               Search by name or model number. Imported units, packaging and finished goods can all be ordered.
@@ -270,7 +274,7 @@ function StepTitle({ n, title }: { n: number; title: string }) {
   );
 }
 
-function ProductSearch({ onAdd }: { onAdd: (p: SupplyProduct) => void }) {
+function ProductSearch({ onAdd, kind }: { onAdd: (p: SupplyProduct) => void; kind: "import" | "packaging" }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<SupplyProduct[]>([]);
   const [open, setOpen] = useState(false);
@@ -280,11 +284,11 @@ function ProductSearch({ onAdd }: { onAdd: (p: SupplyProduct) => void }) {
   useEffect(() => {
     if (q.trim().length < 2) { setResults([]); return; }
     const t = setTimeout(async () => {
-      setResults(await searchSupplyProducts(q));
+      setResults(await searchSupplyProducts(q, kind));
       setOpen(true);
     }, 200);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, kind]);
 
   return (
     <div className="relative">

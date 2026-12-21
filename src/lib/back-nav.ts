@@ -38,9 +38,10 @@ export const SCREENS = [
   "/supply/orders/new", "/supply/receiving", "/supply/shipments", "/supply/shipments/[id]", "/supply/shipments/[id]/edit",
   "/supply/shipments/new", "/supply/money", "/supply/money/bills/[id]", "/supply/money/bills/new", "/supply/money/payments/[id]",
   "/supply/money/payments/new", "/command/supply", "/command/business",
-  "/supply/packaging", "/supply/packaging/new", "/supply/packaging/[id]", "/supply/packaging/[id]/edit", "/supply/packaging/[id]/items/new",
-  "/supply/packaging/items/[id]", "/supply/packaging/items/[id]/edit",
-  "/supply/costing", "/supply/costing/[productId]", "/supply/packing", "/supply/packing/new", "/supply/packing/[id]",
+  "/packaging", "/packaging/new", "/packaging/[id]", "/packaging/[id]/edit", "/packaging/[id]/items/new",
+  "/packaging/items/[id]", "/packaging/items/[id]/edit", "/packaging/review", "/packaging/quotes", "/packaging/stock",
+  "/packaging/orders", "/packaging/orders/new", "/packaging/orders/[id]", "/packaging/orders/[id]/edit", "/packaging/orders/[id]/receive",
+  "/supply/costing", "/supply/costing/[productId]", "/packaging/packing", "/packaging/packing/new", "/packaging/packing/[id]",
   "/supply/transfers", "/supply/transfers/new", "/supply/transfers/[id]",
   "/supply/quotations", "/supply/quotations/new", "/supply/quotations/[id]",
 ];
@@ -48,7 +49,7 @@ export const SCREENS = [
 // A level that has no screen of its own, and the screen that stands for it.
 const STANDS_FOR: Record<string, string> = {
   "/sales/orders": "/sales/quotations",
-  "/supply/packaging/items": "/supply/packaging",
+  "/packaging/items": "/packaging",
 };
 
 // Pages that only send you on to one of their own screens (Purchases opens Orders,

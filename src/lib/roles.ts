@@ -34,6 +34,7 @@ export type ModuleKey =
   | "reports"
   | "gst"
   | "supply"
+  | "packaging"
   | "import"
   | "users"
   | "audit"
@@ -69,6 +70,9 @@ export const MODULES: ModuleDef[] = [
   { key: "supply", label: "Supply chain", href: "/supply", milestone: "M6", ready: true,
     roles: ["super_admin", "manager", "warehouse"], group: "main",
     description: "China purchase orders in RMB, shipments with freight, duty and landed cost, supplier bills and payments in RMB / USD with exchange gain or loss, goods receipt with QC, batches and their cost. Only where the supply chain is switched on." },
+  { key: "packaging", label: "Packaging", href: "/packaging", milestone: "M6", ready: true,
+    roles: ["super_admin"], group: "main",
+    description: "Packaging designs and approvals, printers and quotes, printer orders, packaging stock and packing. Super Admins only, where the supply chain is switched on." },
   { key: "retailers", label: "Retailers", href: "/retailers", milestone: "M1", ready: true, roles: ALL, group: "main",
     description: "Retailer profiles, duplicate detection, credit terms." },
   { key: "sales", label: "Sales", href: "/sales/new", milestone: "M2", ready: true,

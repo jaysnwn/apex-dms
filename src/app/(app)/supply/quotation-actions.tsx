@@ -35,7 +35,7 @@ export function RfqForm({ initial }: { initial?: { id: string; product: { id: st
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
     if (q.trim().length < 2) { setResults([]); return; }
-    timer.current = setTimeout(async () => setResults(await searchSupplyProducts(q)), 250);
+    timer.current = setTimeout(async () => setResults(await searchSupplyProducts(q, "import")), 250);
   }, [q]);
   function save() {
     setError(null);

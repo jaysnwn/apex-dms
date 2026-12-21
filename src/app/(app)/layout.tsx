@@ -30,7 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <Shell
-      modules={modulesFor(profile.role).filter((m) => m.key !== "supply" || business.supplyChain)}
+      modules={modulesFor(profile.role).filter((m) => (m.key !== "supply" && m.key !== "packaging") || business.supplyChain)}
       role={profile.role}
       userName={profile.full_name}
       roleLabel={ROLE_LABELS[profile.role]}

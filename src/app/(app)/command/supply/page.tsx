@@ -117,7 +117,7 @@ export default async function SupplyCommandPage({ searchParams }: { searchParams
           <Card className="p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-semibold text-text">Packaging, packing and transfers</h2>
-              <Link href="/supply/packaging" className="text-xs font-semibold text-primary-text hover:underline">Packaging</Link>
+              <Link href="/packaging" className="text-xs font-semibold text-primary-text hover:underline">Packaging</Link>
             </div>
             <dl className="tabular mt-2 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
               <Row k="Packed in this period" v={p.packing.units ? `${units(p.packing.units)} units · ${money(p.packing.value)}` : "—"} />
@@ -139,7 +139,7 @@ export default async function SupplyCommandPage({ searchParams }: { searchParams
                 {now.packaging.late.length > 0 && (
                   <ul className="mt-3 divide-y divide-line border-t border-line text-sm">
                     {now.packaging.late.map((p) => (
-                      <li key={p.id} className="flex justify-between gap-2 py-1.5"><Link href={`/supply/packaging/${p.id}`} className="truncate text-text hover:underline">{p.name}</Link><span className="text-xs text-[var(--red-700)]">late · {date(p.date)}</span></li>
+                      <li key={p.id} className="flex justify-between gap-2 py-1.5"><Link href={`/packaging/${p.id}`} className="truncate text-text hover:underline">{p.name}</Link><span className="text-xs text-[var(--red-700)]">late · {date(p.date)}</span></li>
                     ))}
                   </ul>
                 )}

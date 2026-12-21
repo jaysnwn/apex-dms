@@ -58,6 +58,16 @@ const nextConfig: NextConfig = {
     // connection. Every save (server action) and pull-to-refresh still reloads.
     staleTimes: { dynamic: 30, static: 180 },
   },
+  // Packaging moved out of Supply into its own section (21 Dec 2026): old links
+  // (bookmarks, notifications, history) still land on the right page.
+  async redirects() {
+    return [
+      { source: "/supply/packing", destination: "/packaging/packing", permanent: false },
+      { source: "/supply/packing/:path*", destination: "/packaging/packing/:path*", permanent: false },
+      { source: "/supply/packaging", destination: "/packaging", permanent: false },
+      { source: "/supply/packaging/:path*", destination: "/packaging/:path*", permanent: false },
+    ];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
