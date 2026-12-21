@@ -22,7 +22,19 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   const seesCost = canEdit || role === "billing";
   const seesMovements = role !== "salesman";
 
-  const { data: p } = await supabase.from("catalog").select("*").eq("id", id).maybeSingle();
+  let { data: p } = await supabase.from("catalog").select("*").eq("id", id).maybeSingle();
+  // The catalogue lists finished goods only (0076). A packaging piece, part or
+  // consumable still opens here for the office, read from the product itself.
+  if (!p && canEdit) {
+    const { data: raw } = await supabase.from("products").select("*").eq("id", id).not("item_type", "is", null).maybeSingle();
+    if (raw) {
+      const [{ data: brand }, { data: category }] = await Promise.all([
+        supabase.from("brands").select("name").eq("id", raw.brand_id).maybeSingle(),
+        raw.category_id ? supabase.from("categories").select("name").eq("id", raw.category_id).maybeSingle() : Promise.resolve({ data: null }),
+      ]);
+      p = { ...raw, brand_name: brand?.name ?? "", category_name: category?.name ?? null, image_path: null } as unknown as typeof p;
+    }
+  }
   if (!p) notFound();
 
   const [images, stock, warehouses, location, cost, movements] = await Promise.all([
