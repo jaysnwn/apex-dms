@@ -9,7 +9,7 @@ import { Alert, Badge, Button, Card, Input, Label, Select, cn } from "@/componen
 import { Dialog } from "@/components/dialog";
 import { uploadMedia } from "@/lib/media-client";
 import { date, dateTime, inr, qty } from "@/lib/format";
-import { confirmDelivery, dispatchInvoice } from "./actions";
+import { confirmDelivery, deliverMany, dispatchInvoice, dispatchMany } from "./actions";
 import { shrinkImage } from "@/lib/image";
 
 export type PendingInvoice = {
@@ -60,8 +60,16 @@ export function DispatchBoard({
   const fits = (w: { brand_id: string | null }, inv: PendingInvoice) => w.brand_id === null || w.brand_id === inv.brand_id;
   const whFor = (inv: PendingInvoice) => warehouses.find((w) => w.id === warehouse && fits(w, inv)) ?? warehouses.find((w) => fits(w, inv));
   const [delivering, setDelivering] = useState<DispatchedRow | null>(null);
+  const [bulk, setBulk] = useState(false);
 
   if (tab === "pending") {
+    // "Dispatch all" works on the ticked invoices, or on all of them when none is ticked.
+    // An invoice short of stock (or with no warehouse of its brand) is left waiting.
+    const targets = selected.length ? pending.filter((p) => selected.includes(p.id)) : pending;
+    const ready = targets.flatMap((p) => {
+      const wh = whFor(p);
+      return wh && !p.items.some((i) => i.shortIn[wh.id]) ? [{ invoice: p, warehouse: wh }] : [];
+    });
     return (
       <>
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -93,6 +101,11 @@ export function DispatchBoard({
             <button className="text-sm text-accent-700 hover:underline" onClick={() => setSelected(selected.length === pending.length ? [] : pending.map((p) => p.id))}>
               {selected.length === pending.length ? "Clear selection" : "Select all"}
             </button>
+          )}
+          {canDispatch && pending.length > 0 && (
+            <Button className="bg-primary hover:bg-primary-hover sm:ml-auto" disabled={!ready.length} onClick={() => setBulk(true)}>
+              <Truck className="size-4" /> {selected.length ? `Dispatch selected (${ready.length})` : `Dispatch all (${ready.length})`}
+            </Button>
           )}
         </div>
 
@@ -139,13 +152,22 @@ export function DispatchBoard({
             })}
           </div>
         )}
+        {bulk && <BulkDispatchDialog ready={ready} skipped={targets.length - ready.length} onClose={() => { setBulk(false); setSelected([]); }} />}
         {dispatching && whFor(dispatching) && <DispatchDialog invoice={dispatching} warehouseId={whFor(dispatching)!.id} warehouseName={whFor(dispatching)!.name} onClose={() => setDispatching(null)} />}
       </>
     );
   }
 
+  const onTheWay = tab === "transit" ? dispatched.filter((d) => d.status === "dispatched") : [];
   return (
     <>
+      {canDispatch && onTheWay.length > 0 && (
+        <div className="mb-4 flex justify-end">
+          <Button className="bg-primary hover:bg-primary-hover" onClick={() => setBulk(true)}>
+            <PackageCheck className="size-4" /> Deliver all ({onTheWay.length})
+          </Button>
+        </div>
+      )}
       <Card className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium text-slate-500">
@@ -179,7 +201,108 @@ export function DispatchBoard({
         </table>
       </Card>
       {delivering && <DeliveryDialog row={delivering} onClose={() => setDelivering(null)} />}
+      {bulk && <BulkDeliveryDialog rows={onTheWay} onClose={() => setBulk(false)} />}
     </>
+  );
+}
+
+function BulkDispatchDialog({ ready, skipped, onClose }: { ready: { invoice: PendingInvoice; warehouse: { id: string; name: string } }[]; skipped: number; onClose: () => void }) {
+  const [vehicle, setVehicle] = useState("");
+  const [remarks, setRemarks] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ label: string; error: string }[] | null>(null);
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  const from = [...new Set(ready.map((r) => r.warehouse.name))].join(", ");
+  return (
+    <Dialog title={`Dispatch ${ready.length} invoice${ready.length === 1 ? "" : "s"}`} onClose={onClose}>
+      {failed ? (
+        <>
+          <Alert>{failed.length} could not be dispatched and are still waiting:</Alert>
+          <ul className="mt-2 space-y-1 text-sm">
+            {failed.map((f) => <li key={f.label}><span className="font-mono">{f.label}</span> · {f.error}</li>)}
+          </ul>
+          <div className="mt-5 flex justify-end"><Button onClick={onClose}>Close</Button></div>
+        </>
+      ) : (
+        <>
+          <p className="mb-3 text-sm text-slate-600">
+            Each invoice leaves <span className="font-medium">{from}</span> in full now and stock is deducted.
+            {skipped > 0 && <span className="block text-red-700">{skipped} invoice{skipped === 1 ? "" : "s"} short of stock stay{skipped === 1 ? "s" : ""} waiting.</span>}
+          </p>
+          <ul className="mb-3 max-h-48 space-y-0.5 overflow-y-auto rounded-lg border border-slate-200 p-2 text-sm">
+            {ready.map((r) => (
+              <li key={r.invoice.id} className="flex justify-between gap-3">
+                <span className="truncate">{r.invoice.shop_name}</span>
+                <span className="shrink-0 font-mono text-xs text-slate-500">{r.invoice.invoice_no}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="space-y-3">
+            <div><Label hint="optional">Vehicle / courier</Label><Input value={vehicle} onChange={(e) => setVehicle(e.target.value)} placeholder="e.g. MH17 AB 1234" className="uppercase" /></div>
+            <div><Label hint="optional">Remarks</Label><Input value={remarks} onChange={(e) => setRemarks(e.target.value)} /></div>
+          </div>
+          {error && <div className="mt-3"><Alert>{error}</Alert></div>}
+          <div className="mt-5 flex justify-end gap-2">
+            <Button variant="secondary" onClick={onClose}>Cancel</Button>
+            <Button className="bg-primary hover:bg-primary-hover" disabled={pending} onClick={() => start(async () => {
+              const res = await dispatchMany(ready.map((r) => ({ invoiceId: r.invoice.id, warehouseId: r.warehouse.id })), vehicle, remarks);
+              if ("error" in res && res.error) { setError(res.error); return; }
+              router.refresh();
+              const bad = res.failed ?? [];
+              if (bad.length) setFailed(bad.map((f) => ({ label: ready.find((r) => r.invoice.id === f.invoiceId)?.invoice.invoice_no ?? "", error: f.error })));
+              else onClose();
+            })}>{pending ? "Dispatching…" : "Confirm dispatch"}</Button>
+          </div>
+        </>
+      )}
+    </Dialog>
+  );
+}
+
+function BulkDeliveryDialog({ rows, onClose }: { rows: DispatchedRow[]; onClose: () => void }) {
+  const [remarks, setRemarks] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ label: string; error: string }[] | null>(null);
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  return (
+    <Dialog title={`Delivered all ${rows.length}?`} onClose={onClose}>
+      {failed ? (
+        <>
+          <Alert>{failed.length} could not be marked delivered and are still on the way:</Alert>
+          <ul className="mt-2 space-y-1 text-sm">
+            {failed.map((f) => <li key={f.label}><span className="font-mono">{f.label}</span> · {f.error}</li>)}
+          </ul>
+          <div className="mt-5 flex justify-end"><Button onClick={onClose}>Close</Button></div>
+        </>
+      ) : (
+        <>
+          <ul className="mb-3 max-h-48 space-y-0.5 overflow-y-auto rounded-lg border border-slate-200 p-2 text-sm">
+            {rows.map((r) => (
+              <li key={r.id} className="flex justify-between gap-3">
+                <span className="truncate">{r.shop_name}</span>
+                <span className="shrink-0 font-mono text-xs text-slate-500">{r.dispatch_no}</span>
+              </li>
+            ))}
+          </ul>
+          <div><Label hint="optional">Delivery remarks</Label><Input value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="e.g. Received by owner" /></div>
+          <p className="mt-2 text-xs text-slate-400">To add a photo or signed copy, use Delivered on that row instead.</p>
+          {error && <div className="mt-3"><Alert>{error}</Alert></div>}
+          <div className="mt-5 flex justify-end gap-2">
+            <Button variant="secondary" onClick={onClose}>Cancel</Button>
+            <Button className="bg-primary hover:bg-primary-hover" disabled={pending} onClick={() => start(async () => {
+              const res = await deliverMany(rows.map((r) => r.id), remarks);
+              if ("error" in res && res.error) { setError(res.error); return; }
+              router.refresh();
+              const bad = res.failed ?? [];
+              if (bad.length) setFailed(bad.map((f) => ({ label: rows.find((r) => r.id === f.dispatchId)?.dispatch_no ?? "", error: f.error })));
+              else onClose();
+            })}>{pending ? "Saving…" : "Confirm delivery"}</Button>
+          </div>
+        </>
+      )}
+    </Dialog>
   );
 }
 
