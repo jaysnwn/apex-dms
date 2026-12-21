@@ -58,10 +58,10 @@ export default async function CostSheetPage({ params }: { params: Promise<{ prod
           <p className="mt-1 text-sm text-slate-600"><span className="font-mono">{p.sku}</span> · GST {gst}% · sale price now {priceNow > 0 ? `${inr(priceNow)} without GST` : "not set"}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <LinkButton href={`/supply/packing/new?product=${productId}`} variant="secondary"><PackageCheck className="size-4" /> Record packing</LinkButton>
+          <LinkButton href={`/packaging/packing/new?product=${productId}`} variant="secondary"><PackageCheck className="size-4" /> Record packing</LinkButton>
           {project
-            ? <LinkButton href={`/supply/packaging/${project.id}`} variant="secondary"><Boxes className="size-4" /> Packaging</LinkButton>
-            : <LinkButton href={`/supply/packaging/new?product=${productId}`} variant="secondary"><Boxes className="size-4" /> Start packaging</LinkButton>}
+            ? <LinkButton href={`/packaging/${project.id}`} variant="secondary"><Boxes className="size-4" /> Packaging</LinkButton>
+            : <LinkButton href={`/packaging/new?product=${productId}`} variant="secondary"><Boxes className="size-4" /> Start packaging</LinkButton>}
         </div>
       </div>
 
@@ -125,12 +125,12 @@ export default async function CostSheetPage({ params }: { params: Promise<{ prod
             <BomEditor productId={productId} initial={bomRows} />
             <h4 className="mb-2 mt-5 text-sm font-medium text-slate-700">Packaging</h4>
             {c.packaging.length === 0 ? (
-              <p className="text-sm text-slate-500">No packaging pieces yet.{project ? <> Add them on <Link href={`/supply/packaging/${project.id}`} className="font-medium text-fuchsia-700 underline">{project.name}</Link>.</> : <> <Link href={`/supply/packaging/new?product=${productId}`} className="font-medium text-fuchsia-700 underline">Start its packaging project</Link>.</>}</p>
+              <p className="text-sm text-slate-500">No packaging pieces yet.{project ? <> Add them on <Link href={`/packaging/${project.id}`} className="font-medium text-fuchsia-700 underline">{project.name}</Link>.</> : <> <Link href={`/packaging/new?product=${productId}`} className="font-medium text-fuchsia-700 underline">Start its packaging project</Link>.</>}</p>
             ) : (
               <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
                 {c.packaging.map((x) => (
                   <li key={x.itemId} className="flex items-center justify-between gap-3 px-3 py-2">
-                    <Link href={`/supply/packaging/items/${x.itemId}`} className="font-medium hover:underline">{x.name}</Link>
+                    <Link href={`/packaging/items/${x.itemId}`} className="font-medium hover:underline">{x.name}</Link>
                     <span className="tabular text-right text-xs text-slate-500">
                       {qty(x.perProduct)} per product × {x.unitInr != null ? inr(x.unitInr) : "no price"}
                       <span className="block">{x.source === "quote" ? "chosen quote" : x.source === "cost" ? "last cost" : "choose a quote"}</span>

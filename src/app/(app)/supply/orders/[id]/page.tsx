@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { PackageCheck, Pencil } from "lucide-react";
 import { requireRole } from "@/lib/auth";
@@ -9,18 +9,26 @@ import { CURRENCY_LABEL, CURRENCY_SIGN, SHIPMENT_MODE, SHIPMENT_STATUS, SUPPLY_B
 import { Alert, Badge, Card } from "@/components/ui";
 import { LinkButton } from "@/components/chip";
 import { CancelOrderButton, CloseOrderButton, MoveButton } from "../../order-actions";
+import { isPrinterOrder, orderBase } from "../../order-kind";
 
 export const metadata: Metadata = { title: "Purchase order" };
 
 const RECEIVABLE = ["approved", "ordered", "in_production", "ready", "partly_received"];
 
-export default async function SupplyOrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; received?: string }> }) {
-  const { profile } = await requireRole("super_admin", "manager", "warehouse");
+// Shown at /supply/orders/[id] and, for printer orders, at /packaging/orders/[id]
+// (section "packaging"). Each order opens in its own section.
+export default async function SupplyOrderPage({ params, searchParams, section }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; received?: string }>; section?: "packaging" }) {
+  const { profile } = section === "packaging" ? await requireRole("super_admin") : await requireRole("super_admin", "manager", "warehouse");
   const { id } = await params;
   const sp = await searchParams;
   const supabase = await createClient();
   const { data: o } = await supabase.from("supply_orders").select("*, suppliers(id, name, country, local_name), warehouses(name, site)").eq("id", id).maybeSingle();
   if (!o) notFound();
+  const base = orderBase(await isPrinterOrder(id), profile.role);
+  if (base !== (section === "packaging" ? "/packaging/orders" : "/supply/orders")) {
+    const qs = new URLSearchParams(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string")).toString();
+    redirect(`${base}/${id}${qs ? `?${qs}` : ""}`);
+  }
   const [{ data: lines }, { data: events }, { data: receipts }, { data: people }, { data: ships }, { data: poBills }, { data: poPays }] = await Promise.all([
     supabase.from("supply_order_lines").select("*, products(name, sku, unit_code), packaging_versions(version_no, item_id)").eq("order_id", id).order("line_no"),
     supabase.from("supply_order_events").select("id, status, note, created_by, created_at").eq("order_id", id).order("created_at"),
@@ -86,7 +94,7 @@ export default async function SupplyOrderPage({ params, searchParams }: { params
           {isOffice && o.status === "draft" && (
             <>
               <MoveButton orderId={o.id} action="submit" label="Send for approval" primary />
-              <LinkButton href={`/supply/orders/${o.id}/edit`} variant="secondary"><Pencil className="size-4" /> Edit</LinkButton>
+              <LinkButton href={`${base}/${o.id}/edit`} variant="secondary"><Pencil className="size-4" /> Edit</LinkButton>
             </>
           )}
           {isOffice && o.status === "pending_approval" && (sentByMe && !isAdmin ? (
@@ -101,7 +109,7 @@ export default async function SupplyOrderPage({ params, searchParams }: { params
           {isOffice && o.status === "ordered" && <MoveButton orderId={o.id} action="in_production" label="In production" note="optional" />}
           {isOffice && ["approved", "ordered", "in_production"].includes(o.status) && <MoveButton orderId={o.id} action="ready" label="Ready to ship" note="optional" />}
           {canReceive && (
-            <LinkButton href={`/supply/orders/${o.id}/receive`} className="bg-primary text-on-fill hover:bg-primary-hover"><PackageCheck className="size-4" /> Receive goods</LinkButton>
+            <LinkButton href={`${base}/${o.id}/receive`} className="bg-primary text-on-fill hover:bg-primary-hover"><PackageCheck className="size-4" /> Receive goods</LinkButton>
           )}
           {isAdmin && ["approved", "ordered", "in_production", "ready"].includes(o.status) && !(receipts ?? []).length && (
             <MoveButton orderId={o.id} action="reopen" label="Reopen as draft" note="required" />
@@ -127,7 +135,7 @@ export default async function SupplyOrderPage({ params, searchParams }: { params
                   const lineFc = Number(l.qty) * Number(l.unit_price);
                   return (
                     <tr key={l.id}>
-                      <td className="px-4 py-2.5"><div className="font-medium">{pr.name}</div><div className="font-mono text-xs text-slate-500">{pr.sku}{l.supplier_code ? ` · supplier code ${l.supplier_code}` : ""}</div>{(() => { const pv = l.packaging_versions as unknown as { version_no: number; item_id: string } | null; return pv ? <Link href={`/supply/packaging/items/${pv.item_id}`} className="text-xs font-medium text-fuchsia-700 hover:underline">Print design v{pv.version_no}</Link> : null; })()}</td>
+                      <td className="px-4 py-2.5"><div className="font-medium">{pr.name}</div><div className="font-mono text-xs text-slate-500">{pr.sku}{l.supplier_code ? ` · supplier code ${l.supplier_code}` : ""}</div>{(() => { const pv = l.packaging_versions as unknown as { version_no: number; item_id: string } | null; return pv ? <Link href={`/packaging/items/${pv.item_id}`} className="text-xs font-medium text-fuchsia-700 hover:underline">Print design v{pv.version_no}</Link> : null; })()}</td>
                       <td className="tabular px-3 py-2.5 text-right">{qty(l.qty)} {pr.unit_code}</td>
                       <td className="tabular px-3 py-2.5 text-right">{sign}{Number(l.unit_price).toLocaleString("en-IN")}{fx && <div className="text-xs text-slate-400">{inr(Number(l.unit_price) * rate)}</div>}</td>
                       <td className="tabular px-3 py-2.5 text-right">{qty(l.received_qty)}</td>

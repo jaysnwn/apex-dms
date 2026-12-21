@@ -207,9 +207,9 @@ export async function loadSupplyCommand(from: string, to: string, today: string)
     { key: "qc", count: qcOld, label: "receipt lines waiting for QC more than 2 days", href: "/supply/receiving" },
     { key: "costs", count: costsOpen.length, label: "delivered shipments with costs not final", href: "/supply/shipments?view=costs" },
     { key: "overdue", count: openBills.filter((b) => b.due_date < today).length, label: "supplier bills overdue", href: "/supply/money" },
-    { key: "pkg-review", count: byStage.in_review ?? 0, label: "packaging designs waiting for approval", href: "/supply/packaging?view=review" },
-    { key: "pkg-sample", count: packaging.samplesPending, label: "packaging proofs or samples being checked", href: "/supply/packaging" },
-    { key: "pkg-late", count: pkgLate.length, label: "packaging projects past their date", href: "/supply/packaging" },
+    { key: "pkg-review", count: byStage.in_review ?? 0, label: "packaging designs waiting for approval", href: "/packaging?view=review" },
+    { key: "pkg-sample", count: packaging.samplesPending, label: "packaging proofs or samples being checked", href: "/packaging" },
+    { key: "pkg-late", count: pkgLate.length, label: "packaging projects past their date", href: "/packaging" },
     { key: "road", count: roadOld, label: "transfers on the road more than 5 days", href: "/supply/transfers" },
     { key: "freight", count: noFreight.length, label: "received transfers without freight (cost price is short)", href: "/supply/transfers?view=no_freight" },
   ].filter((a) => a.count > 0);
@@ -221,7 +221,7 @@ export async function loadSupplyCommand(from: string, to: string, today: string)
     ...orders.filter((o) => OPEN_PO.includes(o.status) && o.expected_arrival && o.expected_arrival >= today && o.expected_arrival <= horizon)
       .map((o) => ({ date: o.expected_arrival!, kind: "PO expected", text: `${o.po_no} · ${sName.get(o.supplier_id) ?? ""}`, href: `/supply/orders/${o.id}` })),
     ...activeProjects.filter((p) => p.target_date && p.target_date >= today && p.target_date <= horizon && pendingProject.has(p.id))
-      .map((p) => ({ date: p.target_date!, kind: "Packaging due", text: `${p.name} · ${p.project_no}`, href: `/supply/packaging/${p.id}` })),
+      .map((p) => ({ date: p.target_date!, kind: "Packaging due", text: `${p.name} · ${p.project_no}`, href: `/packaging/${p.id}` })),
   ].sort((a, b) => a.date.localeCompare(b.date));
 
   return {

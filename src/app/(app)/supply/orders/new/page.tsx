@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Alert } from "@/components/ui";
@@ -13,16 +14,19 @@ export const metadata: Metadata = { title: "New purchase order" };
 // design when saved.
 // ?quote=<rfq quote>: start from a supplier's quote — supplier, currency,
 // quantity wanted (at least the MOQ) and price.
-export default async function NewSupplyOrderPage({ searchParams }: { searchParams: Promise<{ packaging?: string; quote?: string }> }) {
-  await requireRole("super_admin", "manager");
+// section "packaging": a printer order (Packaging → Orders → New, Super Admin).
+export default async function NewSupplyOrderPage({ searchParams, section }: { searchParams: Promise<{ packaging?: string; quote?: string }>; section?: "packaging" }) {
+  const printer = section === "packaging";
+  if (printer) await requireRole("super_admin"); else await requireRole("super_admin", "manager");
   const sp = await searchParams;
+  if (sp.packaging && !printer) redirect(`/packaging/orders/new?packaging=${encodeURIComponent(sp.packaging)}`);
   const options = await orderOptions();
   if (options.suppliers.length === 0) {
     return <Alert tone="amber">Add a supplier first. <Link href="/purchases/suppliers/new" className="font-semibold underline">New supplier</Link></Alert>;
   }
   let preset: Parameters<typeof OrderBuilder>[0]["preset"];
   let note: string | null = null;
-  if (sp.packaging) {
+  if (printer && sp.packaging) {
     const supabase = await createClient();
     const [{ data: piece }, { data: quote }] = await Promise.all([
       supabase.from("packaging_item_status").select("item_id, name, approved_version_no, product_id").eq("item_id", sp.packaging).maybeSingle(),
@@ -42,7 +46,7 @@ export default async function NewSupplyOrderPage({ searchParams }: { searchParam
       }
     }
   }
-  if (sp.quote && !preset) {
+  if (!printer && sp.quote && !preset) {
     const supabase = await createClient();
     const { data: q } = await supabase.from("rfq_quotes")
       .select("supplier_id, currency, unit_price, moq, rfqs!rfq_quotes_tenant_id_rfq_id_fkey(rfq_no, qty, products(id, name, sku, unit_code, item_type, purchase_cost))").eq("id", sp.quote).maybeSingle();
@@ -61,7 +65,7 @@ export default async function NewSupplyOrderPage({ searchParams }: { searchParam
   return (
     <>
       {note && <div className="mb-4"><Alert tone="blue">{note}{sp.packaging ? " The order line carries this design." : ""}</Alert></div>}
-      <OrderBuilder {...options} preset={preset} />
+      <OrderBuilder {...options} preset={preset} kind={printer ? "packaging" : "import"} />
     </>
   );
 }

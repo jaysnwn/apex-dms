@@ -1,6 +1,6 @@
 import {
   Activity, BarChart3, IdCard, Gauge, FileSpreadsheet, Boxes, LayoutDashboard, Package, PackagePlus, Receipt, Route, ScrollText,
-  Settings, Ship, ShoppingCart, Store, Truck, Upload, Users, Wallet, type LucideIcon,
+  Settings, Ship, ShoppingCart, Store, Truck, Upload, Users, Wallet, PackageOpen, type LucideIcon,
 } from "lucide-react";
 import type { AppRole, ModuleDef, ModuleKey } from "@/lib/roles";
 
@@ -22,6 +22,7 @@ const ITEMS: (Omit<NavItem, "match"> & { match?: NavItem["match"]; group: string
   { key: "products", module: "products", label: "Products", href: "/products", icon: Package, group: "Inventory" },
   { key: "purchases", module: "purchases", label: "Purchases", href: "/purchases", icon: PackagePlus, group: "Inventory" },
   { key: "supply", module: "supply", label: "Supply chain", short: "Supply", href: "/supply", icon: Ship, group: "Inventory" },
+  { key: "packaging", module: "packaging", label: "Packaging", href: "/packaging", icon: PackageOpen, group: "Inventory" },
   { key: "dispatch", module: "dispatch", label: "Dispatch", href: "/dispatch", icon: Truck, group: "Dispatch" },
   { key: "payments", module: "payments", label: "Payments", href: "/payments", icon: Wallet, group: "Accounts" },
   { key: "expenses", module: "expenses", label: "Expenses", href: "/expenses", icon: Receipt, group: "Accounts" },

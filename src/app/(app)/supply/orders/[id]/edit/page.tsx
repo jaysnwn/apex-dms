@@ -4,16 +4,20 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { OrderBuilder, type OrderLine } from "../../../order-builder";
 import { orderOptions } from "../../../data";
+import { isPrinterOrder, orderBase } from "../../../order-kind";
 
 export const metadata: Metadata = { title: "Edit purchase order" };
 
-export default async function EditSupplyOrderPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireRole("super_admin", "manager");
+export default async function EditSupplyOrderPage({ params, section }: { params: Promise<{ id: string }>; section?: "packaging" }) {
+  const { profile } = section === "packaging" ? await requireRole("super_admin") : await requireRole("super_admin", "manager");
   const { id } = await params;
   const supabase = await createClient();
   const { data: o } = await supabase.from("supply_orders").select("*").eq("id", id).maybeSingle();
   if (!o) notFound();
-  if (o.status !== "draft") redirect(`/supply/orders/${id}`);
+  const printer = await isPrinterOrder(id);
+  const base = orderBase(printer, profile.role);
+  if (o.status !== "draft") redirect(`${base}/${id}`);
+  if (base !== (section === "packaging" ? "/packaging/orders" : "/supply/orders")) redirect(`${base}/${id}/edit`);
   const [options, { data: lines }] = await Promise.all([
     orderOptions(),
     supabase.from("supply_order_lines").select("qty, unit_price, supplier_code, products(id, name, sku, unit_code, item_type, purchase_cost)").eq("order_id", id).order("line_no"),
@@ -25,6 +29,7 @@ export default async function EditSupplyOrderPage({ params }: { params: Promise<
   return (
     <OrderBuilder
       {...options}
+      kind={printer && profile.role === "super_admin" ? "packaging" : "import"}
       initial={{
         orderId: o.id,
         supplierId: o.supplier_id,

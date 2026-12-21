@@ -3,17 +3,20 @@ import type { Metadata } from "next";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ReceiveForm, type ReceiveShipment } from "../../../receive-form";
+import { isPrinterOrder, orderBase } from "../../../order-kind";
 
 export const metadata: Metadata = { title: "Receive goods" };
 
-export default async function ReceiveSupplyOrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ shipment?: string }> }) {
-  await requireRole("super_admin", "manager", "warehouse");
+export default async function ReceiveSupplyOrderPage({ params, searchParams, section }: { params: Promise<{ id: string }>; searchParams: Promise<{ shipment?: string }>; section?: "packaging" }) {
+  const { profile } = section === "packaging" ? await requireRole("super_admin") : await requireRole("super_admin", "manager", "warehouse");
   const { id } = await params;
   const { shipment } = await searchParams;
   const supabase = await createClient();
   const { data: o } = await supabase.from("supply_orders").select("id, po_no, status, warehouse_id, suppliers(name)").eq("id", id).maybeSingle();
   if (!o) notFound();
-  if (!["approved", "ordered", "in_production", "ready", "partly_received"].includes(o.status)) redirect(`/supply/orders/${id}`);
+  const base = orderBase(await isPrinterOrder(id), profile.role);
+  if (!["approved", "ordered", "in_production", "ready", "partly_received"].includes(o.status)) redirect(`${base}/${id}`);
+  if (base !== (section === "packaging" ? "/packaging/orders" : "/supply/orders")) redirect(`${base}/${id}/receive${shipment ? `?shipment=${shipment}` : ""}`);
   const [{ data: lines }, { data: warehouses }] = await Promise.all([
     supabase.from("supply_order_lines").select("id, line_no, qty, received_qty, short_qty, products(name, sku, unit_code), packaging_versions(version_no, item_id)").eq("order_id", id).order("line_no"),
     supabase.from("warehouses").select("id, name, site").eq("is_active", true).in("purpose", ["qc_hold", "receiving"]).order("name"),
@@ -46,6 +49,7 @@ export default async function ReceiveSupplyOrderPage({ params, searchParams }: {
 
   return (
     <ReceiveForm
+      base={base}
       orderId={o.id}
       poNo={o.po_no}
       supplierName={(o.suppliers as unknown as { name: string }).name}

@@ -256,6 +256,9 @@ begin
   perform public.run_notification_slot('expenses');
   assert not exists (select 1 from public.notifications where created_at >= v_t6 and user_id = '00000000-0000-0000-0000-000000000005'),
     'no reminders on his weekly off';
+  -- the slots above leave the last business they ran for as the current one
+  -- (in this transaction); the checks below are Apex's.
+  perform set_config('app.tenant_id', 'a9e70000-0000-4000-8000-000000000001', true);
   assert not public.notif_works_on('a9e70000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000005',
                                    (now() at time zone 'Asia/Kolkata')::date), 'weekly off';
   assert not public.notif_works_on('a9e70000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000032', date '2026-12-20'),

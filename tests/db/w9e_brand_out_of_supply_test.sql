@@ -16,7 +16,7 @@ insert into public.products (id, name, brand_id, sku, purchase_cost, retailer_pr
   ('9e500000-0000-4000-8000-000000000001', 'Plain Fan', '9e000000-0000-4000-8000-000000000001', 'PB-FAN-1', 0, 0, 999, 0);
 insert into public.suppliers (id, name) values ('9e700000-0000-4000-8000-000000000001', 'Plain Supplier');
 
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);  -- manager
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);  -- super admin (0075: packaging)
 set role authenticated;
 do $$
 declare v_p uuid := '9e500000-0000-4000-8000-000000000001'; v_pur uuid;

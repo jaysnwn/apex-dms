@@ -8659,6 +8659,14 @@ export type Database = {
         ComputedFields: never;
         Relationships: [];
       };
+      supply_order_kind: {
+        Row: {
+          order_id: string;
+          packaging: boolean | null;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
       supply_payment_balances: {
         Row: {
           allocated_fc: number | null;
