@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import NewSupplyOrderPage from "../../../supply/orders/new/page";
+import { OrderNewView } from "@/app/(app)/supply/order-views/order-new";
 
 export const metadata: Metadata = { title: "New printer order" };
 
-export default function NewPrinterOrderPage(props: { searchParams: Promise<{ packaging?: string; quote?: string }> }) {
-  return <NewSupplyOrderPage {...props} section="packaging" />;
+export default function Page(props: { searchParams: Promise<{ packaging?: string; quote?: string }> }) {
+  return <OrderNewView {...props} section="packaging" />;
 }
