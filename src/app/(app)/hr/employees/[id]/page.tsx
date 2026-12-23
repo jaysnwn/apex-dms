@@ -6,7 +6,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/gst";
 import { date, inr } from "@/lib/format";
-import { monthLabel } from "@/lib/incentive";
+import { monthLabel, shiftMonth } from "@/lib/incentive";
 import { RUN_STATUS, fyLabel, fyParam, shiftFy, fyStart, fyEnd, weeklyOffText, type Employee, type LeaveRow } from "@/lib/hr";
 import { ROLE_LABELS, type AppRole } from "@/lib/roles";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
@@ -15,6 +15,8 @@ import { hrAccess } from "../../access";
 import { BalanceTable, LeaveTable } from "../../leave-parts";
 import { LEAVE_COLS, balancesFor, withNames } from "../../data";
 import { SalaryPanel } from "./salary-panel";
+import { CommissionPanel } from "./commission-panel";
+import { asCommission } from "../../commission-working";
 import { AdjustLeave } from "./balance-panel";
 
 export const metadata: Metadata = { title: "Employee" };
@@ -30,14 +32,23 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const { data: row } = await supabase.from("hr_employees").select("*").eq("id", id).maybeSingle();
   if (!row) notFound();
   const e = row as unknown as Employee;
-  const [balances, { data: leaves }, { data: person }, sal, adv, slips] = await Promise.all([
+  const [balances, { data: leaves }, { data: person }, sal, adv, slips, comm, shops] = await Promise.all([
     balancesFor(supabase, e.id, fy),
     supabase.from("hr_leaves").select(LEAVE_COLS).eq("employee_id", e.id).gte("from_date", fyStart(fy)).lte("from_date", fyEnd(fy)).order("from_date", { ascending: false }),
     e.user_id ? supabase.from("tenant_people").select("full_name, role").eq("id", e.user_id).maybeSingle() : Promise.resolve({ data: null }),
     payroll ? supabase.from("hr_salaries").select("id, effective_from, pay_type, amount, note").eq("employee_id", e.id).order("effective_from", { ascending: false }) : Promise.resolve({ data: [] }),
     payroll ? supabase.from("hr_advance_list").select("id, given_on, amount, recovered, outstanding").eq("employee_id", e.id).order("given_on", { ascending: false }) : Promise.resolve({ data: [] }),
     payroll ? supabase.from("hr_payslips").select("id, month, net_pay, paid_at, run_id").eq("employee_id", e.id).order("month", { ascending: false }).limit(12) : Promise.resolve({ data: [] }),
+    payroll ? supabase.from("hr_commissions").select("id, effective_from, rate_pct, max_days, exclude_retailers, note").eq("employee_id", e.id).order("effective_from", { ascending: false }) : Promise.resolve({ data: [] }),
+    payroll ? supabase.from("retailers").select("id, shop_name").order("shop_name") : Promise.resolve({ data: [] }),
   ]);
+  // Collection incentive so far this month, and last month, worked out now.
+  const thisMonth = `${today.slice(0, 7)}-01`;
+  const commMonths = (comm.data ?? []).length ? [thisMonth, shiftMonth(thisMonth, -1)] : [];
+  const commFigures = await Promise.all(commMonths.map(async (mo) => {
+    const { data } = await supabase.rpc("hr_commission_month", { p_employee: e.id, p_month: mo });
+    return { month: mo, working: asCommission(data) };
+  }));
   const leaveRows = await withNames(supabase, (leaves ?? []) as LeaveRow[]);
   const runIds = [...new Set(((slips.data ?? []) as { run_id: string }[]).map((s) => s.run_id))];
   const { data: runs } = runIds.length ? await supabase.from("hr_payroll_runs").select("id, status").in("id", runIds) : { data: [] };
@@ -88,6 +99,9 @@ export default async function EmployeePage({ params, searchParams }: { params: P
         {payroll && (
           <div className="space-y-6">
             <SalaryPanel employeeId={e.id} salaries={(sal.data ?? []) as { id: string; effective_from: string; pay_type: string; amount: number; note: string | null }[]} joinMonth={e.join_date.slice(0, 7)} />
+            <CommissionPanel employeeId={e.id} joinMonth={e.join_date.slice(0, 7)} figures={commFigures}
+              rules={(comm.data ?? []) as { id: string; effective_from: string; rate_pct: number; max_days: number | null; exclude_retailers: string[]; note: string | null }[]}
+              shops={(shops.data ?? []) as { id: string; shop_name: string }[]} />
             <Card className="p-5">
               <h2 className="mb-3 font-semibold">Payslips</h2>
               {(slips.data ?? []).length === 0 ? <p className="text-sm text-text-2">None yet.</p> : (

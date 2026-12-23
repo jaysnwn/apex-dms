@@ -101,6 +101,39 @@ export async function deleteSalary(id: string): Promise<Result> {
   return { ok: true };
 }
 
+// ---------- Collection incentive (% of money collected, without GST) ----------
+export async function addCommission(input: {
+  employeeId: string; month: string; rate: number; maxDays: number | null; exclude: string[]; note?: string;
+}): Promise<Result> {
+  await requireRole("super_admin");
+  const p = z.object({
+    employeeId: uuid, month,
+    rate: z.number().min(0, "Enter the % (0 stops the incentive)").max(50, "The % looks too large"),
+    maxDays: z.number().int("Days must be a whole number").min(1, "Days must be 1 or more").max(730, "At most 730 days").nullable(),
+    exclude: z.array(uuid).max(200, "Too many shops"),
+    note: z.string().max(200).optional(),
+  }).safeParse(input);
+  if (!p.success) return { error: zodMessage(p.error) };
+  const supabase = await createClient();
+  const { error } = await supabase.from("hr_commissions").insert({
+    employee_id: p.data.employeeId, effective_from: `${p.data.month}-01`, rate_pct: Math.round(p.data.rate * 100) / 100,
+    max_days: p.data.maxDays, exclude_retailers: p.data.exclude, note: p.data.note || null,
+  } as never);
+  if (error) return { error: error.code === "23505" ? "An incentive rule from that month is already entered; remove it first to change it." : dbError(error)! };
+  refresh();
+  return { ok: true };
+}
+
+export async function deleteCommission(id: string): Promise<Result> {
+  await requireRole("super_admin");
+  if (!uuid.safeParse(id).success) return { error: "Not found" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("hr_commissions").delete().eq("id", id);
+  if (error) return fail(error);
+  refresh();
+  return { ok: true };
+}
+
 // ---------- Leave ----------
 export async function applyLeave(input: { employeeId: string | null; typeId: string; from: string; to: string; half: boolean; reason?: string }): Promise<Result> {
   await requireRole();

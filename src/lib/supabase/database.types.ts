@@ -1264,6 +1264,61 @@ export type Database = {
           },
         ];
       };
+      hr_commissions: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          effective_from: string;
+          employee_id: string;
+          exclude_retailers: string[];
+          id: string;
+          max_days: number | null;
+          note: string | null;
+          rate_pct: number;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          effective_from: string;
+          employee_id: string;
+          exclude_retailers?: string[];
+          id?: string;
+          max_days?: number | null;
+          note?: string | null;
+          rate_pct: number;
+          tenant_id: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          effective_from?: string;
+          employee_id?: string;
+          exclude_retailers?: string[];
+          id?: string;
+          max_days?: number | null;
+          note?: string | null;
+          rate_pct?: number;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hr_commissions_tenant_id_employee_id_fkey";
+            columns: ["tenant_id", "employee_id"];
+            isOneToOne: false;
+            referencedRelation: "hr_employees";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "hr_commissions_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       hr_employees: {
         Row: {
           created_at: string;
@@ -1618,6 +1673,7 @@ export type Database = {
         Row: {
           advance_id: string | null;
           amount: number;
+          commission_month: string | null;
           created_at: string;
           detail: Json | null;
           edited: boolean;
@@ -1635,6 +1691,7 @@ export type Database = {
         Insert: {
           advance_id?: string | null;
           amount: number;
+          commission_month?: string | null;
           created_at?: string;
           detail?: Json | null;
           edited?: boolean;
@@ -1651,6 +1708,7 @@ export type Database = {
         Update: {
           advance_id?: string | null;
           amount?: number;
+          commission_month?: string | null;
           created_at?: string;
           detail?: Json | null;
           edited?: boolean;
@@ -9125,6 +9183,8 @@ export type Database = {
       hr_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       hr_calc_payslip: { Args: { p_employee: string; p_run: string }; Returns: string };
       hr_check_unlocked: { Args: { p_from: string; p_to: string }; Returns: undefined };
+      hr_commission_calc: { Args: { p_employee: string; p_month: string }; Returns: Json };
+      hr_commission_month: { Args: { p_employee: string; p_month: string }; Returns: Json };
       hr_days: {
         Args: { p_employee: string; p_from: string; p_to: string };
         Returns: {
@@ -9194,6 +9254,7 @@ export type Database = {
       };
       hr_payroll_calc: { Args: { p_month: string }; Returns: string };
       hr_payslip_totals: { Args: { p_payslip: string }; Returns: undefined };
+      hr_pct_text: { Args: { p: number }; Returns: string };
       hr_recount_leaves: {
         Args: { p_employee: string; p_from: string; p_to: string };
         Returns: undefined;

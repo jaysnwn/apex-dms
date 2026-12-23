@@ -3,6 +3,7 @@ import { date, inr } from "@/lib/format";
 import { monthLabel } from "@/lib/incentive";
 import { PAY_METHOD_LABEL, PAY_TYPE_LABEL, days } from "@/lib/hr";
 import { slabThreshold, toSummary } from "@/lib/incentive";
+import { CommissionWorkingView, asCommission } from "./commission-working";
 
 export type PayslipData = {
   id: string; month: string; pay_type: string; rate: number; days_in_month: number; weekly_off_days: number; holiday_days: number; worked_days: number;
@@ -11,9 +12,9 @@ export type PayslipData = {
 };
 export type PayslipLine = {
   id: string; kind: string; label: string; amount: number; source: string; edited: boolean;
-  incentive_month?: string | null; incentive_payout_id?: string | null; detail?: Record<string, unknown> | null;
+  incentive_month?: string | null; incentive_payout_id?: string | null; commission_month?: string | null; detail?: Record<string, unknown> | null;
 };
-export const PAYSLIP_LINE_COLS = "id, kind, label, amount, source, edited, incentive_month, incentive_payout_id, detail";
+export const PAYSLIP_LINE_COLS = "id, kind, label, amount, source, edited, incentive_month, incentive_payout_id, commission_month, detail";
 
 // How a salesman's incentive on the payslip was reached: each target, what he
 // did, what it pays. "Estimate" until the payroll is approved.
@@ -41,8 +42,8 @@ function IncentiveWorking({ line }: { line: PayslipLine }) {
 }
 
 // The payslip itself: what the employee sees, prints and what the office pays.
-export function PayslipView({ slip, lines, employee, company, editor }: {
-  slip: PayslipData; lines: PayslipLine[]; company: string;
+export function PayslipView({ slip, lines, employee, company, editor, draft = false }: {
+  slip: PayslipData; lines: PayslipLine[]; company: string; draft?: boolean;
   employee: { full_name: string; emp_code: string; designation: string | null; join_date: string };
   editor?: React.ReactNode;
 }) {
@@ -83,7 +84,7 @@ export function PayslipView({ slip, lines, employee, company, editor }: {
         <div>
           <h3 className="mb-1 text-xs font-medium text-text-2 uppercase">Earnings</h3>
           {row(slip.pay_type === "daily" ? `Wages (${days(slip.payable_days)} × ${inr(slip.rate, { decimals: false })})` : "Salary", inr(slip.base_pay))}
-          {earn.map((l) => <div key={l.id}>{row(l.label, inr(l.amount))}{l.source === "incentive" && l.detail ? <IncentiveWorking line={l} /> : null}</div>)}
+          {earn.map((l) => <div key={l.id}>{row(l.label, inr(l.amount))}{l.source === "incentive" && l.detail ? <IncentiveWorking line={l} /> : null}{l.source === "commission" && asCommission(l.detail) ? <CommissionWorkingView w={asCommission(l.detail)!} estimate={slip.paid_at ? null : draft ? "Worked out from the money collected so far; fixed when the payroll is approved." : null} /> : null}</div>)}
           {row("Total earnings", inr(slip.earnings), true)}
           {ded.length > 0 && (
             <>
