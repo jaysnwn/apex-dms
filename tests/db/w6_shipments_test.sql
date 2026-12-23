@@ -285,7 +285,9 @@ reset role;
 do $$
 begin
   -- A: 98 + 2 damaged came in at the batch cost 600
-  assert (select avg_cost from public.inventory_valuation where product_id = '30000000-0000-0000-0000-000000005701') = 600, 'valued at landed cost';
+  -- (0076: a part is not in the finished-goods stock value; its batch carries the cost)
+  assert (select max(unit_cost) from public.stock_batches where product_id = '30000000-0000-0000-0000-000000005701' and shipment_id is not null) = 600, 'valued at landed cost';
+  assert not exists (select 1 from public.inventory_valuation where product_id = '30000000-0000-0000-0000-000000005701'), 'a part is not in the stock value';
   assert (select count(*) from public.batch_stock where shipment_no is not null and goods_cost is not null) >= 3, 'batch view shows the split';
 end $$;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', false);  -- billing
