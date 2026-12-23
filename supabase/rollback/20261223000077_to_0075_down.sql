@@ -10,7 +10,10 @@ begin
     delete from public.hr_payslip_lines where payslip_id = v_s and source = 'commission';
     perform public.hr_payslip_totals(v_s);
   end loop;
-  update public.hr_payslip_lines set source = 'manual', commission_month = null where source = 'commission';
+  -- (only when there is such a line: the update fires the view-only statement guard)
+  if exists (select 1 from public.hr_payslip_lines where source = 'commission') then
+    update public.hr_payslip_lines set source = 'manual', commission_month = null where source = 'commission';
+  end if;
 end $$;
 
 alter table public.hr_payslip_lines drop constraint hr_payslip_lines_commission_check;
