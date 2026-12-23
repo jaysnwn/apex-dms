@@ -40,7 +40,7 @@ export default async function PayslipPage({ params }: { params: Promise<{ month:
           {!draft && !slip.paid_at && Number(slip.net_pay) > 0 && <PayButton payslipId={slip.id} name={e.full_name} amount={Number(slip.net_pay)} mode={e.pay_mode} today={todayIST()} month={month} />}
           <PrintPageButton />
         </>} />
-      <PayslipView slip={slip as unknown as PayslipData} lines={(lines ?? []) as PayslipLine[]} employee={e} company={co?.legal_name ?? tenant.display_name ?? ""}
+      <PayslipView slip={slip as unknown as PayslipData} lines={(lines ?? []) as PayslipLine[]} employee={e} company={co?.legal_name ?? tenant.display_name ?? ""} draft={draft}
         editor={draft ? <PayslipEditor payslipId={slip.id} lines={(lines ?? []) as PayslipLine[]} /> : undefined} />
     </>
   );

@@ -46,16 +46,16 @@ export default async function PayrollMonthPage({ params }: { params: Promise<{ m
     slips.length ? supabase.from("hr_payslip_lines").select("payslip_id, kind, source, amount, incentive_payout_id").in("payslip_id", slips.map((s) => s.id)) : Promise.resolve({ data: [] }),
     supabase.from("hr_leaves").select("id", { count: "exact", head: true }).eq("status", "pending").lte("from_date", monthEnd).gte("to_date", month),
   ]);
+  const status = (run?.status as string | undefined) ?? null;
   const emp = new Map((emps ?? []).map((e) => [e.id as string, e]));
   const inc = new Map<string, number>();
   const estimate = new Set<string>();   // payslips whose incentive is still worked out live
   for (const l of (lines ?? []) as { payslip_id: string; source: string; amount: number; incentive_payout_id: string | null }[]) {
-    if (l.source !== "incentive") continue;
+    if (l.source !== "incentive" && l.source !== "commission") continue;
     inc.set(l.payslip_id, (inc.get(l.payslip_id) ?? 0) + Number(l.amount));
-    if (!l.incentive_payout_id) estimate.add(l.payslip_id);
+    if (l.source === "incentive" ? !l.incentive_payout_id : status === "draft") estimate.add(l.payslip_id);
   }
   slips.sort((a, b) => String(emp.get(a.employee_id)?.full_name ?? "").localeCompare(String(emp.get(b.employee_id)?.full_name ?? "")));
-  const status = (run?.status as string | undefined) ?? null;
   const st = status ? RUN_STATUS[status] : null;
   const total = slips.reduce((t, s) => t + Number(s.net_pay), 0);
   const unpaid = slips.filter((s) => !s.paid_at).reduce((t, s) => t + Number(s.net_pay), 0);
@@ -130,7 +130,7 @@ export default async function PayrollMonthPage({ params }: { params: Promise<{ m
       <p className="mt-3 text-xs text-slate-500">
         Monthly salary: salary ÷ days in the month × paid days (weekly offs, holidays and paid leave are paid; unpaid leave and absences are not).
         Daily wage: days worked + paid leave + holidays. Advances are recovered from the payslip each month.
-        A salesman&apos;s incentive for the month is an estimate until the payroll is approved; approving fixes it in Routes → Incentives.
+        A salesman&apos;s incentive and a collection incentive (% of money collected) are estimates until the payroll is approved; approving fixes them.
       </p>
     </>
   );

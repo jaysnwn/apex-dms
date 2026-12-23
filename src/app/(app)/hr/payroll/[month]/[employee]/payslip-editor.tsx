@@ -22,7 +22,7 @@ export function PayslipEditor({ payslipId, lines }: { payslipId: string; lines: 
     if (!r.ok) return setError(r.error ?? "Something went wrong");
     after?.(); router.refresh();
   });
-  const editable = lines.filter((l) => l.source !== "incentive");
+  const editable = lines.filter((l) => l.source !== "incentive" && l.source !== "commission");
   return (
     <div className="space-y-4">
       <h3 className="font-semibold">Change this payslip</h3>
@@ -38,7 +38,7 @@ export function PayslipEditor({ payslipId, lines }: { payslipId: string; lines: 
         <Button disabled={pending || !label.trim() || !amount} onClick={() => run(() => savePayslipLine({ payslipId, lineId: null, kind, label, amount: Number(amount) }), () => { setLabel(""); setAmount(""); })}><Plus className="size-4" /> Add</Button>
       </div>
       {error && <Alert>{error}</Alert>}
-      <p className="text-xs text-text-2">Lines added here stay when the payroll is recalculated. The incentive comes from Routes → Incentives.</p>
+      <p className="text-xs text-text-2">Lines added here stay when the payroll is recalculated. The incentive comes from Routes → Incentives; the collection incentive from the money collected (add a line to adjust it).</p>
     </div>
   );
 }
